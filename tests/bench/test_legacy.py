@@ -1,7 +1,7 @@
 """A KiCad 5 board file's own rules read as text, and the comparison with the reference."""
 import pytest
 
-from pcbweave.bench import beyond, legacy
+from pcbweave.bench import beyond, legacy, prepare
 from pcbweave.schemas import technology as T
 from pcbweave.topo.board import SURPLUS
 
@@ -84,3 +84,11 @@ def test_the_mask_opening_and_the_copper_totals():
 def test_only_errors_beyond_the_references_own_count():
     assert beyond({"clearance": 3, "courtyards_overlap": 2, "shorting_items": 1}, {"clearance": 1, "courtyards_overlap": 2}) \
         == {"clearance": 2, "shorting_items": 1}
+
+
+def test_a_refused_file_leaves_no_job_folder(tmp_path):
+    board = tmp_path / "new_format.kicad_pcb"
+    board.write_text("(kicad_pcb (version 20240108))")
+    with pytest.raises(ValueError):
+        prepare(board, tmp_path / "job")
+    assert not (tmp_path / "job").exists()

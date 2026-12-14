@@ -60,10 +60,10 @@ def check(board, out):
 def prepare(reference, job, margins="board"):
     """A routed board file (KiCad 5 format: it carries its net classes) -> a new job folder. Returns job.json's
     content: the reference's check and copper, and the mask opening of its pads."""
-    reference, job = pathlib.Path(reference), pathlib.Path(job)
-    _fresh(job).mkdir(parents=True)
+    reference, job = pathlib.Path(reference), _fresh(pathlib.Path(job))
     text = reference.read_text(errors="replace")
-    tech = legacy.technology(text, margins)             # before any work on a file that is not such a board
+    tech = legacy.technology(text, margins)             # refuses a file that is not such a board, before any folder is made
+    job.mkdir(parents=True)
     ref, bare = job / "ref.kicad_pcb", job / "bare.kicad_pcb"
     shutil.copyfile(reference, ref)
     subprocess.run([settings.KICAD_CLI, "pcb", "upgrade", str(ref)], capture_output=True, text=True, check=True)
