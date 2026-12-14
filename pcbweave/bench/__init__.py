@@ -74,7 +74,8 @@ def prepare(reference, job, margins="board"):
     ref.with_suffix(".kicad_dru").write_text("(version 1)\n")
     reference_check = check(ref, job / "ref.json")
     kicad.strip(ref, bare, "tracks")
-    made = _step(job, "snapshot", "export", bare, "-o", job / "bare.snapshot.json", "--technology", legacy.NAME)
+    made = _step(job, "snapshot", "export", bare, "-o", job / "bare.snapshot.json", "--technology", legacy.NAME,
+                 "--source", bare.name)           # the job folder names nothing outside itself: it can be moved
     if made.returncode:
         raise RuntimeError("the bare board gives no snapshot:\n%s%s" % (made.stdout[-2000:], made.stderr[-3000:]))
     length, vias = legacy.copper_totals(text)
