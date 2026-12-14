@@ -23,6 +23,11 @@ Python 3.13 or later. KiCad 10 is needed only by the steps that read or write a 
 uv tool install git+https://github.com/deOliveira-R/pcbweave     # the `pcbweave` command
 ```
 
+The router's result depends on the code, so a project that must get the same board from the same inputs installs a
+commit (`...pcbweave@COMMIT`) and checks it with `pcbweave --version`, which prints the version and that commit.
+A script that runs under KiCad's own Python (for `pcbnew`) can import the parts of the package that work there
+(`pcbweave.snapshot`, `pcbweave.kicad`, `pcbweave.placer.kicad`) after appending `pcbweave --where` to its path.
+
 To work on it:
 
 ```

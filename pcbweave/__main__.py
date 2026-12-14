@@ -1,9 +1,18 @@
 """The one command: `pcbweave STEP ...` runs a step's own command line (`pcbweave STEP --help` describes it).
 
 Each step is also a module with the same command line (`python -m pcbweave.STEP`); this only names them in one
-place, so that a project can call the installed tool as it calls any other program."""
+place, so that a project can call the installed tool as it calls any other program.
+
+Two questions a calling project has about the installation itself are answered here too: `pcbweave --version`
+(which code it runs) and `pcbweave --where` (the folder a script run by KiCad's own Python puts on its path to
+import the parts of the package that work there)."""
 import importlib
+import importlib.metadata
+import json
+import pathlib
 import sys
+
+DISTRIBUTION = "pcbweave"                           # the installed distribution's name (pyproject.toml)
 
 # step -> the module whose main(argv) is its command line
 STEPS = {
@@ -24,12 +33,33 @@ STEPS = {
 }
 
 
+def version():
+    """The installed version, followed by the commit when the installation came from a git address (the record pip
+    and uv leave: direct_url.json). A project that needs the same boards from the same inputs pins that commit."""
+    try:
+        dist = importlib.metadata.distribution(DISTRIBUTION)
+    except importlib.metadata.PackageNotFoundError:
+        return "not installed (run from its source)"
+    origin = json.loads(dist.read_text("direct_url.json") or "{}")
+    commit = origin.get("vcs_info", {}).get("commit_id")
+    return "%s %s" % (dist.version, commit) if commit else dist.version
+
+
+def where():
+    """The folder that holds the package."""
+    return str(pathlib.Path(__file__).resolve().parents[1])
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] in STEPS:
         return importlib.import_module(STEPS[argv[0]]).main(argv[1:])
+    if argv in (["--version"], ["--where"]):
+        print(version() if argv == ["--version"] else where())
+        return 0
     asked = bool(argv) and argv[0] in ("-h", "--help")
-    print("usage: pcbweave STEP ...\n\nsteps: %s" % ", ".join(STEPS), file=sys.stdout if asked else sys.stderr)
+    print("usage: pcbweave STEP ...\n       pcbweave --version | --where\n\nsteps: %s" % ", ".join(STEPS),
+          file=sys.stdout if asked else sys.stderr)
     return 0 if asked else 2
 
 
