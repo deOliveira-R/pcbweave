@@ -29,6 +29,7 @@ STEPS = {
     "route": "pcbweave.topo.__main__",              # the topological router on a snapshot's open connections
     "campaign": "pcbweave.campaign.__main__",       # many routed runs of one board, compared
     "finish": "pcbweave.finish.__main__",           # a routed board -> a finished one
+    "bench": "pcbweave.bench.__main__",             # a board someone routed, routed again and judged beside theirs
     "view": "pcbweave.view",                        # a picture of a snapshot
 }
 

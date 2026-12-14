@@ -53,6 +53,7 @@ One command, one step per sub-command (`pcbweave STEP --help`):
 | `route` | the topological router on a snapshot's open connections |
 | `campaign` | many routed runs of one board, compared |
 | `finish` | a routed board -> a finished one (trim, widening, pours, stitching) |
+| `bench` | a board someone routed, as a routing job: routed again by `route`, judged by KiCad beside the designer's routing |
 | `report` | every check on a snapshot |
 | `view` | a picture of a snapshot |
 
@@ -60,6 +61,15 @@ One command, one step per sub-command (`pcbweave STEP --help`):
 pcbweave snapshot export BOARD.kicad_pcb -o WORK/snapshot.json --technology baseline_4layer,small_via_050 --intent BOARD.toml
 pcbweave report WORK/snapshot.json --out WORK
 pcbweave route WORK/snapshot.json -o WORK/routed.json
+```
+
+The router against a designer's own routing, on any routed board in KiCad 5 format (the format of the public
+collections; the boards themselves are not in this repository):
+
+```
+pcbweave bench prepare SOMEONES_BOARD.kicad_pcb JOB     # needs KiCad: the board's rules, its bare copy, a snapshot
+pcbweave bench route JOB                                # anywhere: JOB/out.json, JOB/route.log
+pcbweave bench judge JOB                                # needs KiCad: connections left open, errors beyond the reference's own
 ```
 
 Start with [docs/CONTRACTS.md](docs/CONTRACTS.md): every file format, the coordinate frame (with a worked
@@ -72,7 +82,7 @@ example), the check interface and the fixtures.
 - `pcbweave/kicad/`: `export.py`, `write.py`, `strip.py` (run in KiCad's Python 3.9) and their wrappers.
 - `pcbweave/geometry/`: the geometry kernel: clearances between shapes, as KiCad's rule check judges them.
 - `pcbweave/checks/`: one module per check, found automatically.
-- `pcbweave/floorplan/`, `placement/`, `placer/`, `escape/`, `plane/`, `preroute/`, `oracle/`, `topo/`, `campaign/`, `finish/`, `report/`, `flow/`: the steps.
+- `pcbweave/floorplan/`, `placement/`, `placer/`, `escape/`, `plane/`, `preroute/`, `oracle/`, `topo/`, `campaign/`, `finish/`, `bench/`, `report/`, `flow/`: the steps.
 - `pcbweave/templates/`: fan-out templates (one JSON file each).
 - `pcbweave/tech/`, `pcbweave/mcu/`: the technology files and MCU pin files (package data; `PCBWEAVE_TECH_DIR` names
   another technology folder).
