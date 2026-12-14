@@ -1,0 +1,37 @@
+{
+ "schema": "pcbweave-tech/1",
+ "name": "small_via_050",
+ "kind": "option",
+ "description": "Through vias of 0.5/0.25 mm besides the baseline's 0.6/0.3, used by the Default and Fine classes. This is what the first boards use (the first: 106 vias of 0.5/0.25, Default class via 0.5/0.25 in its KiCad project).",
+ "classes": {
+  "Default": {
+   "via_type": "through_050"
+  },
+  "Fine": {
+   "via_type": "through_050"
+  }
+ },
+ "via_types": {
+  "through_050": {
+   "kind": "through",
+   "diameter": 0.5,
+   "drill": 0.25,
+   "layers": [
+    "F.Cu",
+    "B.Cu"
+   ],
+   "in_pad": false,
+   "relative_cost": 1.0
+  }
+ },
+ "origins": {
+  "classes.Default.via_type": "the first boards' KiCad rules: class Default via 0.5/0.25 (in force in the first board's KiCad project)",
+  "classes.Fine.via_type": "the first boards' KiCad rules: class Fine via 0.5/0.25",
+  "via_types.through_050.kind": "a plated hole through the whole board",
+  "via_types.through_050.diameter": "the first boards' KiCad rules: class Default via_diameter 0.5",
+  "via_types.through_050.drill": "the first boards' KiCad rules: class Default via_drill 0.25",
+  "via_types.through_050.layers": "a through via spans every copper layer",
+  "via_types.through_050.in_pad": "not in pads (as the baseline)",
+  "via_types.through_050.relative_cost": "chosen, to be replaced by the board house's quote (a 0.25 mm drill may cost extra)"
+ }
+}

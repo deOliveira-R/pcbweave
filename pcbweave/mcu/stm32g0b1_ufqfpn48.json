@@ -1,0 +1,349 @@
+{
+ "part": "STM32G0B1CBU (UFQFPN48)",
+ "source": "ST DS13560 rev 5: table 12 (pinout and pin definitions), tables 13-16 (alternate functions); RM0444 (EXTI: line n = pin n of any port, one port per line)",
+ "notes": [
+  "Capabilities only: which net needs which function, and the fixed roles, belong to each board (its schematic script and optimiser).",
+  "exti: the line a GPIO would use; two interrupt inputs on one line conflict.",
+  "Any EXTI line wakes the MCU from Stop 1; Standby would need the WKUP pins.",
+  "timer: the pin has at least one TIMx_CHy alternate function (tables 13 and 15)."
+ ],
+ "package_sides": {
+  "bottom": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "right": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24
+  ],
+  "top": [
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36
+  ],
+  "left": [
+   37,
+   38,
+   39,
+   40,
+   41,
+   42,
+   43,
+   44,
+   45,
+   46,
+   47,
+   48
+  ]
+ },
+ "fdcan_pairs": [
+  [
+   33,
+   34
+  ],
+  [
+   47,
+   48
+  ],
+  [
+   38,
+   39
+  ],
+  [
+   19,
+   20
+  ],
+  [
+   44,
+   45
+  ],
+  [
+   24,
+   25
+  ]
+ ],
+ "pins": {
+  "1": {
+   "port": "PC13",
+   "exti": 13,
+   "drive": "low (backup-domain pins PC13-15: limited drive; kept for spare inputs)"
+  },
+  "2": {
+   "port": "PC14",
+   "exti": 14,
+   "drive": "low (backup-domain pins PC13-15: limited drive; kept for spare inputs)"
+  },
+  "3": {
+   "port": "PC15",
+   "exti": 15,
+   "drive": "low (backup-domain pins PC13-15: limited drive; kept for spare inputs)"
+  },
+  "4": {
+   "role": "supply",
+   "name": "VBAT"
+  },
+  "5": {
+   "role": "supply",
+   "name": "VREF+"
+  },
+  "6": {
+   "role": "supply",
+   "name": "VDD/VDDA"
+  },
+  "7": {
+   "role": "supply",
+   "name": "VSS/VSSA"
+  },
+  "8": {
+   "port": "PF0",
+   "exti": 0,
+   "also": "HSE oscillator (OSC_IN / OSC_OUT)"
+  },
+  "9": {
+   "port": "PF1",
+   "exti": 1,
+   "also": "HSE oscillator (OSC_IN / OSC_OUT)"
+  },
+  "10": {
+   "role": "reset",
+   "name": "NRST"
+  },
+  "11": {
+   "port": "PA0",
+   "exti": 0,
+   "adc": "ADC1_IN0",
+   "timer": true
+  },
+  "12": {
+   "port": "PA1",
+   "exti": 1,
+   "adc": "ADC1_IN1",
+   "timer": true
+  },
+  "13": {
+   "port": "PA2",
+   "exti": 2,
+   "adc": "ADC1_IN2",
+   "timer": true
+  },
+  "14": {
+   "port": "PA3",
+   "exti": 3,
+   "adc": "ADC1_IN3",
+   "timer": true
+  },
+  "15": {
+   "port": "PA4",
+   "exti": 4,
+   "adc": "ADC1_IN4",
+   "timer": true
+  },
+  "16": {
+   "port": "PA5",
+   "exti": 5,
+   "adc": "ADC1_IN5",
+   "timer": true
+  },
+  "17": {
+   "port": "PA6",
+   "exti": 6,
+   "adc": "ADC1_IN6",
+   "timer": true
+  },
+  "18": {
+   "port": "PA7",
+   "exti": 7,
+   "adc": "ADC1_IN7",
+   "timer": true
+  },
+  "19": {
+   "port": "PB0",
+   "exti": 0,
+   "adc": "ADC1_IN8",
+   "timer": true,
+   "fdcan": "FDCAN2_RX"
+  },
+  "20": {
+   "port": "PB1",
+   "exti": 1,
+   "adc": "ADC1_IN9",
+   "timer": true,
+   "fdcan": "FDCAN2_TX"
+  },
+  "21": {
+   "port": "PB2",
+   "exti": 2,
+   "adc": "ADC1_IN10"
+  },
+  "22": {
+   "port": "PB10",
+   "exti": 10,
+   "adc": "ADC1_IN11",
+   "timer": true
+  },
+  "23": {
+   "port": "PB11",
+   "exti": 11,
+   "adc": "ADC1_IN15",
+   "timer": true
+  },
+  "24": {
+   "port": "PB12",
+   "exti": 12,
+   "adc": "ADC1_IN16",
+   "fdcan": "FDCAN2_RX"
+  },
+  "25": {
+   "port": "PB13",
+   "exti": 13,
+   "fdcan": "FDCAN2_TX"
+  },
+  "26": {
+   "port": "PB14",
+   "exti": 14,
+   "timer": true
+  },
+  "27": {
+   "port": "PB15",
+   "exti": 15,
+   "timer": true
+  },
+  "28": {
+   "port": "PA8",
+   "exti": 8,
+   "timer": true
+  },
+  "29": {
+   "port": "PA9",
+   "exti": 9,
+   "also": "USART1_TX / USART1_RX (bootloader)"
+  },
+  "30": {
+   "port": "PC6",
+   "exti": 6
+  },
+  "31": {
+   "port": "PC7",
+   "exti": 7
+  },
+  "32": {
+   "port": "PA10",
+   "exti": 10,
+   "also": "USART1_TX / USART1_RX (bootloader)"
+  },
+  "33": {
+   "port": "PA11",
+   "exti": 11,
+   "fdcan": "FDCAN1_RX"
+  },
+  "34": {
+   "port": "PA12",
+   "exti": 12,
+   "fdcan": "FDCAN1_TX"
+  },
+  "35": {
+   "port": "PA13",
+   "exti": 13,
+   "also": "SWDIO / SWCLK (debug)"
+  },
+  "36": {
+   "port": "PA14",
+   "exti": 14,
+   "also": "SWDIO / SWCLK (debug)"
+  },
+  "37": {
+   "port": "PA15",
+   "exti": 15
+  },
+  "38": {
+   "port": "PD0",
+   "exti": 0,
+   "fdcan": "FDCAN1_RX"
+  },
+  "39": {
+   "port": "PD1",
+   "exti": 1,
+   "fdcan": "FDCAN1_TX"
+  },
+  "40": {
+   "port": "PD2",
+   "exti": 2
+  },
+  "41": {
+   "port": "PD3",
+   "exti": 3
+  },
+  "42": {
+   "port": "PB3",
+   "exti": 3,
+   "timer": true
+  },
+  "43": {
+   "port": "PB4",
+   "exti": 4,
+   "timer": true
+  },
+  "44": {
+   "port": "PB5",
+   "exti": 5,
+   "timer": true,
+   "fdcan": "FDCAN2_RX"
+  },
+  "45": {
+   "port": "PB6",
+   "exti": 6,
+   "timer": true,
+   "fdcan": "FDCAN2_TX"
+  },
+  "46": {
+   "port": "PB7",
+   "exti": 7,
+   "timer": true
+  },
+  "47": {
+   "port": "PB8",
+   "exti": 8,
+   "timer": true,
+   "fdcan": "FDCAN1_RX"
+  },
+  "48": {
+   "port": "PB9",
+   "exti": 9,
+   "timer": true,
+   "fdcan": "FDCAN1_TX"
+  },
+  "49": {
+   "role": "supply",
+   "name": "exposed pad (VSS)"
+  }
+ }
+}

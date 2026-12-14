@@ -1,0 +1,279 @@
+{
+ "schema": "pcbweave-pinmap/1",
+ "source": "board1.py MCU at rev_c",
+ "parts": {
+  "U201": {
+   "pin_file": "stm32g0b1_ufqfpn48.json",
+   "assignments": [
+    {
+     "net": "H_030",
+     "pin": "8",
+     "function": "hse_in",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "H_031",
+     "pin": "9",
+     "function": "hse_out",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "N_107",
+     "pin": "10",
+     "function": "reset",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "S_127",
+     "pin": "35",
+     "function": "swdio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "S_126",
+     "pin": "36",
+     "function": "swclk",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "U_147",
+     "pin": "29",
+     "function": "uart_tx",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "U_146",
+     "pin": "32",
+     "function": "uart_rx",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "S_124",
+     "pin": "37",
+     "function": "gpio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "S_120",
+     "pin": "34",
+     "function": "gpio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "S_122",
+     "pin": "33",
+     "function": "gpio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "S_118",
+     "pin": "31",
+     "function": "gpio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "S_116",
+     "pin": "28",
+     "function": "gpio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "A_002",
+     "pin": "27",
+     "function": "gpio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "S_115",
+     "pin": "18",
+     "function": "gpio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "I_052",
+     "pin": "16",
+     "function": "adc",
+     "fixed": false,
+     "escape": "via89"
+    },
+    {
+     "net": "I_053",
+     "pin": "11",
+     "function": "adc",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "I_050",
+     "pin": "14",
+     "function": "adc",
+     "fixed": false,
+     "escape": "via113"
+    },
+    {
+     "net": "A_005",
+     "pin": "17",
+     "function": "adc",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "M_105",
+     "pin": "15",
+     "function": "adc",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "M_106",
+     "pin": "13",
+     "function": "adc",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "L_069",
+     "pin": "12",
+     "function": "adc",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "S_114",
+     "pin": "19",
+     "function": "adc",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "S_110",
+     "pin": "24",
+     "function": "adc",
+     "fixed": false,
+     "escape": "via103"
+    },
+    {
+     "net": "L_066",
+     "pin": "48",
+     "function": "timer",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "C_011",
+     "pin": "38",
+     "function": "fdcan_rx",
+     "fixed": false,
+     "escape": "via126"
+    },
+    {
+     "net": "C_013",
+     "pin": "39",
+     "function": "fdcan_tx",
+     "fixed": false,
+     "escape": "via125"
+    },
+    {
+     "net": "I_051",
+     "pin": "41",
+     "function": "exti",
+     "fixed": false,
+     "escape": "via131"
+    },
+    {
+     "net": "I_049",
+     "pin": "40",
+     "function": "exti",
+     "fixed": false,
+     "escape": "via121"
+    },
+    {
+     "net": "I_048",
+     "pin": "43",
+     "function": "exti",
+     "fixed": false,
+     "escape": "via123"
+    },
+    {
+     "net": "M_076",
+     "pin": "20",
+     "function": "exti",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "A_006",
+     "pin": "42",
+     "function": "gpio",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "C_012",
+     "pin": "21",
+     "function": "gpio",
+     "fixed": false,
+     "escape": "via128"
+    },
+    {
+     "net": "S_111",
+     "pin": "22",
+     "function": "gpio",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "S_112",
+     "pin": "23",
+     "function": "gpio",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "S_113",
+     "pin": "26",
+     "function": "gpio",
+     "fixed": false,
+     "escape": null
+    },
+    {
+     "net": "S_109",
+     "pin": "25",
+     "function": "gpio",
+     "fixed": false,
+     "escape": "via98"
+    },
+    {
+     "net": "W_152",
+     "pin": "47",
+     "function": "gpio",
+     "fixed": false,
+     "escape": "via87"
+    }
+   ],
+   "unused": [
+    "1",
+    "2",
+    "3",
+    "30",
+    "44",
+    "45",
+    "46"
+   ]
+  }
+ }
+}

@@ -1,0 +1,145 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:fanout",
+ "title": "A fan-out template: candidate via sites around a package and how each pin reaches them (pcbweave/templates/<name>.json)",
+ "description": "Everything in the footprint's LIBRARY frame; pcbweave.snapshot.to_board puts it on the board for a placed part. A template is drawn for given via types: the escape planner uses only templates whose via types the board's technology offers.",
+ "type": "object",
+ "required": [
+  "schema",
+  "name",
+  "description",
+  "footprints",
+  "via_types",
+  "sites",
+  "pins"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave-fanout/1"
+  },
+  "name": {
+   "type": "string"
+  },
+  "description": {
+   "type": "string"
+  },
+  "footprints": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "minItems": 1,
+   "description": "footprint library names it fits"
+  },
+  "via_types": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "minItems": 1
+  },
+  "sites": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/site"
+   }
+  },
+  "pins": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/option"
+    },
+    "minItems": 1
+   },
+   "description": "pad number -> its options, best first"
+  },
+  "conflicts": {
+   "type": "array",
+   "items": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    },
+    "minItems": 2,
+    "maxItems": 2
+   },
+   "description": "pairs of site or option ids that cannot both be used (overlapping vias, a stub or lane crossing a via or another lane)"
+  }
+ },
+ "$defs": {
+  "site": {
+   "type": "object",
+   "required": [
+    "id",
+    "at",
+    "via_type"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "at": {
+     "$ref": "urn:pcbweave:common#/$defs/point"
+    },
+    "via_type": {
+     "type": "string"
+    },
+    "ring": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "0 = nearest the pads"
+    }
+   }
+  },
+  "option": {
+   "type": "object",
+   "required": [
+    "site",
+    "stub",
+    "width"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "description": "names the option, so 'conflicts' can name it (needed for an option without a site); unique among site and option ids"
+    },
+    "site": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "null: the pin leaves on its own layer along the stub (a lane), or joins an inner pad (`joins`)"
+    },
+    "stub": {
+     "$ref": "urn:pcbweave:common#/$defs/polyline",
+     "description": "from the pad centre to the site, out of the pad row (a lane), or into the inner pad it joins"
+    },
+    "width": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    },
+    "joins": {
+     "type": "string",
+     "minLength": 1,
+     "description": "the pad number of an inner pad of the package (an exposed pad) the stub runs into under the package; such an option (its site null) serves only a pin of that pad's net"
+    },
+    "stops": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+     },
+     "minItems": 1,
+     "description": "for a lane: the lengths along its stub (from the pad centre) at which it may end, shortest first, the last its whole stub (past each ring of via sites); without them only the whole lane"
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  }
+ }
+}

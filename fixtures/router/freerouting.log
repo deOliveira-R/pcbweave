@@ -1,0 +1,161 @@
+2026-12-03 05:51:10.136 INFO   Freerouting v2.5.0 (build-date: 2026-10-05)
+2026-12-03 05:51:10.514 INFO   Hardware: 10 CPU cores, 213 CPU score, 3994 MB RAM
+2026-12-03 05:51:10.518 WARN   Deprecated settings path '-mp / --router.max_passes'; use '--router.autorouter.max_passes' instead. The old path will be removed in a future release.
+2026-12-03 05:51:10.520 WARN   GUI is disabled and you don't have a console available, so the only feedback from Freerouting is in the log.
+2026-12-03 05:51:11.594 WARN   Deprecated settings path 'router.max_passes'; use 'router.autorouter.max_passes' instead. The old path will be removed in a future release.
+2026-12-03 05:51:11.866 INFO   [F8099C\FCC648] Loading board file 'b.dsn'...
+2026-12-03 05:51:12.504 INFO   New version available: v2.6.0
+2026-12-03 05:51:12.515 INFO   [F8099C\FCC648] Job 'F8099C\FCC648' started at 2026-12-03T05:51:12.514793053Z.
+2026-12-03 05:51:13.207 WARN   Design Warning: Board has 124 pre-existing clearance violation(s) in the loaded design (before routing):
+  - 124 unfixable violation(s) (cannot be resolved by Freerouting):
+      * 124 fixed trace/via clearance violations (first 5 shown):
+          - FixedVia#1583 [net N_107] <-> ObstacleArea#1018
+          - FixedVia#1583 [net N_107] <-> ObstacleArea#1017
+          - FixedVia#1583 [net N_107] <-> ObstacleArea#1016
+          - FixedVia#1583 [net N_107] <-> ObstacleArea#1015
+          - FixedVia#1576 [net T_142] <-> ObstacleArea#1010
+          ... and 119 more
+  - 0 potentially fixable violations
+Notice: Freerouting does not modify component placement, board outlines, or fixed items.
+Resolving these 124 unfixable violation(s) is the responsibility of the board author in their EDA tool (e.g. KiCad).
+2026-12-03 05:51:13.287 INFO   [F8099C\FCC648] Pipeline thread limits: autorouter pass is single-threaded, optimizer.max_threads=9.
+2026-12-03 05:51:14.022 INFO   [F8099C\FCC648] Fanout stage started on board '72511e1f08c057d42af1560317095935' with 383 of 402 SMD pins needing fanout (19 already connected, 0 netless).
+2026-12-03 05:51:22.843 INFO   [F8099C\FCC648] Fanout pass #1 on board '3e4f3c52c4a31f31037f31626c8aed22' completed in 8.39 seconds with 184 SMD pins fanouted, 87 not routed, 0 insert errors, +26 extra vias (0 SMD pins still to check in pass, ripup costs=100).
+2026-12-03 05:51:27.263 INFO   [F8099C\FCC648] Fanout pass #2 on board '72e4a13b4bf8ce29f8d5eea450fda8c3' completed in 4.39 seconds with 59 SMD pins fanouted, 72 not routed, 0 insert errors, +0 extra vias (0 SMD pins still to check in pass, ripup costs=200).
+2026-12-03 05:51:29.504 INFO   [F8099C\FCC648] Fanout pass #3 on board 'cd8c592348406b7a61e53179280fd3a3' completed in 2.21 seconds with 49 SMD pins fanouted, 40 not routed, 0 insert errors, +3 extra vias (0 SMD pins still to check in pass, ripup costs=300).
+2026-12-03 05:51:31.077 INFO   [F8099C\FCC648] Fanout pass #4 on board '9f6d7348437d61972e2c4c7f5d9c91f3' completed in 1.55 seconds with 43 SMD pins fanouted, 31 not routed, 0 insert errors, +0 extra vias (0 SMD pins still to check in pass, ripup costs=400).
+2026-12-03 05:51:32.631 INFO   [F8099C\FCC648] Fanout pass #5 on board 'e347e095211bda276f3884af0c70d125' completed in 1.53 seconds with 42 SMD pins fanouted, 30 not routed, 0 insert errors, +0 extra vias (0 SMD pins still to check in pass, ripup costs=500).
+2026-12-03 05:51:34.084 INFO   [F8099C\FCC648] Fanout pass #6 on board 'd1fd4b177319812bf08f53f8dfc8ee0c' completed in 1.43 seconds with 42 SMD pins fanouted, 30 not routed, 0 insert errors, +0 extra vias (0 SMD pins still to check in pass, ripup costs=600).
+2026-12-03 05:51:35.689 INFO   [F8099C\FCC648] Fanout pass #7 on board 'ac5c0a2730af4d1e73c9ed95bd2801a2' completed in 1.58 seconds with 42 SMD pins fanouted, 30 not routed, 0 insert errors, +0 extra vias (0 SMD pins still to check in pass, ripup costs=700).
+2026-12-03 05:51:37.150 INFO   [F8099C\FCC648] Fanout pass #8 on board 'f4b6b34f12cc4e48dfae0f5a2ba6af57' completed in 1.44 seconds with 42 SMD pins fanouted, 30 not routed, 0 insert errors, +0 extra vias (0 SMD pins still to check in pass, ripup costs=800).
+2026-12-03 05:51:37.150 INFO   Fanout stopped after 8 passes: no progress for 3 consecutive passes.
+2026-12-03 05:51:37.390 INFO   [F8099C\FCC648] Fanout stage completed: started with 402 total SMD pins, completed in 22.97 seconds, escaped pins: 297/402 (73.9%), using 23.05 total CPU seconds, 8.24 GB total allocated, and 221.6 MB peak heap usage.
+2026-12-03 05:51:38.393 INFO   [F8099C\FCC648] Auto-routing stage started on board 'f4b6b34f12cc4e48dfae0f5a2ba6af57' with baseline score 568.82 for 97 unrouted items.
+2026-12-03 05:52:18.423 INFO   [F8099C\FCC648] Auto-routing pass #1 on board 'f4b6b34f12cc4e48dfae0f5a2ba6af57' was completed in 39.63 seconds with score 735.49 (59 unrouted and 124 violations), using 63.38 CPU seconds and the job allocated 29.86 GB of memory so far.
+2026-12-03 05:52:26.092 WARN   BasicBoard.normalizeTraces: reached 2000 iterations for net 'C_010' — stopping to prevent hang. The board geometry for this net may be oscillating (split/combine cycle); traces are kept as-is and further normalization for this net is suppressed on this board candidate.
+2026-12-03 05:52:53.322 INFO   [F8099C\FCC648] Auto-routing pass #2 on board '0d219f12dfc7ea5ca8df1eb800df3dc2' was completed in 34.55 seconds with score 634.61 (82 unrouted and 124 violations), using 98.10 CPU seconds and the job allocated 49.84 GB of memory so far.
+2026-12-03 05:56:23.560 WARN   BasicBoard.normalizeTraces: reached 2000 iterations for net 'GND' — stopping to prevent hang. The board geometry for this net may be oscillating (split/combine cycle); traces are kept as-is and further normalization for this net is suppressed on this board candidate.
+2026-12-03 05:56:49.086 INFO   [F8099C\FCC648] Auto-routing pass #3 on board '00179fae3606ac3d9318e6bc295cffac' was completed in 235.38 seconds with score 717.95 (63 unrouted and 124 violations), using 333.40 CPU seconds and the job allocated 129.00 GB of memory so far.
+2026-12-03 05:57:09.721 INFO   [F8099C\FCC648] Auto-routing pass #4 on board 'aac2315d1adba1bb5228e635021907e7' was completed in 20.30 seconds with score 674.09 (73 unrouted and 124 violations), using 353.29 CPU seconds and the job allocated 142.57 GB of memory so far.
+2026-12-03 05:57:26.749 INFO   [F8099C\FCC648] Auto-routing pass #5 on board 'b8275c7e29fbceef027f1c576d401abe' was completed in 16.75 seconds with score 731.10 (60 unrouted and 124 violations), using 370.20 CPU seconds and the job allocated 155.23 GB of memory so far.
+2026-12-03 05:57:43.413 INFO   [F8099C\FCC648] Auto-routing pass #6 on board 'bc5320eaf82527b19522304566dacd0e' was completed in 16.41 seconds with score 678.47 (72 unrouted and 124 violations), using 387.08 CPU seconds and the job allocated 168.38 GB of memory so far.
+2026-12-03 05:57:59.852 INFO   [F8099C\FCC648] Auto-routing pass #7 on board 'f37270fff185257e6db2a81a80291f48' was completed in 16.18 seconds with score 726.72 (61 unrouted and 124 violations), using 402.99 CPU seconds and the job allocated 180.97 GB of memory so far.
+2026-12-03 05:58:25.176 INFO   [F8099C\FCC648] Auto-routing pass #8 on board '0d219f12dfc7ea5ca8df1eb800df3dc2' was completed in 0.00 seconds with score 735.49 (59 unrouted and 124 violations), using 427.85 CPU seconds and the job allocated 197.44 GB of memory so far.
+2026-12-03 05:58:31.403 WARN   BasicBoard.normalizeTraces: reached 2000 iterations for net 'C_010' — stopping to prevent hang. The board geometry for this net may be oscillating (split/combine cycle); traces are kept as-is and further normalization for this net is suppressed on this board candidate.
+2026-12-03 05:58:54.467 INFO   [F8099C\FCC648] Auto-routing pass #9 on board '0d219f12dfc7ea5ca8df1eb800df3dc2' was completed in 29.27 seconds with score 682.86 (71 unrouted and 124 violations), using 457.57 CPU seconds and the job allocated 218.33 GB of memory so far.
+2026-12-03 06:02:20.720 WARN   BasicBoard.normalizeTraces: reached 2000 iterations for net 'GND' — stopping to prevent hang. The board geometry for this net may be oscillating (split/combine cycle); traces are kept as-is and further normalization for this net is suppressed on this board candidate.
+2026-12-03 06:02:43.960 INFO   [F8099C\FCC648] Auto-routing pass #10 on board '95a25eaebaf5fd87db8b10ce679ccddd' was completed in 229.17 seconds with score 704.79 (66 unrouted and 124 violations), using 685.60 CPU seconds and the job allocated 295.83 GB of memory so far.
+2026-12-03 06:03:08.175 INFO   [F8099C\FCC648] Auto-routing pass #11 on board 'd416688785cc6eaf0eb74f4554caabe2' was completed in 23.54 seconds with score 700.40 (67 unrouted and 124 violations), using 710.41 CPU seconds and the job allocated 310.57 GB of memory so far.
+2026-12-03 06:03:31.116 INFO   [F8099C\FCC648] Auto-routing pass #12 on board '6622ad4cf32925933df627add4a10245' was completed in 22.63 seconds with score 744.26 (57 unrouted and 124 violations), using 732.24 CPU seconds and the job allocated 323.45 GB of memory so far.
+2026-12-03 06:03:57.979 INFO   [F8099C\FCC648] Auto-routing pass #13 on board 'b8f7e6badc18cebabe2ee1369a9a1ec4' was completed in 26.51 seconds with score 726.72 (61 unrouted and 124 violations), using 759.15 CPU seconds and the job allocated 337.57 GB of memory so far.
+2026-12-03 06:04:20.325 INFO   [F8099C\FCC648] Auto-routing pass #14 on board 'eb2754f6c4035c71e9d7120453bfc4c7' was completed in 21.99 seconds with score 744.26 (57 unrouted and 124 violations), using 781.03 CPU seconds and the job allocated 350.59 GB of memory so far.
+2026-12-03 06:04:47.025 INFO   [F8099C\FCC648] Auto-routing pass #15 on board '0b5f535120fabe9be1ecfbf25e60dbad' was completed in 26.34 seconds with score 709.17 (65 unrouted and 124 violations), using 807.85 CPU seconds and the job allocated 364.99 GB of memory so far.
+2026-12-03 06:05:20.684 INFO   [F8099C\FCC648] Auto-routing pass #16 on board 'b8f7e6badc18cebabe2ee1369a9a1ec4' was completed in 0.00 seconds with score 744.26 (57 unrouted and 124 violations), using 841.00 CPU seconds and the job allocated 379.49 GB of memory so far.
+2026-12-03 06:09:24.921 WARN   BasicBoard.normalizeTraces: reached 2000 iterations for net 'GND' — stopping to prevent hang. The board geometry for this net may be oscillating (split/combine cycle); traces are kept as-is and further normalization for this net is suppressed on this board candidate.
+2026-12-03 06:09:50.527 WARN   BasicBoard.normalizeTraces: reached 2000 iterations for net 'C_010' — stopping to prevent hang. The board geometry for this net may be oscillating (split/combine cycle); traces are kept as-is and further normalization for this net is suppressed on this board candidate.
+2026-12-03 06:10:10.102 INFO   [F8099C\FCC648] Auto-routing pass #17 on board 'b8f7e6badc18cebabe2ee1369a9a1ec4' was completed in 289.38 seconds with score 717.95 (63 unrouted and 124 violations), using 1129.90 CPU seconds and the job allocated 465.80 GB of memory so far.
+2026-12-03 06:10:32.995 INFO   [F8099C\FCC648] Auto-routing pass #18 on board '729472a4c803be354b37134484b7a4fb' was completed in 22.52 seconds with score 726.72 (61 unrouted and 124 violations), using 1151.85 CPU seconds and the job allocated 479.56 GB of memory so far.
+2026-12-03 06:10:59.653 INFO   [F8099C\FCC648] Auto-routing pass #19 on board '09123374ea86dfe16cfd1062210f560d' was completed in 26.35 seconds with score 696.02 (68 unrouted and 124 violations), using 1178.74 CPU seconds and the job allocated 496.46 GB of memory so far.
+2026-12-03 06:11:22.371 INFO   [F8099C\FCC648] Auto-routing pass #20 on board 'b8f7e6badc18cebabe2ee1369a9a1ec4' was completed in 0.00 seconds with score 744.26 (57 unrouted and 124 violations), using 1200.68 CPU seconds and the job allocated 510.17 GB of memory so far.
+2026-12-03 06:15:11.746 WARN   BasicBoard.normalizeTraces: reached 2000 iterations for net 'GND' — stopping to prevent hang. The board geometry for this net may be oscillating (split/combine cycle); traces are kept as-is and further normalization for this net is suppressed on this board candidate.
+2026-12-03 06:15:32.702 INFO   [F8099C\FCC648] Auto-routing pass #21 on board 'b8f7e6badc18cebabe2ee1369a9a1ec4' was completed in 250.30 seconds with score 722.33 (62 unrouted and 124 violations), using 1450.51 CPU seconds and the job allocated 590.72 GB of memory so far.
+2026-12-03 06:15:57.787 INFO   [F8099C\FCC648] Auto-routing pass #22 on board '275b273c78a35c5bbb5ea4bfced30adc' was completed in 24.80 seconds with score 687.24 (70 unrouted and 124 violations), using 1475.43 CPU seconds and the job allocated 607.67 GB of memory so far.
+2026-12-03 06:15:57.825 INFO   [F8099C\FCC648] The router's best score (744.26) has not improved by more than 0.5 points since pass #12. Stopping the auto-router after 22 passes (57 items still unconnected).
+The following connections could not be routed -- please review your design (e.g. check pad clearances, trace width rules, and available routing space):
+  Net 'GND' (10 unrouted connections):
+    - via  ->  D303-1
+    - C103-2  ->  via
+    - U205-5  ->  C209-2
+    - C232-2  ->  U201-49
+    - conductionarea  ->  Q303-1
+    - C231-2  ->  via
+    - C214-2  ->  C213-2
+    - R315-2  ->  via
+    - C105-2  ->  conductionarea
+    - D103-1  ->  C105-2
+  Net 'W_151' (1 unrouted connection):
+    - R234-1  ->  R232-1
+  Net 'V_149' (8 unrouted connections):
+    - Q101-5@1  ->  Q101-5
+    - Q101-5@3  ->  Q101-5@1
+    - Q101-5@4  ->  D101-1
+    - R102-1  ->  via
+    - U301-16  ->  C304-1
+    - U301-2  ->  via
+    - C102-1  ->  R101-1
+    - R307-1  ->  R102-1
+  Net 'M_086' (2 unrouted connections):
+    - Q301-5@3  ->  Q301-5@1
+    - via  ->  Q301-5
+  Net '3V3' (24 unrouted connections):
+    - U201-4  ->  U201-5
+    - U201-5  ->  U201-6
+    - U205-6  ->  R250-2
+    - C201-1  ->  C202-1
+    - U201-4  ->  C201-1
+    - R201-1  ->  C114-1
+    - C202-1  ->  R205-1
+    - U103-6  ->  C114-1
+    - C203-1  ->  C204-1
+    - U205-6  ->  C209-1
+    - D252-2  ->  D253-2
+    - D253-2  ->  D251-2
+    - D251-2  ->  D255-2
+    - D255-2  ->  D254-2
+    - D254-2  ->  D250-2
+    - U202-5  ->  C209-1
+    - U205-6  ->  U205-3
+    - C201-1  ->  C203-1
+    - C201-1  ->  Q201-2
+    - R236-1  ->  U202-5
+    - D255-2  ->  U205-3
+    - U201-4  ->  R236-1
+    - U202-5  ->  R201-1
+    - D250-2  ->  D301-2
+  Net 'A_005' (2 unrouted connections):
+    - U201-17  ->  C233-1
+    - C233-1  ->  R238-2
+  Net 'C_016' (2 unrouted connections):
+    - J205-2@2  ->  Q302-5@4
+    - D302-2  ->  J205-2@1
+  Net 'A_006' (1 unrouted connection):
+    - R237-1  ->  U201-42
+  Net 'C_017' (1 unrouted connection):
+    - Q301-3  ->  R313-2
+  Net 'W_152' (2 unrouted connections):
+    - Q201-1  ->  R205-2
+    - Q201-1  ->  U201-47
+  Net 'C_013' (1 unrouted connection):
+    - U201-39  ->  U202-1
+  Net 'S_113' (2 unrouted connections):
+    - R301-1  ->  U301-1
+    - U301-1  ->  U201-26
+  Net 'M_096' (1 unrouted connection):
+    - U301-6  ->  U301-3
+  Net 'M_090' (2 unrouted connections):
+    - C301-2  ->  R302-1
+    - U301-7  ->  R302-1
+  Net 'H_030' (1 unrouted connection):
+    - U201-8  ->  Y201-1
+  Net 'L_069' (1 unrouted connection):
+    - U201-12  ->  R219-1
+  Net 'S_127' (1 unrouted connection):
+    - J202-2  ->  U201-35
+  Net 'N_107' (1 unrouted connection):
+    - U201-10  ->  J202-10
+  Net 'S_114' (3 unrouted connections):
+    - C306-1  ->  R311-2
+    - R311-2  ->  U201-19
+    - C306-1  ->  R312-1
+  Net 'H_031' (2 unrouted connections):
+    - Y201-3  ->  C206-1
+    - U201-9  ->  Y201-3
+  Net 'M_106' (1 unrouted connection):
+    - C217-1  ->  U201-13
+  Net 'M_097' (1 unrouted connection):
+    - R102-2  ->  U101-1
+2026-12-03 06:15:59.484 INFO   [F8099C\FCC648] Auto-routing stage completed: started with 224 unrouted nets, completed in 1485.88 seconds, final score: 744.26 (57 unrouted and 124 violations), using 1477.42 total CPU seconds, 608.41 GB total allocated, and 427.2 MB peak heap usage.
+2026-12-03 06:15:59.824 INFO   [F8099C\FCC648] Skipping optimization stage: the board has 57 unrouted connection(s) (optimizer only runs on completely routed boards).
+2026-12-03 06:15:59.864 INFO   [F8099C\FCC648] Job 'F8099C\FCC648' finished with state: COMPLETED (elapsed: 24 minutes 47.35 seconds, finished at UTC: 2026-12-03T06:15:59.863167214Z).
+2026-12-03 06:15:59.871 INFO   Saving output file '/work/b.ses' (SES)...
+2026-12-03 06:15:59.879 INFO   Successfully saved output file '/work/b.ses' (76945 bytes).

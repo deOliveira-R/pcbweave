@@ -1,0 +1,408 @@
+{
+ "schema": "pcbweave-fanout/1",
+ "name": "tc2050_legged",
+ "description": "Tag-Connect TC2050 legged (10 contact pads, 2 x 5 at 1.27 mm, leg holes and alignment holes): one lane per pad out of the pad field to a via just beyond it (pads 5 and 6, whose lanes pass between a leg hole and an alignment hole, a nearer and a farther via each), every lane in the footprint's library frame. Origins: the pad centres are the footprint's pad positions (pad 1 at (-2.54, 0.635) ... pad 5 at (2.54, 0.635), pad 6 at (2.54, -0.635) ... pad 10 at (-2.54, -0.635)); the lanes and via sites are the escapes of a hand layout (same frame: TAG_LOCAL there is the footprint's own pad positions), laid out to keep 0.5 mm from every other contact pad (the Tag-Connect datasheet's 0.02 in), the hole clearance from the leg and alignment holes, and off the keep-out between the two rows; the second via of pads 5 and 6 is the other pad's lane mirrored across the footprint's x axis (its holes are symmetric about it). Width 0.15 mm on every lane and via 0.5/0.25 (through_050, technology option small_via_050) at every site: the hand layout's choice for the lanes of pads 5 and 6 (TAG_GAP_PADS) and for its signal lanes (it drew its power lanes 0.2 mm with 0.6 mm vias); the narrowest lanes against the holes keep 0.047 mm more than the 0.2 mm hole clearance at this width. No two lanes or vias of different pads come within the Fine class's spacings of each other (via to via 0.65, via to track 0.475, track to track 0.3 mm): no conflicts.",
+ "footprints": [
+  "Tag-Connect_TC2050-IDC-FP_2x05_P1.27mm_Vertical"
+ ],
+ "via_types": [
+  "through_050"
+ ],
+ "sites": [
+  {
+   "id": "v1",
+   "at": [
+    -2.0,
+    2.6
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v2",
+   "at": [
+    -1.42,
+    3.4
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v3",
+   "at": [
+    -0.6,
+    2.9
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v4",
+   "at": [
+    0.3,
+    4.4
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v5a",
+   "at": [
+    4.5,
+    1.85
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v5b",
+   "at": [
+    5.7,
+    1.85
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v6a",
+   "at": [
+    4.5,
+    -1.85
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v6b",
+   "at": [
+    5.7,
+    -1.85
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v7",
+   "at": [
+    0.3,
+    -3.7
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v8",
+   "at": [
+    -0.6,
+    -2.9
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v9",
+   "at": [
+    -1.42,
+    -3.4
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  },
+  {
+   "id": "v10",
+   "at": [
+    -2.1,
+    -2.6
+   ],
+   "via_type": "through_050",
+   "ring": 0
+  }
+ ],
+ "pins": {
+  "1": [
+   {
+    "id": "p1-v1",
+    "site": "v1",
+    "stub": [
+     [
+      -2.54,
+      0.635
+     ],
+     [
+      -2.54,
+      1.5
+     ],
+     [
+      -2.0,
+      2.2
+     ],
+     [
+      -2.0,
+      2.6
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 1: out of the row and inwards, away from the leg hole at (-3.81, 2.54); a lane towards the board edge would dead-end"
+   }
+  ],
+  "2": [
+   {
+    "id": "p2-v2",
+    "site": "v2",
+    "stub": [
+     [
+      -1.27,
+      0.635
+     ],
+     [
+      -1.27,
+      2.9
+     ],
+     [
+      -1.42,
+      3.4
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 2: straight out, its via staggered past those of pads 1 and 3"
+   }
+  ],
+  "3": [
+   {
+    "id": "p3-v3",
+    "site": "v3",
+    "stub": [
+     [
+      0.0,
+      0.635
+     ],
+     [
+      0.0,
+      1.7
+     ],
+     [
+      -0.6,
+      2.3
+     ],
+     [
+      -0.6,
+      2.9
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 3"
+   }
+  ],
+  "4": [
+   {
+    "id": "p4-v4",
+    "site": "v4",
+    "stub": [
+     [
+      1.27,
+      0.635
+     ],
+     [
+      0.6,
+      1.7
+     ],
+     [
+      0.3,
+      2.3
+     ],
+     [
+      0.3,
+      4.4
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 4: inwards past the leg hole at (1.905, 2.54), its via clear of it"
+   }
+  ],
+  "5": [
+   {
+    "id": "p5-v5a",
+    "site": "v5a",
+    "stub": [
+     [
+      2.54,
+      0.635
+     ],
+     [
+      3.25,
+      1.85
+     ],
+     [
+      4.5,
+      1.85
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 5: between the leg hole at (1.905, 2.54) and the alignment hole at (3.81, 1.016); 0.15 mm and the small via only (TAG_GAP_PADS)"
+   },
+   {
+    "id": "p5-v5b",
+    "site": "v5b",
+    "stub": [
+     [
+      2.54,
+      0.635
+     ],
+     [
+      3.25,
+      1.85
+     ],
+     [
+      5.7,
+      1.85
+     ]
+    ],
+    "width": 0.15,
+    "note": "the same gap, its via farther out: the hand layout's escape of pad 6 mirrored across the footprint's x axis (its holes are symmetric about it), for when a part stands at the nearer via; 0.15 mm and the small via only (TAG_GAP_PADS)"
+   }
+  ],
+  "6": [
+   {
+    "id": "p6-v6a",
+    "site": "v6a",
+    "stub": [
+     [
+      2.54,
+      -0.635
+     ],
+     [
+      3.25,
+      -1.85
+     ],
+     [
+      4.5,
+      -1.85
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 5 mirrored across the footprint's x axis (its holes are symmetric about it): between the leg hole at (1.905, -2.54) and the alignment hole at (3.81, -1.016); 0.15 mm and the small via only (TAG_GAP_PADS)"
+   },
+   {
+    "id": "p6-v6b",
+    "site": "v6b",
+    "stub": [
+     [
+      2.54,
+      -0.635
+     ],
+     [
+      3.25,
+      -1.85
+     ],
+     [
+      5.7,
+      -1.85
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 6: the same gap, its via farther out (the hand layout never laid this via: its serial line joined the lane's corner instead); 0.15 mm and the small via only (TAG_GAP_PADS)"
+   }
+  ],
+  "7": [
+   {
+    "id": "p7-v7",
+    "site": "v7",
+    "stub": [
+     [
+      1.27,
+      -0.635
+     ],
+     [
+      0.6,
+      -1.7
+     ],
+     [
+      0.3,
+      -2.3
+     ],
+     [
+      0.3,
+      -3.7
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 7: inwards past the leg hole at (1.905, -2.54), its via clear of it"
+   }
+  ],
+  "8": [
+   {
+    "id": "p8-v8",
+    "site": "v8",
+    "stub": [
+     [
+      0.0,
+      -0.635
+     ],
+     [
+      0.0,
+      -1.7
+     ],
+     [
+      -0.6,
+      -2.3
+     ],
+     [
+      -0.6,
+      -2.9
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 8"
+   }
+  ],
+  "9": [
+   {
+    "id": "p9-v9",
+    "site": "v9",
+    "stub": [
+     [
+      -1.27,
+      -0.635
+     ],
+     [
+      -1.27,
+      -2.9
+     ],
+     [
+      -1.42,
+      -3.4
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 9: straight out, its via staggered past those of pads 8 and 10"
+   }
+  ],
+  "10": [
+   {
+    "id": "p10-v10",
+    "site": "v10",
+    "stub": [
+     [
+      -2.54,
+      -0.635
+     ],
+     [
+      -2.54,
+      -1.5
+     ],
+     [
+      -2.1,
+      -2.2
+     ],
+     [
+      -2.1,
+      -2.6
+     ]
+    ],
+    "width": 0.15,
+    "note": "the hand layout's escape of pad 10: out of the row and inwards, away from the leg hole at (-3.81, -2.54)"
+   }
+  ]
+ },
+ "conflicts": []
+}

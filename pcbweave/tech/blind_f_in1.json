@@ -1,0 +1,27 @@
+{
+ "schema": "pcbweave-tech/1",
+ "name": "blind_f_in1",
+ "kind": "option",
+ "description": "Laser-drilled blind vias from F.Cu to In1.Cu (the first inner layer, a plane on the first boards): an F pad reaches that plane without blocking In2 or B.",
+ "via_types": {
+  "blind_f_in1": {
+   "kind": "blind",
+   "diameter": 0.3,
+   "drill": 0.1,
+   "layers": [
+    "F.Cu",
+    "In1.Cu"
+   ],
+   "in_pad": true,
+   "relative_cost": 2.0
+  }
+ },
+ "origins": {
+  "via_types.blind_f_in1.kind": "a laser via from an outer layer to the next layer only",
+  "via_types.blind_f_in1.diameter": "the first boards' KiCad project: microvia_diameter 0.3; to be confirmed with the board house",
+  "via_types.blind_f_in1.drill": "the first boards' KiCad project: microvia_drill 0.1; to be confirmed with the board house",
+  "via_types.blind_f_in1.layers": "the point of this option: F.Cu to the first inner layer only",
+  "via_types.blind_f_in1.in_pad": "laser vias are normally copper-filled and may sit in pads; to be confirmed with the board house",
+  "via_types.blind_f_in1.relative_cost": "chosen, to be replaced by the board house's quote (HDI build-up)"
+ }
+}

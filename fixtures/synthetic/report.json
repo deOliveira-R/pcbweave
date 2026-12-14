@@ -1,0 +1,33 @@
+{
+ "schema": "pcbweave-report/1",
+ "board": "synthetic: locked_wall",
+ "technology": "baseline_4layer",
+ "checks": [
+  {
+   "check": "locked_cut",
+   "owner": "G",
+   "status": "fail",
+   "seconds": 0.01,
+   "summary": "1 net cut off by locked copper",
+   "metrics": {
+    "nets_cut": 1
+   },
+   "findings": [
+    {
+     "severity": "error",
+     "code": "locked_cut.walled",
+     "message": "SIG at R1 pad 2 is ringed by locked VCC copper on B.Cu",
+     "where": {
+      "part": "R1",
+      "pad": [
+       "R1",
+       1
+      ],
+      "net": "SIG",
+      "layer": "B.Cu"
+     }
+    }
+   ]
+  }
+ ]
+}

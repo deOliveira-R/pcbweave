@@ -1,0 +1,68 @@
+# The method's goals, in the targets.toml format (docs/CONTRACTS.md): the format's fixture.
+schema = "pcbweave-targets/1"
+description = "board1 (first board) and the held-out second board"
+
+[[targets]]
+id = "board1_routes_completely"
+board = "board1"
+metric = "complete_share"
+op = ">="
+value = 0.5
+why = "board1 routes completely in at least half the runs, so a campaign yields a finished board every time"
+
+[[targets]]
+id = "board1_median_unrouted"
+board = "board1"
+metric = "median_unrouted"
+op = "<="
+value = 1
+why = "what is left is hand-finishable noise"
+
+[[targets]]
+id = "no_structural_nets"
+board = "*"
+metric = "max_net_failure_share"
+op = "<="
+value = 0.25
+why = "no net fails in more than a quarter of runs, the definition of 'the upstream steps did their job'"
+
+[[targets]]
+id = "no_typed_copper"
+board = "*"
+metric = "typed_copper_coordinates"
+op = "=="
+value = 0
+why = "pre-routes are derived from intents"
+
+[[targets]]
+id = "board2_holds_its_baseline"
+board = "board2"
+metric = "median_unrouted_vs_baseline"
+op = "<="
+value = 0
+baseline = "first"
+why = "the held-out board with its escapes and vias redone by the same tools; settings must generalise"
+
+[[targets]]
+id = "report_fast"
+board = "*"
+metric = "report_seconds"
+op = "<="
+value = 10
+why = "the routability report runs after every placement"
+
+[[targets]]
+id = "oracle_fast"
+board = "*"
+metric = "oracle_seconds"
+op = "<="
+value = 60
+why = "-"
+
+[[targets]]
+id = "oracle_ranks_as_campaigns"
+board = "*"
+metric = "oracle_rank_agreement"
+op = "=="
+value = 1
+why = "its verdict ranks variants as campaigns do; otherwise it is another proxy that does not predict"

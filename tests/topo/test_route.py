@@ -1,0 +1,185 @@
+"""A board's open connections routed with the router's wires, through all the layers (`topo.route`)."""
+import math
+
+from pcbweave.geometry import Kernel
+from pcbweave.geometry.items import Rules
+from pcbweave.schemas.technology import TREE_CHAIN, TREE_FREE, TREE_STAR
+from pcbweave.topo.replay import unjoined
+from pcbweave.topo.route import _shape, route
+from tests.geometry.conftest import make_board, track
+from tests.topo.test_complete import FRONT, board, part, walled
+
+
+def after(done, b):
+    return dict(b, tracks=done["tracks"], vias=done["vias"])
+
+
+def legal(done, b):
+    k = Kernel(after(done, b), copper="all")
+    return all(k.existing_track(j).legal for j in range(len(done["tracks"]))) \
+        and all(k.existing_via(j).legal for j in range(len(done["vias"])))
+
+
+def test_an_open_connection_with_room_is_closed_on_its_layer():
+    theirs = track("A", FRONT, (4, 4), (16, 4), locked=False)
+    b = board([theirs], {"B": 1}, A1=(4, 4, "A"), A2=(16, 4, "A"), B1=(4, 10, "B"), B2=(16, 10, "B"))
+    done = route(b)
+    assert done["closed"] == {"B": 1} and not done["added_vias"]
+    assert {t["layer"] for t in done["tracks"]} == {FRONT}
+    assert legal(done, b) and unjoined(after(done, b)) == {}
+
+
+def test_the_routers_track_across_the_way_moves_and_no_via_is_drilled():
+    theirs = track("A", FRONT, (10, 4), (10, 16), locked=False)
+    b = board([theirs], {"B": 1}, A1=(10, 4, "A"), A2=(10, 16, "A"), B1=(8, 10, "B"), B2=(12, 10, "B"))
+    done = route(b)
+    assert done["closed"] == {"B": 1} and not done["added_vias"]
+    assert theirs in done["removed"] and theirs not in done["tracks"]
+    assert legal(done, b) and unjoined(after(done, b)) == {}
+
+
+def test_a_walled_in_pad_is_reached_through_new_vias():
+    b = walled(2.0)
+    done = route(b)
+    assert done["closed"] == {"B": 1} and len(done["added_vias"]) == 2
+    assert all(t in done["tracks"] for t in b["tracks"] if t["locked"])
+    assert legal(done, b) and unjoined(after(done, b)) == {}
+
+
+def test_a_connection_with_no_way_is_left_open_and_the_rest_is_legal():
+    b = walled(0.7)                 # (as test_complete: no room for a via inside the ring)
+    done = route(b)
+    assert done["closed"] == {} and not done["added_vias"]
+    assert [len(v) for v in done["open"].values()] == [1] and any("no way found" in n for n in done["notes"]["B"])
+    assert legal(done, b) and unjoined(after(done, b)) == {"B": 1}
+
+
+def test_a_connection_too_wide_for_a_gap_goes_in_at_the_widest_step_that_passes():
+    # B (Power, 0.5 mm) has a pad inside a ring of A's locked copper with no room for a via; the ring has one gap
+    # 0.68 mm wide: with 0.15 mm clearance each side, room for 0.35 mm and not for 0.4 mm
+    half, gap, a_width = 0.7, 0.68, 0.2
+    lo, hi, h = 10 - half, 10 + half, (gap + a_width) / 2
+    ring = [track("A", FRONT, p, q) for p, q in [((lo, lo), (hi, lo)), ((hi, lo), (hi, hi)), ((hi, hi), (lo, hi)),
+                                                 ((lo, hi), (lo, 10 + h)), ((lo, 10 - h), (lo, lo))]]
+    b = make_board({ref: part(*at) for ref, at in dict(B1=(4, 10, "B"), B2=(10, 10, "B")).items()},
+                   tracks=ring, size=(20.0, 20.0), classes={"B": "Power"})
+    b["unrouted"] = {"B": 1}
+    done = route(b)
+    assert done["closed"] == {"B": 1} and not done["added_vias"]
+    assert {t["width"] for t in done["tracks"] if t["net"] == "B"} == {0.35}
+    assert legal(done, b) and unjoined(after(done, b)) == {}
+
+
+def test_a_wire_of_the_routers_taken_out_is_sought_again(monkeypatch):
+    # the first drawing is said to fall short on the router's wire (A): it comes out, and has to be back in the end
+    from pcbweave.topo import weave
+    theirs = track("A", FRONT, (4, 4), (16, 4), locked=False)
+    b = board([theirs], {"B": 1}, A1=(4, 4, "A"), A2=(16, 4, "A"), B1=(4, 10, "B"), B2=(16, 10, "B"))
+    real, calls = weave.Weave.settle, []
+
+    def settle(self, *a, **k):
+        failed, over, bad = real(self, *a, **k)
+        calls.append(self.out())
+        if len(calls) == 1:
+            li, wid = next((li, wid) for c, ws in self.wires.items() if "open" not in c for li, wid in ws)
+            bad = {li: [(wid, (10.0, 4.0))]}
+        return failed, over, bad
+    monkeypatch.setattr(weave.Weave, "settle", settle)
+    done = route(b)
+    assert len(calls) == 2 and calls[1] == []
+    assert done["closed"] == {"B": 1} and unjoined(after(done, b)) == {}
+    assert {t["width"] for t in done["tracks"] if t["net"] == "A"} == {theirs["width"]}
+    assert any("taken out" in n for n in done["notes"]["A"]) and not any("is out" in n for n in done["notes"]["A"])
+
+
+def test_a_connection_taken_out_that_stays_out_is_said_open_in_the_end(monkeypatch):
+    # every drawing is said to fall short on the open connection (B): it is taken out each time, and never in
+    from pcbweave.topo import weave
+    b = board([], {"B": 1}, B1=(4, 10, "B"), B2=(16, 10, "B"))
+    real = weave.Weave.settle
+
+    def settle(self, *a, **k):
+        failed, over, bad = real(self, *a, **k)
+        for c, ws in self.wires.items():
+            for li, wid in ws:
+                bad.setdefault(li, []).append((wid, (10.0, 10.0)))
+        return failed, over, bad
+    monkeypatch.setattr(weave.Weave, "settle", settle)
+    monkeypatch.setattr(weave.Weave, "close", lambda self, *a, **k: [])     # (and the last try finds nothing)
+    done = route(b)
+    assert done["closed"] == {} and [len(v) for v in done["open"].values()] == [1]
+    assert any("taken out" in n for n in done["notes"]["B"]) and "no way found" in done["notes"]["B"][-1]
+
+
+def test_a_connection_the_negotiation_left_out_goes_in_at_the_end_where_the_board_has_room_for_it(monkeypatch):
+    # the negotiation's drawings are said to fall short on the open connection, so it ends out; the board as it
+    # stands at the end has room for it, and the last try puts it in
+    from pcbweave.topo import weave
+    b = board([], {"B": 1}, B1=(4, 10, "B"), B2=(16, 10, "B"))
+    real = weave.Weave.settle
+
+    def settle(self, *a, **k):
+        failed, over, bad = real(self, *a, **k)
+        for c, ws in self.wires.items():
+            for li, wid in ws:
+                bad.setdefault(li, []).append((wid, (10.0, 10.0)))
+        return failed, over, bad
+    monkeypatch.setattr(weave.Weave, "settle", settle)
+    done = route(b)
+    assert done["closed"] == {"B": 1} and legal(done, b) and unjoined(after(done, b)) == {}
+
+
+def test_a_wire_goes_round_another_nets_mask_opening():
+    import copy
+    plain = board([], {"B": 1}, B1=(4, 10, "B"), B2=(16, 10, "B"), C1=(10, 11.2, "C"))
+    b = copy.deepcopy(plain)
+    b["parts"]["C1"]["pads"][0]["mask_opening"] = {FRONT: 1.0}       # far wider than the clearance
+    straight, done = route(plain), route(b)
+    assert legal(straight, plain) and not legal(straight, b)         # the way it takes with no opening crosses it
+    assert done["closed"] == {"B": 1} and legal(done, b) and unjoined(after(done, b)) == {}
+
+
+def test_the_shape_of_a_class_says_which_parts_a_connection_may_end_on():
+    # parts on a line (a part: the places of its copper), the largest in the middle
+    hub, a, b, c = [0.0, 0.1], [1.0], [-1.0], [2.5]
+    apart = lambda p, q: min(abs(x - y) for x in p for y in q)
+    assert _shape([a, hub, b, c], TREE_FREE, apart) == [(a, [hub]), (b, [hub, a]), (c, [hub, a, b])]
+    assert _shape([a, hub, b, c], TREE_STAR, apart) == [(a, [hub]), (b, [hub]), (c, [hub])]
+    # a chain grows at its two ends: c joins a, the end it is nearest, and not the middle
+    assert _shape([a, hub, b, c], TREE_CHAIN, apart) == [(a, [hub]), (b, [hub]), (c, [a])]
+
+
+def shaped(monkeypatch, tree, tracks, **parts):
+    """The board routed with its net N in a class of that shape: (the result, mm of track added)."""
+    monkeypatch.setattr(Rules, "tree", lambda self, net: tree if net == "N" else TREE_FREE)
+    b = board(tracks, {"N": len(parts) - 1}, **parts)
+    done = route(b)
+    assert done["closed"] == {"N": len(parts) - 1} and not done["added_vias"]
+    assert legal(done, b) and unjoined(after(done, b)) == {}
+    assert {t["net"] for t in done["added"]} == {"N"}       # (the copper is the net's, whatever the wires were called)
+    return done, sum(math.dist(t["start"], t["end"]) for t in done["added"])
+
+
+def test_a_star_takes_every_wire_to_the_largest_piece_of_its_net(monkeypatch):
+    # H has a track on it, so it is the largest piece; A and B are 8 mm from each other and 12.6 mm from H
+    stub = [track("N", FRONT, (4, 10), (5, 10))]
+    parts = dict(H=(4, 10, "N"), A=(16, 6, "N"), B=(16, 14, "N"))
+    _, free = shaped(monkeypatch, TREE_FREE, stub, **parts)
+    _, star = shaped(monkeypatch, TREE_STAR, stub, **parts)
+    # free: one wire to H and the other pad onto it, 20 mm at most; a star: both wires all the way, 22 mm and more
+    assert free < 20.0 and star > 22.0
+
+
+def test_a_chain_goes_from_pad_to_pad_and_no_pad_has_three_wires(monkeypatch):
+    # H in the middle, three pads 6 mm from it: free, three wires meet at H (under 18 mm); as a chain two of them
+    # do, and the third goes the 8.5 mm to the end of one of those
+    stub = [track("N", FRONT, (10, 10), (10, 9.5))]
+    parts = dict(H=(10, 10, "N"), A=(4, 10, "N"), B=(16, 10, "N"), D=(10, 16, "N"))
+    _, free = shaped(monkeypatch, TREE_FREE, stub, **parts)
+    done, chain = shaped(monkeypatch, TREE_CHAIN, stub, **parts)
+    assert free < 18.0 and chain > 19.0
+    # (a wire's end: a point only one piece of track has)
+    points = [tuple(p) for t in done["added"] for p in (t["start"], t["end"])]
+    ends = [p for p in points if points.count(p) == 1]
+    on = lambda at: sum(max(abs(p[0] - at[0]), abs(p[1] - at[1])) < 0.31 for p in ends)
+    assert sorted(on(at) for at in ((10, 10), (4, 10), (16, 10), (10, 16))) == [1, 1, 2, 2]

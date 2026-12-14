@@ -1,0 +1,3953 @@
+{
+ "schema": "pcbweave-access/1",
+ "technology": {
+  "base": "baseline_4layer",
+  "options": [
+   "small_via_050"
+  ]
+ },
+ "sites": [
+  {
+   "id": "q101_drain_vias.0",
+   "owner": "preroute",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    35.8125,
+    20.45
+   ],
+   "via_type": "through_060",
+   "net": "V_149",
+   "serves": [
+    [
+     "Q101",
+     6
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.6,
+    "points": [
+     [
+      36.85,
+      18.75
+     ],
+     [
+      35.8125,
+      20.45
+     ]
+    ]
+   },
+   "intent": "q101_drain_vias"
+  },
+  {
+   "id": "q101_drain_vias.1",
+   "owner": "preroute",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    36.5875,
+    20.45
+   ],
+   "via_type": "through_060",
+   "net": "V_149",
+   "serves": [
+    [
+     "Q101",
+     4
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.6,
+    "points": [
+     [
+      38.1,
+      19.725
+     ],
+     [
+      36.5875,
+      20.45
+     ]
+    ]
+   },
+   "intent": "q101_drain_vias"
+  },
+  {
+   "id": "q101_drain_vias.2",
+   "owner": "preroute",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    37.3625,
+    20.45
+   ],
+   "via_type": "through_060",
+   "net": "V_149",
+   "serves": [
+    [
+     "Q101",
+     4
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.6,
+    "points": [
+     [
+      38.1,
+      19.725
+     ],
+     [
+      37.3625,
+      20.45
+     ]
+    ]
+   },
+   "intent": "q101_drain_vias"
+  },
+  {
+   "id": "q101_drain_vias.3",
+   "owner": "preroute",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    38.1375,
+    20.45
+   ],
+   "via_type": "through_060",
+   "net": "V_149",
+   "serves": [
+    [
+     "Q101",
+     4
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.6,
+    "points": [
+     [
+      38.1,
+      19.725
+     ],
+     [
+      38.1375,
+      20.45
+     ]
+    ]
+   },
+   "intent": "q101_drain_vias"
+  },
+  {
+   "id": "d201_ground.0",
+   "owner": "preroute",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    25.75,
+    16.2125
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "D201",
+     2
+    ]
+   ],
+   "stub": null,
+   "intent": "d201_ground"
+  },
+  {
+   "id": "mcu_pad_ground.0",
+   "owner": "preroute",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    17.0,
+    10.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "U201",
+     48
+    ]
+   ],
+   "stub": null,
+   "intent": "mcu_pad_ground"
+  },
+  {
+   "id": "J202.1",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "J202",
+   "at": [
+    -2.0,
+    2.6
+   ],
+   "via_type": "through_050",
+   "net": "T_142",
+   "serves": [
+    [
+     "J202",
+     7
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.15,
+    "points": [
+     [
+      -2.54,
+      0.635
+     ],
+     [
+      -2.54,
+      1.5
+     ],
+     [
+      -2.0,
+      2.2
+     ],
+     [
+      -2.0,
+      2.6
+     ]
+    ]
+   },
+   "template": {
+    "name": "tc2050_legged",
+    "option": "p1-v1",
+    "site": "v1"
+   },
+   "intent": "tag_escapes"
+  },
+  {
+   "id": "J202.2",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "J202",
+   "at": [
+    -1.42,
+    3.4
+   ],
+   "via_type": "through_050",
+   "net": "S_127",
+   "serves": [
+    [
+     "J202",
+     8
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.15,
+    "points": [
+     [
+      -1.27,
+      0.635
+     ],
+     [
+      -1.27,
+      2.9
+     ],
+     [
+      -1.42,
+      3.4
+     ]
+    ]
+   },
+   "template": {
+    "name": "tc2050_legged",
+    "option": "p2-v2",
+    "site": "v2"
+   },
+   "intent": "tag_escapes"
+  },
+  {
+   "id": "J202.3",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "J202",
+   "at": [
+    -0.6,
+    2.9
+   ],
+   "via_type": "through_050",
+   "net": "GND",
+   "serves": [
+    [
+     "J202",
+     9
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.15,
+    "points": [
+     [
+      0.0,
+      0.635
+     ],
+     [
+      0.0,
+      1.7
+     ],
+     [
+      -0.6,
+      2.3
+     ],
+     [
+      -0.6,
+      2.9
+     ]
+    ]
+   },
+   "template": {
+    "name": "tc2050_legged",
+    "option": "p3-v3",
+    "site": "v3"
+   },
+   "intent": "tag_escapes"
+  },
+  {
+   "id": "J202.4",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "J202",
+   "at": [
+    0.3,
+    4.4
+   ],
+   "via_type": "through_050",
+   "net": "S_126",
+   "serves": [
+    [
+     "J202",
+     10
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.15,
+    "points": [
+     [
+      1.27,
+      0.635
+     ],
+     [
+      0.6,
+      1.7
+     ],
+     [
+      0.3,
+      2.3
+     ],
+     [
+      0.3,
+      4.4
+     ]
+    ]
+   },
+   "template": {
+    "name": "tc2050_legged",
+    "option": "p4-v4",
+    "site": "v4"
+   },
+   "intent": "tag_escapes"
+  },
+  {
+   "id": "J202.5",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "J202",
+   "at": [
+    4.5,
+    1.85
+   ],
+   "via_type": "through_050",
+   "net": "GND",
+   "serves": [
+    [
+     "J202",
+     11
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.15,
+    "points": [
+     [
+      2.54,
+      0.635
+     ],
+     [
+      3.25,
+      1.85
+     ],
+     [
+      4.5,
+      1.85
+     ]
+    ]
+   },
+   "template": {
+    "name": "tc2050_legged",
+    "option": "p5-v5a",
+    "site": "v5a"
+   },
+   "intent": "tag_escapes"
+  },
+  {
+   "id": "J202.6",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "J202",
+   "at": [
+    4.5,
+    -1.85
+   ],
+   "via_type": "through_050",
+   "net": "U_147",
+   "serves": [
+    [
+     "J202",
+     12
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.15,
+    "points": [
+     [
+      2.54,
+      -0.635
+     ],
+     [
+      3.25,
+      -1.85
+     ],
+     [
+      4.5,
+      -1.85
+     ]
+    ]
+   },
+   "template": {
+    "name": "tc2050_legged",
+    "option": "p6-v6a",
+    "site": "v6a"
+   },
+   "intent": "tag_escapes"
+  },
+  {
+   "id": "J202.7",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "J202",
+   "at": [
+    0.3,
+    -3.7
+   ],
+   "via_type": "through_050",
+   "net": "T_141",
+   "serves": [
+    [
+     "J202",
+     13
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.15,
+    "points": [
+     [
+      1.27,
+      -0.635
+     ],
+     [
+      0.6,
+      -1.7
+     ],
+     [
+      0.3,
+      -2.3
+     ],
+     [
+      0.3,
+      -3.7
+     ]
+    ]
+   },
+   "template": {
+    "name": "tc2050_legged",
+    "option": "p7-v7",
+    "site": "v7"
+   },
+   "intent": "tag_escapes"
+  },
+  {
+   "id": "J202.8",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "J202",
+   "at": [
+    -0.6,
+    -2.9
+   ],
+   "via_type": "through_050",
+   "net": "U_146",
+   "serves": [
+    [
+     "J202",
+     14
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.15,
+    "points": [
+     [
+      0.0,
+      -0.635
+     ],
+     [
+      0.0,
+      -1.7
+     ],
+     [
+      -0.6,
+      -2.3
+     ],
+     [
+      -0.6,
+      -2.9
+     ]
+    ]
+   },
+   "template": {
+    "name": "tc2050_legged",
+    "option": "p8-v8",
+    "site": "v8"
+   },
+   "intent": "tag_escapes"
+  },
+  {
+   "id": "J202.9",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "J202",
+   "at": [
+    -1.42,
+    -3.4
+   ],
+   "via_type": "through_050",
+   "net": "GND",
+   "serves": [
+    [
+     "J202",
+     15
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.15,
+    "points": [
+     [
+      -1.27,
+      -0.635
+     ],
+     [
+      -1.27,
+      -2.9
+     ],
+     [
+      -1.42,
+      -3.4
+     ]
+    ]
+   },
+   "template": {
+    "name": "tc2050_legged",
+    "option": "p9-v9",
+    "site": "v9"
+   },
+   "intent": "tag_escapes"
+  },
+  {
+   "id": "J202.10",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "J202",
+   "at": [
+    -2.1,
+    -2.6
+   ],
+   "via_type": "through_050",
+   "net": "N_107",
+   "serves": [
+    [
+     "J202",
+     16
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.15,
+    "points": [
+     [
+      -2.54,
+      -0.635
+     ],
+     [
+      -2.54,
+      -1.5
+     ],
+     [
+      -2.1,
+      -2.2
+     ],
+     [
+      -2.1,
+      -2.6
+     ]
+    ]
+   },
+   "template": {
+    "name": "tc2050_legged",
+    "option": "p10-v10",
+    "site": "v10"
+   },
+   "intent": "tag_escapes"
+  },
+  {
+   "id": "U201.7",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -2.7,
+    0.25
+   ],
+   "via_type": null,
+   "net": "GND",
+   "serves": [
+    [
+     "U201",
+     6
+    ],
+    [
+     "U201",
+     48
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -3.4375,
+      0.25
+     ],
+     [
+      -2.7,
+      0.25
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p7-join",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.10",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -4.3,
+    2.0
+   ],
+   "via_type": "through_050",
+   "net": "N_107",
+   "serves": [
+    [
+     "U201",
+     9
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -3.4375,
+      1.75
+     ],
+     [
+      -3.875,
+      1.75
+     ],
+     [
+      -4.3,
+      2.0
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p10-s6",
+    "site": "s6"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.12",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    -4.825,
+    2.75
+   ],
+   "via_type": null,
+   "net": "M_105",
+   "serves": [
+    [
+     "U201",
+     11
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -3.4375,
+      2.75
+     ],
+     [
+      -4.825,
+      2.75
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p12-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.13",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -3.25,
+    4.3
+   ],
+   "via_type": "through_050",
+   "net": "I_053",
+   "serves": [
+    [
+     "U201",
+     12
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -2.75,
+      3.4375
+     ],
+     [
+      -2.75,
+      3.875
+     ],
+     [
+      -3.25,
+      4.3
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p13-s189",
+    "site": "s189"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.14",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -2.75,
+    4.753459
+   ],
+   "via_type": "through_050",
+   "net": "S_110",
+   "serves": [
+    [
+     "U201",
+     13
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -2.25,
+      3.4375
+     ],
+     [
+      -2.25,
+      3.875
+     ],
+     [
+      -2.75,
+      4.753459
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p14-s214",
+    "site": "s214"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.15",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -2.25,
+    5.206918
+   ],
+   "via_type": "through_050",
+   "net": "S_113",
+   "serves": [
+    [
+     "U201",
+     14
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -1.75,
+      3.4375
+     ],
+     [
+      -1.75,
+      3.875
+     ],
+     [
+      -2.25,
+      5.206918
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p15-s239",
+    "site": "s239"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.16",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -1.5,
+    4.753459
+   ],
+   "via_type": "through_050",
+   "net": "A_005",
+   "serves": [
+    [
+     "U201",
+     15
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -1.25,
+      3.4375
+     ],
+     [
+      -1.25,
+      3.875
+     ],
+     [
+      -1.5,
+      4.753459
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p16-s209",
+    "site": "s209"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.17",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -0.75,
+    4.3
+   ],
+   "via_type": "through_050",
+   "net": "M_106",
+   "serves": [
+    [
+     "U201",
+     16
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -0.75,
+      3.4375
+     ],
+     [
+      -0.75,
+      4.3
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p17-s179",
+    "site": "s179"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.19",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    0.25,
+    5.731918
+   ],
+   "via_type": null,
+   "net": "S_114",
+   "serves": [
+    [
+     "U201",
+     18
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      0.25,
+      3.4375
+     ],
+     [
+      0.25,
+      5.731918
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p19-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.20",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    0.75,
+    5.731918
+   ],
+   "via_type": null,
+   "net": "S_111",
+   "serves": [
+    [
+     "U201",
+     19
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      0.75,
+      3.4375
+     ],
+     [
+      0.75,
+      5.731918
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p20-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.21",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    1.25,
+    5.731918
+   ],
+   "via_type": null,
+   "net": "S_112",
+   "serves": [
+    [
+     "U201",
+     20
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      1.25,
+      3.4375
+     ],
+     [
+      1.25,
+      5.731918
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p21-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.22",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    1.75,
+    4.825
+   ],
+   "via_type": null,
+   "net": "L_069",
+   "serves": [
+    [
+     "U201",
+     21
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      1.75,
+      3.4375
+     ],
+     [
+      1.75,
+      4.825
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p22-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.23",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    2.75,
+    5.206918
+   ],
+   "via_type": "through_050",
+   "net": "I_050",
+   "serves": [
+    [
+     "U201",
+     22
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      2.25,
+      3.4375
+     ],
+     [
+      2.25,
+      3.875
+     ],
+     [
+      2.75,
+      5.206918
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p23-s219",
+    "site": "s219"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.24",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    3.25,
+    4.753459
+   ],
+   "via_type": "through_050",
+   "net": "I_052",
+   "serves": [
+    [
+     "U201",
+     23
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      2.75,
+      3.4375
+     ],
+     [
+      2.75,
+      3.875
+     ],
+     [
+      3.25,
+      4.753459
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p24-s190",
+    "site": "s190"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.25",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    4.3,
+    3.0
+   ],
+   "via_type": "through_050",
+   "net": "C_012",
+   "serves": [
+    [
+     "U201",
+     24
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      3.4375,
+      2.75
+     ],
+     [
+      3.875,
+      2.75
+     ],
+     [
+      4.3,
+      3.0
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p25-s269",
+    "site": "s269"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.29",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    5.731918,
+    0.75
+   ],
+   "via_type": null,
+   "net": "U_147",
+   "serves": [
+    [
+     "U201",
+     28
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      3.4375,
+      0.75
+     ],
+     [
+      5.731918,
+      0.75
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p29-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.32",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    4.825,
+    -0.75
+   ],
+   "via_type": null,
+   "net": "U_146",
+   "serves": [
+    [
+     "U201",
+     31
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      3.4375,
+      -0.75
+     ],
+     [
+      4.825,
+      -0.75
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p32-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.33",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    4.825,
+    -1.25
+   ],
+   "via_type": null,
+   "net": "S_122",
+   "serves": [
+    [
+     "U201",
+     32
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      3.4375,
+      -1.25
+     ],
+     [
+      4.825,
+      -1.25
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p33-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.34",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    4.825,
+    -1.75
+   ],
+   "via_type": null,
+   "net": "S_120",
+   "serves": [
+    [
+     "U201",
+     33
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      3.4375,
+      -1.75
+     ],
+     [
+      4.825,
+      -1.75
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p34-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.35",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    4.825,
+    -2.25
+   ],
+   "via_type": null,
+   "net": "S_127",
+   "serves": [
+    [
+     "U201",
+     34
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      3.4375,
+      -2.25
+     ],
+     [
+      4.825,
+      -2.25
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p35-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.36",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    4.825,
+    -2.75
+   ],
+   "via_type": null,
+   "net": "S_126",
+   "serves": [
+    [
+     "U201",
+     35
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      3.4375,
+      -2.75
+     ],
+     [
+      4.825,
+      -2.75
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p36-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.37",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    2.75,
+    -5.278459
+   ],
+   "via_type": null,
+   "net": "S_124",
+   "serves": [
+    [
+     "U201",
+     36
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      2.75,
+      -3.4375
+     ],
+     [
+      2.75,
+      -5.278459
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p37-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.39",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    2.0,
+    -4.3
+   ],
+   "via_type": "through_050",
+   "net": "I_049",
+   "serves": [
+    [
+     "U201",
+     38
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      1.75,
+      -3.4375
+     ],
+     [
+      1.75,
+      -3.875
+     ],
+     [
+      2.0,
+      -4.3
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p39-s103",
+    "site": "s103"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.40",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    1.75,
+    -5.206918
+   ],
+   "via_type": "through_050",
+   "net": "A_006",
+   "serves": [
+    [
+     "U201",
+     39
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      1.25,
+      -3.4375
+     ],
+     [
+      1.25,
+      -3.875
+     ],
+     [
+      1.75,
+      -5.206918
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p40-s156",
+    "site": "s156"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.41",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    1.0,
+    -5.206918
+   ],
+   "via_type": "through_050",
+   "net": "I_051",
+   "serves": [
+    [
+     "U201",
+     40
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      0.75,
+      -3.4375
+     ],
+     [
+      0.75,
+      -3.875
+     ],
+     [
+      1.0,
+      -5.206918
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p41-s153",
+    "site": "s153"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.42",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    0.25,
+    -5.731918
+   ],
+   "via_type": null,
+   "net": "L_066",
+   "serves": [
+    [
+     "U201",
+     41
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      0.25,
+      -3.4375
+     ],
+     [
+      0.25,
+      -5.731918
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p42-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.43",
+   "owner": "escape",
+   "status": "reserved",
+   "frame": "U201",
+   "at": [
+    -0.25,
+    -4.825
+   ],
+   "via_type": null,
+   "net": "M_076",
+   "serves": [
+    [
+     "U201",
+     42
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -0.25,
+      -3.4375
+     ],
+     [
+      -0.25,
+      -4.825
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p43-lane",
+    "site": null
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.44",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -1.0,
+    -5.206918
+   ],
+   "via_type": "through_050",
+   "net": "S_109",
+   "serves": [
+    [
+     "U201",
+     43
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -0.75,
+      -3.4375
+     ],
+     [
+      -0.75,
+      -3.875
+     ],
+     [
+      -1.0,
+      -5.206918
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p44-s145",
+    "site": "s145"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.45",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -1.5,
+    -4.753459
+   ],
+   "via_type": "through_050",
+   "net": "I_048",
+   "serves": [
+    [
+     "U201",
+     44
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -1.25,
+      -3.4375
+     ],
+     [
+      -1.25,
+      -3.875
+     ],
+     [
+      -1.5,
+      -4.753459
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p45-s116",
+    "site": "s116"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.46",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -2.25,
+    -5.206918
+   ],
+   "via_type": "through_050",
+   "net": "W_152",
+   "serves": [
+    [
+     "U201",
+     45
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -1.75,
+      -3.4375
+     ],
+     [
+      -1.75,
+      -3.875
+     ],
+     [
+      -2.25,
+      -5.206918
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p46-s140",
+    "site": "s140"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.47",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -2.75,
+    -4.753459
+   ],
+   "via_type": "through_050",
+   "net": "C_011",
+   "serves": [
+    [
+     "U201",
+     46
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -2.25,
+      -3.4375
+     ],
+     [
+      -2.25,
+      -3.875
+     ],
+     [
+      -2.75,
+      -4.753459
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p47-s111",
+    "site": "s111"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "U201.48",
+   "owner": "escape",
+   "status": "assigned",
+   "frame": "U201",
+   "at": [
+    -3.25,
+    -4.3
+   ],
+   "via_type": "through_050",
+   "net": "C_013",
+   "serves": [
+    [
+     "U201",
+     47
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      -2.75,
+      -3.4375
+     ],
+     [
+      -2.75,
+      -3.875
+     ],
+     [
+      -3.25,
+      -4.3
+     ]
+    ]
+   },
+   "template": {
+    "name": "qfn48_7x7_p05",
+    "option": "p48-s82",
+    "site": "s82"
+   },
+   "intent": "mcu_escape"
+  },
+  {
+   "id": "plane.C101.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    31.8,
+    14.5
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C101",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      31.8,
+      15.375
+     ],
+     [
+      31.8,
+      14.5
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C102.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    33.8,
+    11.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C102",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      35.05,
+      11.45
+     ],
+     [
+      33.8,
+      11.4
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C103.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    31.4,
+    2.2
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C103",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      32.275,
+      2.25
+     ],
+     [
+      31.4,
+      2.2
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C104.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    32.2,
+    10.1
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C104",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      32.25,
+      9.3
+     ],
+     [
+      32.2,
+      10.1
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C106.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    36.3,
+    11.6
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C106",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      35.5,
+      12.475
+     ],
+     [
+      36.3,
+      11.6
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C107.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    36.0,
+    24.1
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C107",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      36.0,
+      24.975
+     ],
+     [
+      36.0,
+      24.1
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C108.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    34.1,
+    18.8
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C108",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      33.225,
+      18.75
+     ],
+     [
+      34.1,
+      18.8
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C109.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    39.7,
+    24.1
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C109",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      39.75,
+      24.975
+     ],
+     [
+      39.7,
+      24.1
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C110.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    36.6,
+    2.2
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C110",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      37.525,
+      2.25
+     ],
+     [
+      36.6,
+      2.2
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C111.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    38.1,
+    4.5
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C111",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      37.3,
+      4.5
+     ],
+     [
+      38.1,
+      4.5
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C112.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    29.2,
+    2.5
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C112",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      30.0,
+      2.475
+     ],
+     [
+      29.2,
+      2.5
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C113.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    39.1,
+    2.0
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C113",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      39.95,
+      2.0
+     ],
+     [
+      39.1,
+      2.0
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C114.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    29.4,
+    5.3
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C114",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      30.0,
+      5.975
+     ],
+     [
+      29.4,
+      5.3
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C115.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    29.2,
+    15.8
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C115",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      29.35,
+      16.65
+     ],
+     [
+      29.2,
+      15.8
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C201.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    13.8,
+    6.2
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C201",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      13.875,
+      5.4
+     ],
+     [
+      13.8,
+      6.2
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C205.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    13.1,
+    2.3
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C205",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      13.875,
+      2.3
+     ],
+     [
+      13.1,
+      2.3
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C209.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    22.4,
+    17.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C209",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      23.2,
+      17.395
+     ],
+     [
+      22.4,
+      17.4
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C213.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    20.3,
+    4.3
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C213",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      19.525,
+      3.75
+     ],
+     [
+      20.3,
+      4.3
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C216.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    7.8,
+    9.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C216",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      7.0,
+      9.225
+     ],
+     [
+      7.8,
+      9.4
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C218.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    6.7,
+    16.2
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C218",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      7.475,
+      16.25
+     ],
+     [
+      6.7,
+      16.2
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C302.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    44.0,
+    24.9
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C302",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      43.5,
+      25.7
+     ],
+     [
+      44.0,
+      24.9
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C303.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    49.5,
+    27.3
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C303",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      49.5,
+      26.525
+     ],
+     [
+      49.5,
+      27.3
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C306.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    28.8,
+    10.8
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C306",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      28.0,
+      10.775
+     ],
+     [
+      28.8,
+      10.8
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C307.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    24.2,
+    11.3
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C307",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      24.225,
+      10.5
+     ],
+     [
+      24.2,
+      11.3
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.D301.0",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    45.3,
+    27.3
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "D301",
+     0
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      45.3125,
+      26.7
+     ],
+     [
+      45.3,
+      27.3
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.D303.0",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    69.8,
+    22.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "D303",
+     0
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      69.2,
+      22.4375
+     ],
+     [
+      69.8,
+      22.4
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.D304.0",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    25.4,
+    1.6
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "D304",
+     0
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      24.8,
+      1.5625
+     ],
+     [
+      25.4,
+      1.6
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.J201.4",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    23.2,
+    20.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "J201",
+     4
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      24.0,
+      20.4
+     ],
+     [
+      23.2,
+      20.4
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.J201.8",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    27.2,
+    22.9
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "J201",
+     8
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      28.0,
+      22.9
+     ],
+     [
+      27.2,
+      22.9
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.J201.11",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    21.2,
+    22.9
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "J201",
+     11
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      22.0,
+      22.9
+     ],
+     [
+      21.2,
+      22.9
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.Q202.0",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    10.7,
+    11.1
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "Q202",
+     0
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.35,
+    "points": [
+     [
+      10.15,
+      10.8375
+     ],
+     [
+      10.7,
+      11.1
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.Q302.0",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    68.2,
+    22.8
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "Q302",
+     0
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.4,
+    "points": [
+     [
+      68.225,
+      22.225
+     ],
+     [
+      68.2,
+      22.8
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.Q303.0",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    41.6,
+    17.7
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "Q303",
+     0
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.35,
+    "points": [
+     [
+      42.1,
+      17.6625
+     ],
+     [
+      41.6,
+      17.7
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.R219.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    8.2,
+    6.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "R219",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      8.25,
+      5.675
+     ],
+     [
+      8.2,
+      6.4
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.R221.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    23.4,
+    6.5
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "R221",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      24.175,
+      6.5
+     ],
+     [
+      23.4,
+      6.5
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.R304.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    56.3,
+    26.2
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "R304",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      55.575,
+      26.25
+     ],
+     [
+      56.3,
+      26.2
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.R305.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    54.7,
+    27.0
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "R305",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      54.325,
+      26.25
+     ],
+     [
+      54.7,
+      27.0
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.R310.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    69.8,
+    18.2
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "R310",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      69.075,
+      18.25
+     ],
+     [
+      69.8,
+      18.2
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.R315.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    25.4,
+    15.2
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "R315",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      26.0,
+      14.075
+     ],
+     [
+      25.4,
+      15.2
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.U101.5",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    31.0,
+    7.8
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "U101",
+     5
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      30.65,
+      7.25
+     ],
+     [
+      31.0,
+      7.8
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.U101.7",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    29.2,
+    6.2
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "U101",
+     7
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.2,
+    "points": [
+     [
+      30.65,
+      6.25
+     ],
+     [
+      29.2,
+      6.2
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.U301.16",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    48.2,
+    22.7
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "U301",
+     16
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      48.25,
+      24.5
+     ],
+     [
+      48.2,
+      22.7
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C105.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    41.1,
+    14.6
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C105",
+     1
+    ],
+    [
+     "D103",
+     0
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      40.275,
+      14.75
+     ],
+     [
+      41.1,
+      14.6
+     ],
+     [
+      40.45,
+      12.4375
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C202.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    13.1,
+    4.0
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C202",
+     1
+    ],
+    [
+     "C203",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      13.875,
+      3.85
+     ],
+     [
+      13.1,
+      4.0
+     ],
+     [
+      12.3,
+      4.225
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C204.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    10.4,
+    2.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C204",
+     1
+    ],
+    [
+     "C217",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      10.35,
+      3.5
+     ],
+     [
+      10.4,
+      2.4
+     ],
+     [
+      10.475,
+      1.5
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C206.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    22.3,
+    2.5
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C206",
+     1
+    ],
+    [
+     "C207",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      22.175,
+      1.65
+     ],
+     [
+      22.3,
+      2.5
+     ],
+     [
+      22.175,
+      3.3
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C208.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    26.6,
+    7.2
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C208",
+     1
+    ],
+    [
+     "U202",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      27.025,
+      6.25
+     ],
+     [
+      26.6,
+      7.2
+     ],
+     [
+      25.835,
+      8.825
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C212.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    19.9,
+    0.9
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C212",
+     1
+    ],
+    [
+     "C214",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      21.5,
+      2.225
+     ],
+     [
+      19.525,
+      1.75
+     ],
+     [
+      19.9,
+      0.9
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C231.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    10.7,
+    10.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C231",
+     1
+    ],
+    [
+     "C230",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      12.75,
+      11.525
+     ],
+     [
+      14.725,
+      11.5
+     ],
+     [
+      10.7,
+      10.4
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.C233.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    17.2,
+    6.2
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "C233",
+     1
+    ],
+    [
+     "C232",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      18.25,
+      11.275
+     ],
+     [
+      16.275,
+      9.5
+     ],
+     [
+      17.2,
+      6.2
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.Q302.2",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    69.0,
+    21.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "Q302",
+     2
+    ],
+    [
+     "Q302",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.4,
+    "points": [
+     [
+      68.225,
+      20.925
+     ],
+     [
+      68.225,
+      21.575
+     ],
+     [
+      69.0,
+      21.4
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.R301.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    45.8,
+    21.3
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "R301",
+     1
+    ],
+    [
+     "R302",
+     1
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      47.0,
+      21.175
+     ],
+     [
+      45.8,
+      21.3
+     ],
+     [
+      45.0,
+      21.175
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.U102.2",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    33.4,
+    2.6
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "U102",
+     2
+    ],
+    [
+     "U102",
+     6
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.375,
+    "points": [
+     [
+      33.6375,
+      3.1
+     ],
+     [
+      33.4,
+      2.6
+     ],
+     [
+      32.75,
+      3.75
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.U102.3",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    31.4,
+    3.4
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "U102",
+     3
+    ],
+    [
+     "U102",
+     4
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.375,
+    "points": [
+     [
+      31.8625,
+      3.1
+     ],
+     [
+      31.4,
+      3.4
+     ],
+     [
+      31.8625,
+      3.75
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.U103.2",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    33.4,
+    5.6
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "U103",
+     2
+    ],
+    [
+     "U103",
+     6
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.375,
+    "points": [
+     [
+      33.6375,
+      6.1
+     ],
+     [
+      33.4,
+      5.6
+     ],
+     [
+      32.75,
+      6.75
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.U103.4",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    31.9,
+    5.6
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "U103",
+     4
+    ],
+    [
+     "U103",
+     3
+    ]
+   ],
+   "stub": {
+    "layer": "F.Cu",
+    "width": 0.375,
+    "points": [
+     [
+      31.8625,
+      6.75
+     ],
+     [
+      31.8625,
+      6.1
+     ],
+     [
+      31.9,
+      5.6
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.U205.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    23.7,
+    18.3
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "U205",
+     1
+    ],
+    [
+     "U205",
+     4
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.35,
+    "points": [
+     [
+      23.75,
+      19.1375
+     ],
+     [
+      23.7,
+      18.3
+     ],
+     [
+      23.75,
+      17.4625
+     ]
+    ]
+   },
+   "intent": null
+  },
+  {
+   "id": "plane.Y201.1",
+   "owner": "plane",
+   "status": "assigned",
+   "frame": "board",
+   "at": [
+    18.0,
+    2.7
+   ],
+   "via_type": "through_060",
+   "net": "GND",
+   "serves": [
+    [
+     "Y201",
+     1
+    ],
+    [
+     "Y201",
+     3
+    ]
+   ],
+   "stub": {
+    "layer": "B.Cu",
+    "width": 0.5,
+    "points": [
+     [
+      17.15,
+      1.65
+     ],
+     [
+      18.0,
+      2.7
+     ],
+     [
+      18.85,
+      3.85
+     ]
+    ]
+   },
+   "intent": null
+  }
+ ]
+}

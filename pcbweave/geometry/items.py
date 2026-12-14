@@ -1,0 +1,279 @@
+"""The board as the geometry kernel sees it: rules from the technology, and every obstacle as a core grown by a radius.
+
+Read once from a snapshot (docs/CONTRACTS.md section 3) and its technology (section 4). Nothing here knows any board:
+the numbers come from the technology file, and the few of this module's own are named below with their origin.
+
+Which items count:
+- copper: pads (on the layers their `layers` list names, never their part's face), tracks, vias;
+- holes: drilled pads (plated or not) and vias, on every layer the hole passes;
+- keep-outs: KiCad rule areas, with what each forbids;
+- the board edge: the outline and the cut-outs, as segments;
+- solder paste openings (used only by the planning rules: a via must not sit in paste).
+Copper zones (pours and planes) are NOT obstacles: KiCad refills them around new copper, so they never make a via or
+a track illegal. The snapshot holds only their outlines, not the fill.
+"""
+from __future__ import annotations
+
+import math
+
+from .. import snapshot as S
+from ..schemas import technology as T
+from .primitives import arc_points
+
+# mm: a track arc is cut into chords that stay this close to the true arc (chosen: 1 µm, the order of KiCad's own
+# 1 nm unit times the rounding of a flattened arc; far below any clearance)
+ARC_MAX_ERROR = 1e-3
+# mm: a rounded-rectangle pad's straight edge ends at an outline vertex lying on the pad's side; that vertex is found
+# within this distance of the side (chosen: 5 times the 2 nm rounding of a turned outline, schemas.FRAME_TOL)
+OUTLINE_SIDE_TOL = 1e-5
+# Rule sets (see Rules): "drc" is exactly what KiCad's DRC checks; "plan" adds what our own steps promise on top
+RULE_SETS = ("drc", "plan")
+COPPER_SETS = ("all", "locked")     # which tracks and vias are obstacles: every one, or only locked (fixed) copper
+# copper item kinds
+PAD, TRACK, VIA = "pad", "track", "via"
+SURFACE_KINDS = ("smd", "connector")   # pad kinds whose copper is on one face only (no hole)
+DEFAULT_CLASS = "Default"   # the class of every net no rule names (KiCad's name; docs/CONTRACTS.md, board.toml [rules])
+
+
+def pad_clearances(board):
+    """{part: clearance}: board.toml's [[rules.pad_clearance]] (a loaded board.toml, or None for none), the Rules'
+    and Kernel's `pad_clearance`."""
+    return {r["part"]: r["clearance"] for r in (board or {}).get("rules", {}).get("pad_clearance", [])}
+
+
+class Rules:
+    """The clearances in force, from the technology (resolved) and the snapshot's net classes.
+
+    rule_set "drc": copper clearance (per net class, never below rules.min_clearance), hole clearance, hole to hole,
+    copper to board edge (rules.copper_edge_clearance) and keep-outs: what KiCad's DRC checks.
+    rule_set "plan": the same, and what our steps promise beyond KiCad: every copper clearance is rules.router_slack
+    larger (the router does not use an exact fit, and reports copper standing exactly one clearance apart), copper
+    keeps rules.router_edge_keepout from the edge (the strip given to the router), and a via whose type is not allowed in pads (`in_pad` false) touches no
+    surface pad's copper (of any net) and no paste opening.
+
+    pad_clearance: {part reference: clearance} for a part whose pads need more room from tracks than the class gives
+    (board.toml [[rules.pad_clearance]]; on the boards so far it is implemented by a .kicad_dru rule between that
+    part's pads and tracks of other nets, so it applies to tracks only, as KiCad applies it)."""
+
+    def __init__(self, tech, nets, rule_set="drc", pad_clearance=None):
+        if rule_set not in RULE_SETS:
+            raise ValueError("rule_set must be one of %s" % (RULE_SETS,))
+        self.tech, self.rule_set = tech, rule_set
+        self.plan = rule_set == "plan"
+        r = tech["rules"]
+        self.slack = r["router_slack"] if self.plan else 0.0
+        self.min_clearance = r["min_clearance"]
+        self.min_track_width = r["min_track_width"]
+        self.hole_clearance = r["min_hole_clearance"]
+        self.hole_to_hole = r["min_hole_to_hole"]
+        self.edge = max(r["copper_edge_clearance"], r["router_edge_keepout"]) if self.plan else r["copper_edge_clearance"]
+        self.classes = tech["classes"]
+        if DEFAULT_CLASS not in self.classes:
+            raise ValueError("technology %s has no %r net class" % (tech.get("name"), DEFAULT_CLASS))
+        self.default_class = DEFAULT_CLASS
+        self.class_of = {name: n["class"] for name, n in nets.items()}
+        self.pad_clearance = dict(pad_clearance or {})
+        self.max_clearance = max([self.min_clearance] + [c["clearance"] for c in self.classes.values()]
+                                 + list(self.pad_clearance.values())) + self.slack
+        # the farthest any rule reaches beyond two items' copper: bounds every index search
+        self.reach = max(self.max_clearance, self.hole_clearance, self.hole_to_hole, self.edge)
+
+    def net_class(self, net):
+        """The class of a net; a pad without a net, or a net the snapshot does not list, is in the default class."""
+        return self.class_of.get(net, self.default_class)
+
+    def class_clearance(self, net_class):
+        """The copper clearance of a net class under this rule set."""
+        return max(self.classes[net_class]["clearance"], self.min_clearance) + self.slack
+
+    def clearance(self, net):
+        return self.class_clearance(self.net_class(net))
+
+    def track_width(self, net):
+        return self.classes[self.net_class(net)]["track_width"]
+
+    def tree(self, net):
+        """The shape the net's copper may have (`schemas.technology`: TREE_FREE where its class does not say)."""
+        return self.classes[self.net_class(net)].get("tree", T.TREE_FREE)
+
+    def via_type(self, via_type):
+        return self.tech["via_types"][via_type]
+
+    def widen(self, room):
+        """A pad's mask opening reaches `room` beyond its copper: the searches look that far."""
+        self.max_clearance = max(self.max_clearance, room)
+        self.reach = max(self.reach, room)
+
+    def pair(self, a, b):
+        """Copper clearance between two items of different nets with clearances a and b: the larger one."""
+        return a if a > b else b
+
+
+NO_OPENING = {}        # an item with no solder-mask opening (every item but a pad under one)
+
+
+class Item:
+    """One obstacle: `kind` (pad, track, via, hole, keepout, edge, paste), `key` (its identity: ("pad", (ref, i)),
+    ("track", k), ("via", k), ...), `net`, `layers` (frozenset), the core (`core_kind`: point, segment, polygon) and
+    its `radius`, `clearance` (its net class's), `track_clearance` (against tracks: raised by pad_clearance),
+    `opening` ({layer: how far a pad's solder-mask opening reaches beyond its copper}: other nets' copper stays out),
+    `bbox` (core box grown by the radius) and `info` (pad kind for pads, forbids for keep-outs, else None)."""
+    __slots__ = ("kind", "key", "net", "layers", "core_kind", "core", "radius", "clearance", "track_clearance", "bbox",
+                 "info", "opening")
+
+    def __init__(self, kind, key, net, layers, core_kind, core, radius, clearance=0.0, track_clearance=None, info=None,
+                 opening=None):
+        self.kind, self.key, self.net, self.layers = kind, key, net, frozenset(layers)
+        self.core_kind, self.core, self.radius = core_kind, core, radius
+        self.clearance = clearance
+        self.track_clearance = clearance if track_clearance is None else track_clearance
+        self.info = info
+        self.opening = opening or NO_OPENING
+        pts = [core] if core_kind == "point" else list(core)
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        self.bbox = (min(xs) - radius, min(ys) - radius, max(xs) + radius, max(ys) + radius)
+
+    def against(self, layer, via=False):
+        """The room this item needs on a layer from another net's track (or via): its clearance, and for a pad no
+        less than its mask opening there."""
+        own = self.clearance if via else self.track_clearance
+        mask = self.opening.get(layer, 0.0)
+        return own if own > mask else mask
+
+    def __repr__(self):
+        return "Item(%s %s net=%s)" % (self.kind, self.key, self.net)
+
+
+def _pad_frame(cx, cy, angle):
+    """A function putting a point of the pad's own frame (u along its size[0], v along size[1]) on the board."""
+    return lambda u, v: S.local_to_board((u, v), cx, cy, angle, "F")
+
+
+def corner_radius(pad):
+    """A rounded-rectangle pad's corner radius, read from its outline (the snapshot stores the shape, not the ratio):
+    each straight side ends at a vertex lying on that side, so radius = half height - the largest |v| of the vertices
+    on the side u = +-w/2."""
+    hw, hh = pad["size"][0] / 2.0, pad["size"][1] / 2.0
+    vs = []
+    for p in pad["outline"]:
+        u, v = S.board_to_local(p, pad["at"][0], pad["at"][1], pad["rotation"], "F")
+        if abs(abs(u) - hw) <= OUTLINE_SIDE_TOL:
+            vs.append(abs(v))
+    if not vs:
+        raise ValueError("rounded-rectangle pad %s: no outline vertex on its side" % pad["number"])
+    return min(max(hh - max(vs), 0.0), hw, hh)
+
+
+def pad_core(part, pad):
+    """(core kind, core, radius) of a pad's copper on the board, exact for circle, oval, rect and roundrect (from
+    their size), and from the outline polygon for every other shape."""
+    w, h = pad["size"]
+    cx, cy = pad["x"], pad["y"]
+    put = _pad_frame(cx, cy, S.pad_angle(part, pad))
+    shape = pad["shape"]
+    if shape == "circle":
+        return "point", (cx, cy), w / 2.0
+    if shape in ("oval", "roundrect"):
+        r = min(w, h) / 2.0 if shape == "oval" else corner_radius(pad)
+        hw, hh = w / 2.0 - r, h / 2.0 - r
+        if hw <= 0.0 and hh <= 0.0:
+            return "point", (cx, cy), r
+        if hh <= 0.0:
+            return "segment", (put(-hw, 0.0), put(hw, 0.0)), r
+        if hw <= 0.0:
+            return "segment", (put(0.0, -hh), put(0.0, hh)), r
+        return "polygon", [put(-hw, -hh), put(hw, -hh), put(hw, hh), put(-hw, hh)], r
+    if shape == "rect":
+        hw, hh = w / 2.0, h / 2.0
+        return "polygon", [put(-hw, -hh), put(hw, -hh), put(hw, hh), put(-hw, hh)], 0.0
+    return "polygon", [tuple(p) for p in S.pad_outline(part, pad)], 0.0
+
+
+def hole_core(part, pad):
+    """(core kind, core, radius) of a pad's drilled hole (centred on the pad: the snapshot has no drill offset)."""
+    w, h = pad["drill"]["size"]
+    cx, cy = pad["x"], pad["y"]
+    if pad["drill"]["shape"] == "circle" or w == h:
+        return "point", (cx, cy), min(w, h) / 2.0
+    put = _pad_frame(cx, cy, S.pad_angle(part, pad))
+    r = min(w, h) / 2.0
+    if w > h:
+        return "segment", (put(-(w / 2.0 - r), 0.0), put(w / 2.0 - r, 0.0)), r
+    return "segment", (put(0.0, -(h / 2.0 - r)), put(0.0, h / 2.0 - r)), r
+
+
+def track_pieces(track):
+    """A track as straight pieces [(a, b), ...]: one for a line, chords for an arc (ARC_MAX_ERROR)."""
+    if "mid" in track:
+        pts = arc_points(track["start"], track["mid"], track["end"], ARC_MAX_ERROR)
+        return list(zip(pts, pts[1:]))
+    return [(tuple(track["start"]), tuple(track["end"]))]
+
+
+class Board:
+    """Every obstacle of a snapshot, as Items, and the rules. copper: "all" (every track and via, e.g. a routed board
+    judged as it stands) or "locked" (only locked copper: what a step treats as fixed, CONTRACTS section 3)."""
+
+    def __init__(self, snapshot, technology=None, copper="all", rule_set="drc", pad_clearance=None):
+        if copper not in COPPER_SETS:
+            raise ValueError("copper must be one of %s" % (COPPER_SETS,))
+        self.snapshot = snapshot
+        self.tech = technology or T.resolve(snapshot["technology"])
+        self.rules = Rules(self.tech, snapshot["nets"], rule_set, pad_clearance)
+        self.layers = S.layer_names(snapshot)
+        self.layer_role = {l["name"]: l["role"] for l in snapshot["layers"]}
+        all_layers = frozenset(self.layers)
+        R = self.rules
+        self.copper, self.holes, self.keepouts, self.edges, self.paste = [], [], [], [], []
+        self.pad_items = {}            # (ref, index) -> the pad's copper Item
+        for ref, part in snapshot["parts"].items():
+            extra = R.pad_clearance.get(ref, 0.0)
+            for i, pad in enumerate(part["pads"]):
+                key = (PAD, (ref, i))
+                if pad["layers"]:
+                    kind, core, r = pad_core(part, pad)
+                    cl = R.clearance(pad["net"])
+                    opening = {l: o + R.slack for l, o in pad.get("mask_opening", {}).items() if o > 0.0}
+                    R.widen(max(opening.values(), default=0.0))
+                    it = Item(PAD, key, pad["net"], pad["layers"], kind, core, r, cl, max(cl, extra), info=pad["kind"],
+                              opening=opening)
+                    self.copper.append(it)
+                    self.pad_items[(ref, i)] = it
+                if pad["drill"]:
+                    kind, core, r = hole_core(part, pad)
+                    self.holes.append(Item("hole", key, pad["net"], all_layers, kind, core, r, info=pad["kind"]))
+            face_layer = self.layers[0] if part["face"] == "F" else self.layers[-1]
+            for j, poly in enumerate(part["paste"]):
+                self.paste.append(Item("paste", ("paste", (ref, j)), None, [face_layer], "polygon",
+                                       [tuple(S.to_board(part, p)) for p in poly], 0.0))
+        for k, t in enumerate(snapshot["tracks"]):
+            if copper == "locked" and not t["locked"]:
+                continue
+            cl = R.clearance(t["net"])
+            for a, b in track_pieces(t):
+                self.copper.append(Item(TRACK, (TRACK, k), t["net"], [t["layer"]], "segment", (a, b), t["width"] / 2.0,
+                                        cl))
+        for k, v in enumerate(snapshot["vias"]):
+            if copper == "locked" and not v["locked"]:
+                continue
+            at = tuple(v["at"])
+            span = S.via_span(snapshot, v)
+            self.copper.append(Item(VIA, (VIA, k), v["net"], span, "point", at, v["diameter"] / 2.0,
+                                    R.clearance(v["net"])))
+            self.holes.append(Item("hole", (VIA, k), v["net"], span, "point", at, v["drill"] / 2.0, info="via"))
+        for k, z in enumerate(snapshot["keepouts"]):
+            self.keepouts.append(Item("keepout", ("keepout", k), None, z["layers"], "polygon",
+                                      [tuple(p) for p in z["polygon"]], 0.0, info=frozenset(z["forbids"])))
+        self.outline = [tuple(p) for p in snapshot["outline"]]
+        self.cutouts = [[tuple(p) for p in c] for c in snapshot["cutouts"]]
+        for k, poly in enumerate([self.outline] + self.cutouts):
+            for a, b in zip(poly, poly[1:] + poly[:1]):
+                self.edges.append(Item("edge", ("edge", k), None, all_layers, "segment", (a, b), 0.0))
+        xs = [p[0] for p in self.outline]
+        ys = [p[1] for p in self.outline]
+        self.extent = (min(xs), min(ys), max(xs), max(ys))
+
+    def via_geometry(self, via_type):
+        """(radius, hole radius, layers spanned, allowed in pads) of a technology via type."""
+        t = self.rules.via_type(via_type)
+        return t["diameter"] / 2.0, t["drill"] / 2.0, S.via_span(self.snapshot, t["layers"]), t["in_pad"]

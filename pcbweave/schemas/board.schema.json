@@ -1,0 +1,1274 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:board",
+ "title": "board.toml: a board's intent, the only hand input (no copper coordinates, no zone polygons)",
+ "description": "Positions appear only in [positions] (parts placed for mechanical reasons, or by hand and marked to be derived) and in part-relative keep-out boxes. Routing intents name pads, parts, nets, layers and widths: the schema has no field for a copper coordinate.",
+ "type": "object",
+ "required": [
+  "schema",
+  "name",
+  "description",
+  "kicad_board",
+  "technology",
+  "faces",
+  "mechanics",
+  "placement",
+  "positions",
+  "islands",
+  "mcu",
+  "routes"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave-board/1"
+  },
+  "name": {
+   "type": "string"
+  },
+  "description": {
+   "type": "string"
+  },
+  "kicad_board": {
+   "type": "string",
+   "description": "path of the board this intent describes, relative to this file's folder"
+  },
+  "netlist": {
+   "type": "string",
+   "description": "path of the checked netlist, relative to this file's folder"
+  },
+  "technology": {
+   "$ref": "urn:pcbweave:common#/$defs/technology_ref"
+  },
+  "faces": {
+   "type": "object",
+   "required": [
+    "F",
+    "B"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "F": {
+     "type": "string"
+    },
+    "B": {
+     "type": "string"
+    }
+   },
+   "description": "what KiCad's F and B are physically (e.g. 'upper: toward the display board')"
+  },
+  "mechanics": {
+   "$ref": "#/$defs/mechanics"
+  },
+  "keepouts": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/part_keepout"
+   }
+  },
+  "placement": {
+   "$ref": "#/$defs/placement"
+  },
+  "positions": {
+   "type": "object",
+   "propertyNames": {
+    "$ref": "urn:pcbweave:common#/$defs/ref"
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/position"
+   }
+  },
+  "islands": {
+   "type": "object",
+   "additionalProperties": {
+    "$ref": "#/$defs/island"
+   }
+  },
+  "rows": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/row"
+   }
+  },
+  "serves": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/serves"
+   }
+  },
+  "separation": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/separation"
+   }
+  },
+  "rules": {
+   "$ref": "#/$defs/rules"
+  },
+  "mcu": {
+   "type": "object",
+   "additionalProperties": {
+    "$ref": "#/$defs/mcu"
+   },
+   "description": "per part with a pin choice (key: its reference)"
+  },
+  "routes": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/route"
+   }
+  }
+ },
+ "$defs": {
+  "why": {
+   "type": "string",
+   "minLength": 1,
+   "description": "the reason, with its origin (owner, datasheet, measurement, date)"
+  },
+  "kind": {
+   "enum": [
+    "mechanical",
+    "hand"
+   ],
+   "description": "mechanical: set by the enclosure, a cable or a window, stays; hand: placed by hand, to be derived by the method"
+  },
+  "mechanics": {
+   "type": "object",
+   "required": [
+    "source",
+    "transform",
+    "keepouts"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "source": {
+     "type": "string",
+     "description": "path of the mechanical export (JSON), relative to this file's folder"
+    },
+    "transform": {
+     "type": "object",
+     "required": [
+      "swap_xy",
+      "offset"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "swap_xy": {
+       "type": "boolean"
+      },
+      "offset": {
+       "$ref": "urn:pcbweave:common#/$defs/point"
+      },
+      "note": {
+       "type": "string"
+      }
+     },
+     "description": "model (mx, my) -> board: (mx, my) swapped if swap_xy, then + offset"
+    },
+    "outline": {
+     "type": "string",
+     "description": "key of the outline in the source"
+    },
+    "keepouts": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/model_keepout"
+     }
+    }
+   }
+  },
+  "model_keepout": {
+   "type": "object",
+   "required": [
+    "key",
+    "order",
+    "faces",
+    "forbids",
+    "why"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "key": {
+     "type": "string",
+     "description": "a list of boxes in the mechanical source"
+    },
+    "order": {
+     "enum": [
+      "model",
+      "board",
+      "board_yx"
+     ],
+     "description": "model: boxes [mx0, my0, mx1, my1] in the model frame (transformed); board: [x0, y0, x1, y1] in the board frame; board_yx: [y0, x0, y1, x1] in the board frame"
+    },
+    "faces": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/face"
+     },
+     "minItems": 1
+    },
+    "forbids": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "tracks",
+       "vias",
+       "pads",
+       "footprints"
+      ]
+     },
+     "minItems": 1
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "part_keepout": {
+   "type": "object",
+   "required": [
+    "part",
+    "box",
+    "faces",
+    "forbids",
+    "why"
+   ],
+   "additionalProperties": false,
+   "description": "a keep-out that belongs to a part (body, screw head, plug): box in the board frame relative to the part's origin, unrotated",
+   "properties": {
+    "part": {
+     "$ref": "urn:pcbweave:common#/$defs/ref"
+    },
+    "box": {
+     "$ref": "urn:pcbweave:common#/$defs/box"
+    },
+    "faces": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/face"
+     },
+     "minItems": 1
+    },
+    "forbids": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "tracks",
+       "vias",
+       "pads",
+       "footprints"
+      ]
+     },
+     "minItems": 1
+    },
+    "kind": {
+     "$ref": "#/$defs/kind"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "placement": {
+   "type": "object",
+   "required": [
+    "grid",
+    "gap",
+    "edge_margin",
+    "origins",
+    "target_fill"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "grid": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    },
+    "gap": {
+     "type": "number",
+     "minimum": 0,
+     "description": "room between courtyards"
+    },
+    "edge_margin": {
+     "type": "number",
+     "minimum": 0,
+     "description": "courtyard to board edge"
+    },
+    "external_net_weight": {
+     "type": "number",
+     "minimum": 0,
+     "description": "weight of nets that leave the board (touch a connector)"
+    },
+    "spring_weight": {
+     "type": "number",
+     "minimum": 0
+    },
+    "escape_band": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "part",
+       "sides",
+       "kind",
+       "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "part": {
+        "type": "string"
+       },
+       "sides": {
+        "type": "array",
+        "items": {
+         "type": "number",
+         "minimum": 0
+        },
+        "minItems": 4,
+        "maxItems": 4,
+        "description": "free band beyond the courtyard per side: -x, -y, +x, +y (board frame)"
+       },
+       "kind": {
+        "$ref": "#/$defs/kind"
+       },
+       "why": {
+        "$ref": "#/$defs/why"
+       }
+      }
+     }
+    },
+    "origins": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "zone_margin": {
+     "type": "number",
+     "minimum": 0,
+     "description": "courtyard to a zone's line"
+    },
+    "preroute_clearance": {
+     "type": "number",
+     "minimum": 0,
+     "description": "placed courtyards to locked pre-route copper"
+    },
+    "target_fill": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1,
+     "description": "the floor plan sizes each zone so that its parts' courtyards fill this share of its usable area (islands may override); feedback lowers it per island in zones.json, never here"
+    },
+    "external_parts": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/ref"
+     },
+     "uniqueItems": true,
+     "description": "parts whose nets leave the board (connectors): a net touching one weighs external_net_weight in placement"
+    }
+   }
+  },
+  "position": {
+   "type": "object",
+   "required": [
+    "x",
+    "y",
+    "rotation",
+    "face",
+    "kind",
+    "why"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "x": {
+     "type": "number"
+    },
+    "y": {
+     "type": "number"
+    },
+    "rotation": {
+     "$ref": "urn:pcbweave:common#/$defs/angle"
+    },
+    "face": {
+     "$ref": "urn:pcbweave:common#/$defs/face"
+    },
+    "kind": {
+     "$ref": "#/$defs/kind"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "island": {
+   "type": "object",
+   "required": [
+    "face",
+    "parts",
+    "why"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "face": {
+     "$ref": "urn:pcbweave:common#/$defs/face",
+     "description": "the face its free parts go on"
+    },
+    "parts": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/ref"
+     }
+    },
+    "role": {
+     "enum": [
+      "dirty",
+      "fragile",
+      "neutral"
+     ],
+     "description": "for separation rules"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    },
+    "target_fill": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1,
+     "description": "this island's own target fill (by hand, with its reason in why); absent: [placement] target_fill"
+    }
+   }
+  },
+  "row": {
+   "type": "object",
+   "required": [
+    "name",
+    "parts",
+    "axis",
+    "kind",
+    "why"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "parts": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/ref"
+     },
+     "minItems": 2,
+     "description": "in order along the axis, first at the lowest coordinate"
+    },
+    "axis": {
+     "enum": [
+      "x",
+      "y",
+      "-x",
+      "-y"
+     ],
+     "description": "direction the row runs ('-x': the first part has the largest x)"
+    },
+    "pitch": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm",
+     "description": "centre to centre; absent: as tight as courtyards and gap allow"
+    },
+    "align_with": {
+     "type": "string",
+     "description": "what the order follows, e.g. 'MCU pins 37, 34, 33, 31, 28, 27'"
+    },
+    "kind": {
+     "$ref": "#/$defs/kind"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "serves": {
+   "type": "object",
+   "required": [
+    "part",
+    "pin",
+    "why"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "part": {
+     "$ref": "urn:pcbweave:common#/$defs/ref"
+    },
+    "pin": {
+     "$ref": "urn:pcbweave:common#/$defs/pad_name"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "separation": {
+   "type": "object",
+   "required": [
+    "dirty",
+    "fragile",
+    "range",
+    "why"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "dirty": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "fragile": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "range": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "rules": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "classes": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "description": "technology class -> its nets (the rest: Default)"
+    },
+    "classes_why": {
+     "type": "object",
+     "additionalProperties": {
+      "$ref": "#/$defs/why"
+     }
+    },
+    "pad_clearance": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "part",
+       "clearance",
+       "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "part": {
+        "type": "string"
+       },
+       "clearance": {
+        "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+       },
+       "why": {
+        "$ref": "#/$defs/why"
+       }
+      }
+     }
+    },
+    "current_paths": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "net",
+       "pads",
+       "width",
+       "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "net": {
+        "type": "string"
+       },
+       "pads": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^[^.]+\\.[^.]+$"
+        },
+        "minItems": 2,
+        "uniqueItems": true,
+        "description": "REF.PAD of every pad the current flows through"
+       },
+       "width": {
+        "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+       },
+       "why": {
+        "$ref": "#/$defs/why"
+       }
+      }
+     },
+     "description": "pads that carry amperes and the least width of the copper that must join them (pcbweave.finish.current). A net whose current path the intents lay needs no wide class: the router then draws its milliampere taps at signal width"
+    },
+    "class_layers": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "$ref": "urn:pcbweave:common#/$defs/layer"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+     },
+     "description": "technology class -> the copper layers the router may use for its nets (Freerouting's use_layer per class). The set must include the layers of the class's pads: a net leaves its pads on their own layer"
+    },
+    "class_layers_why": {
+     "type": "object",
+     "additionalProperties": {
+      "$ref": "#/$defs/why"
+     }
+    }
+   }
+  },
+  "pin_function": {
+   "enum": [
+    "adc",
+    "timer",
+    "exti",
+    "gpio",
+    "fdcan_rx",
+    "fdcan_tx",
+    "uart_tx",
+    "uart_rx",
+    "swdio",
+    "swclk",
+    "hse_in",
+    "hse_out",
+    "reset"
+   ],
+   "description": "what the pin must offer (from the pin description file): adc = an ADC_IN channel; timer = a TIMx_CHy; exti = its own EXTI line (no other exti signal on that line); fdcan_rx/tx = an FDCAN pair (see pair); gpio = any I/O"
+  },
+  "mcu": {
+   "type": "object",
+   "required": [
+    "pin_file",
+    "signals"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "pin_file": {
+     "type": "string",
+     "description": "the pin description file: a path relative to this file's folder, else the name of one of the package's pin files (pcbweave/mcu/<part>.json), or an absolute path"
+    },
+    "avoid_pins": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "pin",
+       "kind",
+       "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "pin": {
+        "type": "string"
+       },
+       "kind": {
+        "$ref": "#/$defs/kind"
+       },
+       "why": {
+        "$ref": "#/$defs/why"
+       }
+      }
+     }
+    },
+    "signals": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/signal"
+     }
+    }
+   }
+  },
+  "signal": {
+   "type": "object",
+   "required": [
+    "net",
+    "function"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "net": {
+     "type": "string"
+    },
+    "function": {
+     "$ref": "#/$defs/pin_function"
+    },
+    "pin": {
+     "type": "string",
+     "description": "present only when fixed: then 'fixed' says why"
+    },
+    "fixed": {
+     "enum": [
+      "function",
+      "mechanical",
+      "hand"
+     ],
+     "description": "function: the only pin with that function on this part (crystal, reset, debug, the bootloader's UART); mechanical; hand: chosen by hand, to be derived"
+    },
+    "pair": {
+     "type": "string",
+     "description": "the other net of an FDCAN pair (rx with tx on one pair of the pin file)"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    },
+    "also": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/pin_function"
+     },
+     "description": "further functions the same pin must offer (e.g. a CAN receive line that also wakes on its own EXTI line)"
+    }
+   },
+   "dependentRequired": {
+    "pin": [
+     "fixed",
+     "why"
+    ],
+    "fixed": [
+     "pin"
+    ]
+   }
+  },
+  "route": {
+   "type": "object",
+   "required": [
+    "id",
+    "kind",
+    "why"
+   ],
+   "properties": {
+    "kind": {
+     "enum": [
+      "path",
+      "pair",
+      "stub",
+      "link",
+      "via_in_pad",
+      "vias_beside",
+      "keepout_under",
+      "copper_area",
+      "escape",
+      "pour",
+      "stitching"
+     ]
+    }
+   },
+   "oneOf": [
+    {
+     "$ref": "#/$defs/r_path"
+    },
+    {
+     "$ref": "#/$defs/r_pair"
+    },
+    {
+     "$ref": "#/$defs/r_stub"
+    },
+    {
+     "$ref": "#/$defs/r_link"
+    },
+    {
+     "$ref": "#/$defs/r_via_in_pad"
+    },
+    {
+     "$ref": "#/$defs/r_vias_beside"
+    },
+    {
+     "$ref": "#/$defs/r_keepout_under"
+    },
+    {
+     "$ref": "#/$defs/r_copper_area"
+    },
+    {
+     "$ref": "#/$defs/r_escape"
+    },
+    {
+     "$ref": "#/$defs/r_pour"
+    },
+    {
+     "$ref": "#/$defs/r_stitching"
+    }
+   ]
+  },
+  "layers": {
+   "type": "array",
+   "items": {
+    "$ref": "urn:pcbweave:common#/$defs/layer"
+   },
+   "minItems": 1
+  },
+  "width": {
+   "$ref": "urn:pcbweave:common#/$defs/positive_mm",
+   "description": "track width; absent: the net class's"
+  },
+  "r_path": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "net",
+    "through",
+    "layers",
+    "why"
+   ],
+   "description": "one net through these pads in this order, on these layers (in the order used)",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "path"
+    },
+    "net": {
+     "type": "string"
+    },
+    "through": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/pad_name"
+     },
+     "minItems": 2
+    },
+    "layers": {
+     "$ref": "#/$defs/layers"
+    },
+    "width": {
+     "$ref": "#/$defs/width"
+    },
+    "avoid": {
+     "type": "string",
+     "description": "what the path must keep clear of, in words"
+    },
+    "lock": {
+     "type": "boolean",
+     "description": "written as locked pre-route copper (default true)"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "r_pair": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "nets",
+    "from",
+    "to",
+    "layers",
+    "why"
+   ],
+   "description": "a differential pair: from[k] to to[k] for nets[k], side by side",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "pair"
+    },
+    "nets": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "from": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/pad_name"
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "via": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "description": "a part both nets pass (pads by net)"
+     }
+    },
+    "to": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/pad_name"
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "layers": {
+     "$ref": "#/$defs/layers"
+    },
+    "width": {
+     "$ref": "#/$defs/width"
+    },
+    "avoid": {
+     "type": "string"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    },
+    "gap": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm",
+     "description": "edge to edge; absent: the class's diff_pair_gap"
+    }
+   }
+  },
+  "r_stub": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "pad",
+    "length",
+    "width",
+    "why"
+   ],
+   "description": "a thin straight stub out of a fine-pitch pad, away from the part's body, on the part's face",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "stub"
+    },
+    "pad": {
+     "$ref": "urn:pcbweave:common#/$defs/pad_name"
+    },
+    "length": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    },
+    "width": {
+     "$ref": "#/$defs/width"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "r_link": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "net",
+    "from",
+    "to",
+    "width",
+    "approach",
+    "why"
+   ],
+   "description": "a short run between two placed parts on the first part's face: out of the first pad along its row, then into the second pad over the last 'approach' mm",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "link"
+    },
+    "net": {
+     "type": "string"
+    },
+    "from": {
+     "$ref": "urn:pcbweave:common#/$defs/ref"
+    },
+    "to": {
+     "$ref": "urn:pcbweave:common#/$defs/ref"
+    },
+    "width": {
+     "$ref": "#/$defs/width"
+    },
+    "approach": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "r_via_in_pad": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "pad",
+    "why"
+   ],
+   "description": "a via inside this pad (needs a via type allowed in pads, or the board house's plugging)",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "via_in_pad"
+    },
+    "pad": {
+     "$ref": "urn:pcbweave:common#/$defs/pad_name"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "r_vias_beside": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "pads",
+    "count",
+    "to_layers",
+    "why"
+   ],
+   "description": "a row of vias beside these pads (outside their paste), joined to them by a short wide track",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "vias_beside"
+    },
+    "pads": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/pad_name"
+     },
+     "minItems": 1
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "width": {
+     "$ref": "#/$defs/width"
+    },
+    "to_layers": {
+     "$ref": "#/$defs/layers"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "r_keepout_under": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "parts",
+    "layers",
+    "forbids",
+    "why"
+   ],
+   "description": "a keep-out covering these parts' courtyards (grown by margin) on these layers",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "keepout_under"
+    },
+    "parts": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/ref"
+     },
+     "minItems": 1
+    },
+    "margin": {
+     "type": "number",
+     "minimum": 0
+    },
+    "layers": {
+     "$ref": "#/$defs/layers"
+    },
+    "forbids": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "tracks",
+       "vias",
+       "zone_fills"
+      ]
+     },
+     "minItems": 1
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "r_copper_area": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "net",
+    "covers",
+    "layers",
+    "why"
+   ],
+   "description": "a copper area of this net covering these pads (their bounding box, grown by margin)",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "copper_area"
+    },
+    "net": {
+     "type": "string"
+    },
+    "covers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/pad_name"
+     },
+     "minItems": 1
+    },
+    "margin": {
+     "type": "number",
+     "minimum": 0
+    },
+    "layers": {
+     "$ref": "#/$defs/layers"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "r_escape": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "part",
+    "template",
+    "why"
+   ],
+   "description": "escape this part's pads by a fan-out template (pcbweave/templates)",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "escape"
+    },
+    "part": {
+     "$ref": "urn:pcbweave:common#/$defs/ref"
+    },
+    "template": {
+     "type": "string"
+    },
+    "pads": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "pad numbers (default: every used pad)"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "r_pour": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "net",
+    "layers",
+    "stage",
+    "why"
+   ],
+   "description": "a copper pour over the whole board on these layers (a plane before routing, a pour after)",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "pour"
+    },
+    "net": {
+     "type": "string"
+    },
+    "layers": {
+     "$ref": "#/$defs/layers"
+    },
+    "stage": {
+     "enum": [
+      "plane",
+      "finish"
+     ]
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  },
+  "r_stitching": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "net",
+    "pitch",
+    "why"
+   ],
+   "description": "vias of this net on a grid of this pitch, joining its pours to its plane after routing, wherever one is legal and the net's pour holds it (pcbweave.finish)",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "stitching"
+    },
+    "net": {
+     "type": "string"
+    },
+    "pitch": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "mm between grid points (the grid lies on multiples of it from the board origin)"
+    },
+    "via_type": {
+     "type": "string",
+     "description": "a via type of the technology (default: the net class's)"
+    },
+    "why": {
+     "$ref": "#/$defs/why"
+    }
+   }
+  }
+ }
+}

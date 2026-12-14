@@ -1,0 +1,218 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:preroutes",
+ "title": "preroutes.json: what routing intents put on the board before the router runs: locked tracks and vias, rule areas and copper zones",
+ "type": "object",
+ "required": [
+  "schema",
+  "tracks",
+  "vias"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave-preroutes/1"
+  },
+  "source": {
+   "type": "string"
+  },
+  "tracks": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/track"
+   }
+  },
+  "vias": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/via"
+   }
+  },
+  "keepouts": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/keepout"
+   },
+   "description": "rule areas derived from intents (e.g. nothing under the crystal on In2); optional, default none"
+  },
+  "zones": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/zone"
+   },
+   "description": "copper zones derived from intents (a power copper area, a plane, a finishing pour); optional, default none"
+  }
+ },
+ "$defs": {
+  "track": {
+   "type": "object",
+   "required": [
+    "intent",
+    "net",
+    "layer",
+    "width",
+    "points"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "intent": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "the board.toml route id it realises; null if migrated by hand"
+    },
+    "net": {
+     "type": "string"
+    },
+    "layer": {
+     "$ref": "urn:pcbweave:common#/$defs/layer"
+    },
+    "width": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    },
+    "points": {
+     "$ref": "urn:pcbweave:common#/$defs/polyline",
+     "description": "board frame; one straight segment between consecutive points"
+    }
+   }
+  },
+  "via": {
+   "type": "object",
+   "required": [
+    "intent",
+    "net",
+    "at",
+    "via_type"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "intent": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "net": {
+     "type": "string"
+    },
+    "at": {
+     "$ref": "urn:pcbweave:common#/$defs/point"
+    },
+    "via_type": {
+     "type": "string"
+    }
+   }
+  },
+  "keepout": {
+   "type": "object",
+   "required": [
+    "intent",
+    "name",
+    "layers",
+    "polygon",
+    "forbids"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "intent": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "minItems": 1
+    },
+    "polygon": {
+     "$ref": "urn:pcbweave:common#/$defs/polygon",
+     "description": "board frame"
+    },
+    "forbids": {
+     "type": "array",
+     "uniqueItems": true,
+     "minItems": 1,
+     "items": {
+      "enum": [
+       "tracks",
+       "vias",
+       "pads",
+       "footprints",
+       "zone_fills"
+      ]
+     }
+    }
+   }
+  },
+  "zone": {
+   "type": "object",
+   "required": [
+    "intent",
+    "name",
+    "net",
+    "layers",
+    "polygon",
+    "priority",
+    "pad_connection",
+    "stage"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "intent": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "net": {
+     "$ref": "urn:pcbweave:common#/$defs/net"
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "minItems": 1
+    },
+    "polygon": {
+     "$ref": "urn:pcbweave:common#/$defs/polygon",
+     "description": "board frame: the zone's outline; KiCad fills it"
+    },
+    "priority": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "KiCad zone priority: a higher one is filled first and others keep clear of it"
+    },
+    "clearance": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm",
+     "description": "to other nets; absent: the technology's pour_clearance"
+    },
+    "pad_connection": {
+     "enum": [
+      "thermal",
+      "solid",
+      "none",
+      "thru_hole_only"
+     ]
+    },
+    "stage": {
+     "enum": [
+      "plane",
+      "finish"
+     ],
+     "description": "when the writer puts it on the board: plane before the router runs (a plane layer), finish only after routing (power copper areas and the pours that fill what the router left)"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,689 @@
+{
+ "schema": "pcbweave-fanout/1",
+ "name": "qfn16_3x3_p05_example",
+ "description": "example only: one ring of 0.6/0.3 via sites around a 3 x 3 mm QFN-16",
+ "footprints": [
+  "QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm"
+ ],
+ "via_types": [
+  "through_060"
+ ],
+ "sites": [
+  {
+   "id": "s1",
+   "at": [
+    -2.575,
+    -1.5
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s2",
+   "at": [
+    -2.575,
+    -0.5
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s3",
+   "at": [
+    -2.575,
+    0.5
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s4",
+   "at": [
+    -2.575,
+    1.5
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s5",
+   "at": [
+    -1.5,
+    2.575
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s6",
+   "at": [
+    -0.5,
+    2.575
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s7",
+   "at": [
+    0.5,
+    2.575
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s8",
+   "at": [
+    1.5,
+    2.575
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s9",
+   "at": [
+    2.575,
+    1.5
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s10",
+   "at": [
+    2.575,
+    0.5
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s11",
+   "at": [
+    2.575,
+    -0.5
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s12",
+   "at": [
+    2.575,
+    -1.5
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s13",
+   "at": [
+    1.5,
+    -2.575
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s14",
+   "at": [
+    0.5,
+    -2.575
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s15",
+   "at": [
+    -0.5,
+    -2.575
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  },
+  {
+   "id": "s16",
+   "at": [
+    -1.5,
+    -2.575
+   ],
+   "via_type": "through_060",
+   "ring": 0
+  }
+ ],
+ "pins": {
+  "1": [
+   {
+    "site": "s1",
+    "stub": [
+     [
+      -1.475,
+      -0.75
+     ],
+     [
+      -2.575,
+      -1.5
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own1",
+    "site": null,
+    "stub": [
+     [
+      -1.475,
+      -0.75
+     ],
+     [
+      -2.36,
+      -1.2
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "2": [
+   {
+    "site": "s2",
+    "stub": [
+     [
+      -1.475,
+      -0.25
+     ],
+     [
+      -2.575,
+      -0.5
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own2",
+    "site": null,
+    "stub": [
+     [
+      -1.475,
+      -0.25
+     ],
+     [
+      -2.36,
+      -0.4
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "3": [
+   {
+    "site": "s3",
+    "stub": [
+     [
+      -1.475,
+      0.25
+     ],
+     [
+      -2.575,
+      0.5
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own3",
+    "site": null,
+    "stub": [
+     [
+      -1.475,
+      0.25
+     ],
+     [
+      -2.36,
+      0.4
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "4": [
+   {
+    "site": "s4",
+    "stub": [
+     [
+      -1.475,
+      0.75
+     ],
+     [
+      -2.575,
+      1.5
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own4",
+    "site": null,
+    "stub": [
+     [
+      -1.475,
+      0.75
+     ],
+     [
+      -2.36,
+      1.2
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "5": [
+   {
+    "site": "s5",
+    "stub": [
+     [
+      -0.75,
+      1.475
+     ],
+     [
+      -1.5,
+      2.575
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own5",
+    "site": null,
+    "stub": [
+     [
+      -0.75,
+      1.475
+     ],
+     [
+      -1.2,
+      2.36
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "6": [
+   {
+    "site": "s6",
+    "stub": [
+     [
+      -0.25,
+      1.475
+     ],
+     [
+      -0.5,
+      2.575
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own6",
+    "site": null,
+    "stub": [
+     [
+      -0.25,
+      1.475
+     ],
+     [
+      -0.4,
+      2.36
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "7": [
+   {
+    "site": "s7",
+    "stub": [
+     [
+      0.25,
+      1.475
+     ],
+     [
+      0.5,
+      2.575
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own7",
+    "site": null,
+    "stub": [
+     [
+      0.25,
+      1.475
+     ],
+     [
+      0.4,
+      2.36
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "8": [
+   {
+    "site": "s8",
+    "stub": [
+     [
+      0.75,
+      1.475
+     ],
+     [
+      1.5,
+      2.575
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own8",
+    "site": null,
+    "stub": [
+     [
+      0.75,
+      1.475
+     ],
+     [
+      1.2,
+      2.36
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "9": [
+   {
+    "site": "s9",
+    "stub": [
+     [
+      1.475,
+      0.75
+     ],
+     [
+      2.575,
+      1.5
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own9",
+    "site": null,
+    "stub": [
+     [
+      1.475,
+      0.75
+     ],
+     [
+      2.36,
+      1.2
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "10": [
+   {
+    "site": "s10",
+    "stub": [
+     [
+      1.475,
+      0.25
+     ],
+     [
+      2.575,
+      0.5
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own10",
+    "site": null,
+    "stub": [
+     [
+      1.475,
+      0.25
+     ],
+     [
+      2.36,
+      0.4
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "11": [
+   {
+    "site": "s11",
+    "stub": [
+     [
+      1.475,
+      -0.25
+     ],
+     [
+      2.575,
+      -0.5
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own11",
+    "site": null,
+    "stub": [
+     [
+      1.475,
+      -0.25
+     ],
+     [
+      2.36,
+      -0.4
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "12": [
+   {
+    "site": "s12",
+    "stub": [
+     [
+      1.475,
+      -0.75
+     ],
+     [
+      2.575,
+      -1.5
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own12",
+    "site": null,
+    "stub": [
+     [
+      1.475,
+      -0.75
+     ],
+     [
+      2.36,
+      -1.2
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "13": [
+   {
+    "site": "s13",
+    "stub": [
+     [
+      0.75,
+      -1.475
+     ],
+     [
+      1.5,
+      -2.575
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own13",
+    "site": null,
+    "stub": [
+     [
+      0.75,
+      -1.475
+     ],
+     [
+      1.2,
+      -2.36
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "14": [
+   {
+    "site": "s14",
+    "stub": [
+     [
+      0.25,
+      -1.475
+     ],
+     [
+      0.5,
+      -2.575
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own14",
+    "site": null,
+    "stub": [
+     [
+      0.25,
+      -1.475
+     ],
+     [
+      0.4,
+      -2.36
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "15": [
+   {
+    "site": "s15",
+    "stub": [
+     [
+      -0.25,
+      -1.475
+     ],
+     [
+      -0.5,
+      -2.575
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own15",
+    "site": null,
+    "stub": [
+     [
+      -0.25,
+      -1.475
+     ],
+     [
+      -0.4,
+      -2.36
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ],
+  "16": [
+   {
+    "site": "s16",
+    "stub": [
+     [
+      -0.75,
+      -1.475
+     ],
+     [
+      -1.5,
+      -2.575
+     ]
+    ],
+    "width": 0.15
+   },
+   {
+    "id": "own16",
+    "site": null,
+    "stub": [
+     [
+      -0.75,
+      -1.475
+     ],
+     [
+      -1.2,
+      -2.36
+     ]
+    ],
+    "width": 0.15,
+    "note": "leaves on its own layer"
+   }
+  ]
+ },
+ "conflicts": [
+  [
+   "s1",
+   "s16"
+  ],
+  [
+   "s5",
+   "s4"
+  ],
+  [
+   "s9",
+   "s8"
+  ],
+  [
+   "s13",
+   "s12"
+  ]
+ ]
+}

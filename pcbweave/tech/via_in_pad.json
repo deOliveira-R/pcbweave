@@ -1,0 +1,27 @@
+{
+ "schema": "pcbweave-tech/1",
+ "name": "via_in_pad",
+ "kind": "option",
+ "description": "Through vias of 0.6/0.3 mm allowed inside SMD pads: filled with epoxy and copper-capped (IPC-4761 type VII), so solder does not wick away.",
+ "via_types": {
+  "through_060_in_pad": {
+   "kind": "through",
+   "diameter": 0.6,
+   "drill": 0.3,
+   "layers": [
+    "F.Cu",
+    "B.Cu"
+   ],
+   "in_pad": true,
+   "relative_cost": 1.5
+  }
+ },
+ "origins": {
+  "via_types.through_060_in_pad.kind": "a plated hole through the whole board, filled and capped",
+  "via_types.through_060_in_pad.diameter": "as the baseline via; only its permission to sit in a pad differs",
+  "via_types.through_060_in_pad.drill": "as the baseline via",
+  "via_types.through_060_in_pad.layers": "a through via spans every copper layer",
+  "via_types.through_060_in_pad.in_pad": "the point of this option (filled and capped, IPC-4761 type VII)",
+  "via_types.through_060_in_pad.relative_cost": "chosen, to be replaced by the board house's quote (filling and capping is a surcharge per panel)"
+ }
+}

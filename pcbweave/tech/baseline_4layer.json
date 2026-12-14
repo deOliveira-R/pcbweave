@@ -1,0 +1,106 @@
+{
+ "schema": "pcbweave-tech/1",
+ "name": "baseline_4layer",
+ "kind": "base",
+ "description": "Four copper layers, 1.6 mm, through vias of 0.6/0.3 mm only: the cheapest standard process. Every value carries its origin in 'origins' (key: the value's dotted path).",
+ "stackup": {
+  "copper_layers": [
+   "F.Cu",
+   "In1.Cu",
+   "In2.Cu",
+   "B.Cu"
+  ],
+  "board_thickness": 1.6
+ },
+ "rules": {
+  "min_clearance": 0.15,
+  "min_track_width": 0.1,
+  "min_via_diameter": 0.45,
+  "min_via_annular_width": 0.1,
+  "min_drill": 0.2,
+  "min_hole_clearance": 0.2,
+  "min_hole_to_hole": 0.25,
+  "copper_edge_clearance": 0.3,
+  "router_edge_keepout": 0.5,
+  "router_slack": 0.025,
+  "plane_clearance": 0.3,
+  "pour_clearance": 0.25,
+  "zone_min_thickness": 0.25,
+  "min_thermal_spokes": 1
+ },
+ "classes": {
+  "Default": {
+   "clearance": 0.15,
+   "track_width": 0.2,
+   "via_type": "through_060",
+   "diff_pair_width": 0.2,
+   "diff_pair_gap": 0.25
+  },
+  "Power": {
+   "clearance": 0.15,
+   "track_width": 0.5,
+   "via_type": "through_060",
+   "diff_pair_width": 0.2,
+   "diff_pair_gap": 0.25
+  },
+  "Fine": {
+   "clearance": 0.15,
+   "track_width": 0.15,
+   "via_type": "through_060",
+   "diff_pair_width": 0.2,
+   "diff_pair_gap": 0.25
+  }
+ },
+ "via_types": {
+  "through_060": {
+   "kind": "through",
+   "diameter": 0.6,
+   "drill": 0.3,
+   "layers": [
+    "F.Cu",
+    "B.Cu"
+   ],
+   "in_pad": false,
+   "relative_cost": 1.0
+  }
+ },
+ "origins": {
+  "stackup.copper_layers": "the first boards: four copper layers",
+  "stackup.board_thickness": "the first boards: 1.6 mm",
+  "rules.min_clearance": "the first boards' KiCad rules: min_clearance 0.15 (in force in the first board's KiCad project)",
+  "rules.min_track_width": "the first boards' KiCad rules: min_track_width 0.1",
+  "rules.min_via_diameter": "the first boards' KiCad rules: min_via_diameter 0.45",
+  "rules.min_via_annular_width": "the first boards' KiCad rules: min_via_annular_width 0.1",
+  "rules.min_drill": "the first boards' KiCad rules: min_through_hole_diameter 0.2",
+  "rules.min_hole_clearance": "the first boards' KiCad rules: min_hole_clearance 0.2",
+  "rules.min_hole_to_hole": "the first boards' KiCad rules: min_hole_to_hole 0.25",
+  "rules.copper_edge_clearance": "the first boards' KiCad rules: min_copper_edge_clearance 0.3",
+  "rules.router_edge_keepout": "chosen, 0.5: the strip along the outline that Freerouting honours (it ignores KiCad's copper-to-edge clearance); vias we place keep out of it too",
+  "rules.router_slack": "measured 2026-12-03 on the first board: the router never used a channel exactly track + two clearances wide (L_066 between two escape vias, 7 runs of 7) and used it with 0.0125 mm more per gap; it also reports two of our vias standing one clearance apart on a diagonal as a violation (its via is an octagon: 0.6 mm via x (1/cos 22.5 deg - 1) / 2 = 0.0247). Chosen: 0.025, twice the smallest slack that worked",
+  "rules.plane_clearance": "the first boards' planes: clearance 0.3 (the In1 GND plane and power copper)",
+  "rules.pour_clearance": "the first board: GND pours on F, In2 and B at clearance 0.25",
+  "rules.zone_min_thickness": "the first boards' planes: minimum thickness 0.25",
+  "rules.min_thermal_spokes": "the first boards' KiCad rules: custom rule 'ground spokes' (min_resolved_spokes 1, .kicad_dru): a plane pad may take one spoke, its fan-out via ties it too",
+  "classes.Default.clearance": "the first boards' KiCad rules: class Default clearance 0.15",
+  "classes.Default.track_width": "the first boards' KiCad rules: class Default track_width 0.2",
+  "classes.Default.via_type": "chosen: the baseline offers through vias of 0.6/0.3 only (the boards so far use 0.5/0.25 for this class: option small_via_050)",
+  "classes.Default.diff_pair_width": "the first boards' KiCad rules: class Default diff_pair_width 0.2 (.kicad_pro)",
+  "classes.Default.diff_pair_gap": "the first boards' KiCad rules: class Default diff_pair_gap 0.25 (.kicad_pro)",
+  "classes.Power.clearance": "the first boards' KiCad rules: class Power clearance 0.15",
+  "classes.Power.track_width": "the first boards' KiCad rules: class Power track_width 0.5",
+  "classes.Power.via_type": "the first boards' KiCad rules: class Power via 0.6/0.3",
+  "classes.Power.diff_pair_width": "the first boards' KiCad rules: class Power diff_pair_width 0.2 (.kicad_pro)",
+  "classes.Power.diff_pair_gap": "the first boards' KiCad rules: class Power diff_pair_gap 0.25 (.kicad_pro)",
+  "classes.Fine.clearance": "the first boards' KiCad rules: class Fine clearance 0.15",
+  "classes.Fine.track_width": "the first boards' KiCad rules: class Fine track_width 0.15 (Tag-Connect: the 0.57 mm gap between leg and alignment holes)",
+  "classes.Fine.via_type": "as classes.Default.via_type",
+  "classes.Fine.diff_pair_width": "the first boards' KiCad rules: class Fine diff_pair_width 0.2 (.kicad_pro)",
+  "classes.Fine.diff_pair_gap": "the first boards' KiCad rules: class Fine diff_pair_gap 0.25 (.kicad_pro)",
+  "via_types.through_060.kind": "a plated hole through the whole board, the standard process",
+  "via_types.through_060.diameter": "the baseline via; the first boards' KiCad rules: class Power via_diameter 0.6",
+  "via_types.through_060.drill": "the baseline via; the first boards' KiCad rules: class Power via_drill 0.3",
+  "via_types.through_060.layers": "a through via spans every copper layer",
+  "via_types.through_060.in_pad": "baseline: no via inside a pad (a via-in-pad needs filling and capping: option via_in_pad)",
+  "via_types.through_060.relative_cost": "the reference: 1.0 by definition"
+ }
+}

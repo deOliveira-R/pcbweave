@@ -1,0 +1,30 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:common",
+ "title": "Shared definitions: points, polygons, layer and face names",
+ "$defs": {
+  "mm": {"type": "number", "description": "a length or coordinate in millimetres"},
+  "positive_mm": {"type": "number", "exclusiveMinimum": 0},
+  "point": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
+            "description": "[x, y] in mm, KiCad board frame (x right, y down, seen from the F face)"},
+  "polygon": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 3,
+              "description": "a closed polygon; the last point is NOT a repeat of the first"},
+  "polyline": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 2},
+  "box": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
+          "description": "[x0, y0, x1, y1] with x0 <= x1 and y0 <= y1"},
+  "face": {"enum": ["F", "B"], "description": "KiCad's front (F.Cu side, the side the board view looks at) or back"},
+  "layer": {"type": "string", "pattern": "^(F|B|In[0-9]+)\\.Cu$", "description": "a copper layer, KiCad's name"},
+  "angle": {"type": "number", "minimum": 0, "exclusiveMaximum": 360,
+            "description": "degrees, counter-clockwise as seen from the F face on KiCad's screen (y down)"},
+  "ref": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_+-]*$", "description": "a part reference"},
+  "pad_id": {"type": "array", "prefixItems": [{"$ref": "#/$defs/ref"}, {"type": "integer", "minimum": 0}],
+             "items": false, "minItems": 2,
+             "description": "[part reference, index in that part's pads list]: unique even when pad numbers repeat"},
+  "pad_name": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_+-]*\\.[A-Za-z0-9_+-]+$",
+               "description": "REF.NUMBER, e.g. U1.17: for hand-written files; a number several pads share names them all (they carry one net)"},
+  "net": {"type": "string", "minLength": 1},
+  "technology_ref": {"type": "object", "required": ["base", "options"], "additionalProperties": false,
+                     "properties": {"base": {"type": "string"}, "options": {"type": "array", "items": {"type": "string"}}},
+                     "description": "a technology file (pcbweave/tech, or PCBWEAVE_TECH_DIR) plus option files applied in order"}
+ }
+}

@@ -1,0 +1,99 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:zones",
+ "title": "zones.json: the floor plan, one zone per island group (written by the floor-plan step, read by placement)",
+ "type": "object",
+ "required": [
+  "schema",
+  "zones"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave-zones/1"
+  },
+  "source": {
+   "type": "string",
+   "description": "what wrote it (step and settings)"
+  },
+  "zones": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/zone"
+   }
+  },
+  "island_target_fill": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 1
+   },
+   "description": "island -> the target fill in force: board.toml's ([placement] target_fill, or the island's own), lowered by feedback when an island never fits. The floor plan reads it from its previous zones.json and writes it back; a zone's target_fill is the lowest of its islands'"
+  }
+ },
+ "$defs": {
+  "zone": {
+   "type": "object",
+   "required": [
+    "name",
+    "face",
+    "polygon",
+    "islands"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "face": {
+     "$ref": "urn:pcbweave:common#/$defs/face",
+     "description": "the face its free parts go on"
+    },
+    "polygon": {
+     "$ref": "urn:pcbweave:common#/$defs/polygon"
+    },
+    "islands": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "board.toml island names"
+    },
+    "target_fill": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1,
+     "description": "room of its parts (courtyards with a routing channel round, geometry.room) / usable area it was sized for"
+    },
+    "area": {
+     "type": "number",
+     "minimum": 0,
+     "description": "mm2 inside the polygon, less keep-outs on its face"
+    },
+    "demand": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "parts": {
+       "type": "number",
+       "minimum": 0,
+       "description": "mm2 of the free parts' room: courtyards with a routing channel round (geometry.room)"
+      },
+      "reservations": {
+       "type": "number",
+       "minimum": 0,
+       "description": "mm2 of reserved access sites (access.json) inside it"
+      }
+     }
+    },
+    "fill": {
+     "type": "number",
+     "minimum": 0,
+     "description": "(demand.parts + demand.reservations) / area"
+    }
+   }
+  }
+ }
+}

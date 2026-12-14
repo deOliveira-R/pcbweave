@@ -1,0 +1,21 @@
+# Rejected on purpose: a routing intent with copper coordinates.
+schema = "pcbweave-board/1"
+name = "bad"
+description = "a route that types its copper"
+kicad_board = "none"
+technology = { base = "baseline_4layer", options = [] }
+faces = { F = "upper", B = "lower" }
+mechanics = { source = "none", transform = { swap_xy = false, offset = [0.0, 0.0] }, keepouts = [] }
+placement = { grid = 0.25, gap = 0.4, edge_margin = 0.5, origins = {} }
+positions = {}
+islands = {}
+mcu = {}
+
+[[routes]]
+id = "typed"
+kind = "path"
+net = "V_149"
+through = ["D1.1", "C1.1"]
+layers = ["F.Cu"]
+points = [[38.8, 17.2], [40.15, 14.0]]
+why = "typed coordinates go stale when parts move"

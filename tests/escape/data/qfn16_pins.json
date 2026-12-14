@@ -1,0 +1,26 @@
+{
+ "part": "synthetic 16-pin MCU (QFN-16, 3 x 3 mm) for the escape planner's tests",
+ "source": "made up: a small pin file with every kind of rule (ADC, timer, EXTI lines shared by two pins, two FDCAN pairs, a supply pin, a limited-drive pin)",
+ "notes": ["exti: line n is shared by every pin with the same number, as on an STM32"],
+ "package_sides": {"left": [1, 2, 3, 4], "bottom": [5, 6, 7, 8], "right": [9, 10, 11, 12], "top": [13, 14, 15, 16]},
+ "fdcan_pairs": [[5, 6], [13, 14]],
+ "pins": {
+  "1": {"port": "PA0", "exti": 0, "adc": "ADC_IN0", "timer": true},
+  "2": {"port": "PA1", "exti": 1, "adc": "ADC_IN1"},
+  "3": {"role": "supply", "name": "VSS"},
+  "4": {"port": "PA2", "exti": 2, "adc": "ADC_IN2"},
+  "5": {"port": "PB0", "exti": 0, "fdcan": "FDCAN1_RX"},
+  "6": {"port": "PB1", "exti": 1, "fdcan": "FDCAN1_TX", "timer": true},
+  "7": {"port": "PB2", "exti": 2},
+  "8": {"port": "PB3", "exti": 3, "adc": "ADC_IN3"},
+  "9": {"role": "supply", "name": "VDD"},
+  "10": {"port": "PC4", "exti": 4, "timer": true},
+  "11": {"port": "PC5", "exti": 5},
+  "12": {"port": "PC6", "exti": 6, "adc": "ADC_IN4"},
+  "13": {"port": "PD0", "exti": 0, "fdcan": "FDCAN2_RX"},
+  "14": {"port": "PD1", "exti": 1, "fdcan": "FDCAN2_TX"},
+  "15": {"port": "PD7", "exti": 7},
+  "16": {"port": "PD8", "exti": 8, "drive": "low (kept for spare inputs)"},
+  "17": {"role": "supply", "name": "exposed pad (VSS)"}
+ }
+}

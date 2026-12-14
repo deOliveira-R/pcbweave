@@ -1,0 +1,31 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:pinmap",
+ "title": "pinmap.json: which pin carries which signal, per part with a pin choice (an MCU)",
+ "type": "object",
+ "required": ["schema", "parts"],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {"const": "pcbweave-pinmap/1"},
+  "source": {"type": "string"},
+  "parts": {"type": "object", "propertyNames": {"$ref": "urn:pcbweave:common#/$defs/ref"},
+            "additionalProperties": {"$ref": "#/$defs/part"}}
+ },
+ "$defs": {
+  "part": {"type": "object", "required": ["pin_file", "assignments", "unused"], "additionalProperties": false,
+           "properties": {
+            "pin_file": {"type": "string", "description": "the pin description file: a path relative to this file's folder, else the name of one of the package's pin files (pcbweave/mcu/<part>.json), or an absolute path"},
+            "assignments": {"type": "array", "items": {"$ref": "#/$defs/assignment"},
+                            "description": "signals only: supply, ground, crystal, reset and debug pins keep the pin file's roles"},
+            "unused": {"type": "array", "items": {"type": "string"}, "description": "free I/O pins"},
+            "score": {"type": "object", "additionalProperties": {"type": "number"}, "description": "the optimiser's terms"}}},
+  "assignment": {"type": "object", "required": ["net", "pin", "function", "fixed"], "additionalProperties": false,
+                 "properties": {
+                  "net": {"type": "string"},
+                  "pin": {"type": "string", "description": "pad number"},
+                  "function": {"$ref": "urn:pcbweave:board#/$defs/pin_function"},
+                  "fixed": {"type": "boolean", "description": "fixed by board.toml (mcu.signals pin), not chosen"},
+                  "escape": {"oneOf": [{"type": "null"}, {"type": "string"}],
+                             "description": "null: leaves on the part's own layer; else the access.json site id of its via"}}}
+ }
+}

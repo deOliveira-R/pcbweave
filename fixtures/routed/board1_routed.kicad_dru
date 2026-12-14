@@ -1,0 +1,6 @@
+(version 1)
+(rule "plane spokes"
+  (constraint min_resolved_spokes 1))
+(rule "pad clearance 1"
+  (condition "A.Type == 'Pad' && A.memberOfFootprint('J202') && B.Type == 'Track' && A.Net != B.Net")
+  (constraint clearance (min 0.5mm)))

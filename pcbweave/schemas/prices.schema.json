@@ -1,0 +1,24 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:prices",
+ "title": "prices.json: congestion per grid cell and copper layer",
+ "description": "Cell [i][j] (row i, column j) covers x from origin[0] + j*cell to origin[0] + (j+1)*cell and y from origin[1] + i*cell to origin[1] + (i+1)*cell (board frame, y down). shape = [rows, columns].",
+ "type": "object",
+ "required": ["schema", "origin", "cell", "shape", "layers"],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {"const": "pcbweave-prices/1"},
+  "source": {"type": "string", "description": "what wrote it: the congestion estimate, the oracle, a campaign"},
+  "iteration": {"type": "integer", "minimum": 0, "description": "the feedback round that produced it"},
+  "origin": {"$ref": "urn:pcbweave:common#/$defs/point", "description": "the top-left corner of cell [0][0]"},
+  "cell": {"$ref": "urn:pcbweave:common#/$defs/positive_mm"},
+  "shape": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2},
+  "layers": {"type": "object", "propertyNames": {"$ref": "urn:pcbweave:common#/$defs/layer"},
+             "additionalProperties": {"type": "object", "required": ["price"], "additionalProperties": false,
+                                      "properties": {
+                                       "price": {"$ref": "#/$defs/grid", "description": "extra cost per mm of route in the cell, on top of its length (0 = uncongested)"},
+                                       "demand": {"$ref": "#/$defs/grid", "description": "estimated tracks wanting to cross the cell"},
+                                       "capacity": {"$ref": "#/$defs/grid", "description": "tracks that fit across the cell at the class's width and clearance, less blockages"}}}}
+ },
+ "$defs": {"grid": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}}}
+}

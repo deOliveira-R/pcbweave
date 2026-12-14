@@ -1,0 +1,701 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:snapshot",
+ "title": "snapshot.json: the board as the algorithms need it (schema pcbweave/1)",
+ "type": "object",
+ "required": [
+  "schema",
+  "units",
+  "source",
+  "technology",
+  "intent",
+  "outline",
+  "cutouts",
+  "layers",
+  "keepouts",
+  "copper_zones",
+  "parts",
+  "nets",
+  "plane_nets",
+  "tracks",
+  "vias",
+  "unrouted"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave/1"
+  },
+  "units": {
+   "const": "mm"
+  },
+  "source": {
+   "type": "object",
+   "required": [
+    "board",
+    "kicad_version"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "type": "string"
+    },
+    "kicad_version": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "technology": {
+   "$ref": "urn:pcbweave:common#/$defs/technology_ref"
+  },
+  "intent": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "the board.toml name that annotated islands and fixed parts; null if none"
+  },
+  "outline": {
+   "$ref": "urn:pcbweave:common#/$defs/polygon",
+   "description": "the board's edge, arcs flattened"
+  },
+  "cutouts": {
+   "type": "array",
+   "items": {
+    "$ref": "urn:pcbweave:common#/$defs/polygon"
+   },
+   "description": "holes inside the outline (slots open at the edge are part of the outline)"
+  },
+  "layers": {
+   "type": "array",
+   "minItems": 2,
+   "items": {
+    "$ref": "#/$defs/layer"
+   },
+   "description": "copper layers, top (F.Cu) to bottom (B.Cu)"
+  },
+  "keepouts": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/keepout"
+   }
+  },
+  "copper_zones": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/copper_zone"
+   }
+  },
+  "parts": {
+   "type": "object",
+   "propertyNames": {
+    "$ref": "urn:pcbweave:common#/$defs/ref"
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/part"
+   }
+  },
+  "nets": {
+   "type": "object",
+   "additionalProperties": {
+    "$ref": "#/$defs/net"
+   },
+   "propertyNames": {
+    "minLength": 1
+   }
+  },
+  "plane_nets": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "uniqueItems": true
+  },
+  "tracks": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/track"
+   }
+  },
+  "vias": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/via"
+   }
+  },
+  "unrouted": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "propertyNames": {
+    "minLength": 1
+   },
+   "additionalProperties": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "description": "net -> connections still missing, as KiCad's connectivity sees the board after the exporter refills its zones in memory (KiCad's 'unrouted' count). Nets with none are left out. null: not counted, on a planned snapshot (pcbweave.snapshot.planned) whose decisions changed the board since KiCad counted it"
+  }
+ },
+ "$defs": {
+  "layer": {
+   "type": "object",
+   "required": [
+    "name",
+    "face",
+    "role",
+    "plane_net"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "$ref": "urn:pcbweave:common#/$defs/layer"
+    },
+    "face": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/face"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "F or B for the outer layers, null for inner ones"
+    },
+    "role": {
+     "enum": [
+      "signal",
+      "plane"
+     ],
+     "description": "plane: KiCad layer type 'power', filled by one net"
+    },
+    "plane_net": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "a plane layer: the net of its copper zones (null only while it has none); a signal layer: null"
+    }
+   },
+   "if": {
+    "properties": {
+     "role": {
+      "const": "plane"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "plane_net": {
+      "oneOf": [
+       {
+        "$ref": "urn:pcbweave:common#/$defs/net"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "else": {
+    "properties": {
+     "plane_net": {
+      "type": "null"
+     }
+    }
+   }
+  },
+  "keepout": {
+   "type": "object",
+   "required": [
+    "name",
+    "layers",
+    "polygon",
+    "forbids",
+    "part",
+    "local"
+   ],
+   "additionalProperties": false,
+   "description": "a KiCad rule area, drawn on the board or carried by a footprint (then 'part' names it)",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "minItems": 1
+    },
+    "polygon": {
+     "$ref": "urn:pcbweave:common#/$defs/polygon"
+    },
+    "forbids": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "tracks",
+       "vias",
+       "pads",
+       "footprints",
+       "zone_fills"
+      ]
+     }
+    },
+    "part": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/ref"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "the part whose footprint carries it (it moves and flips with the part), or null: drawn on the board"
+    },
+    "local": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/polygon"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "for a part's area: its polygon in the part's LIBRARY frame ('polygon' = to_board(part, local)); null otherwise"
+    }
+   }
+  },
+  "copper_zone": {
+   "type": "object",
+   "required": [
+    "name",
+    "net",
+    "layers",
+    "polygon",
+    "priority",
+    "clearance",
+    "pad_connection",
+    "part",
+    "local"
+   ],
+   "additionalProperties": false,
+   "description": "a copper pour's outline (not its fill: KiCad's filler recomputes that)",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "net": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/net"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "minItems": 1
+    },
+    "polygon": {
+     "$ref": "urn:pcbweave:common#/$defs/polygon"
+    },
+    "priority": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "clearance": {
+     "type": "number",
+     "minimum": 0
+    },
+    "pad_connection": {
+     "enum": [
+      "thermal",
+      "solid",
+      "none",
+      "thru_hole_only"
+     ]
+    },
+    "part": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/ref"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "the part whose footprint carries it (it moves and flips with the part), or null: drawn on the board"
+    },
+    "local": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/polygon"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "for a part's area: its polygon in the part's LIBRARY frame ('polygon' = to_board(part, local)); null otherwise"
+    }
+   }
+  },
+  "part": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "footprint",
+    "value",
+    "face",
+    "x",
+    "y",
+    "rotation",
+    "fixed",
+    "fixed_reason",
+    "island",
+    "courtyard",
+    "courtyard_source",
+    "through_hole",
+    "pads",
+    "paste"
+   ],
+   "properties": {
+    "footprint": {
+     "type": "string",
+     "description": "the footprint's library name"
+    },
+    "value": {
+     "type": "string"
+    },
+    "face": {
+     "$ref": "urn:pcbweave:common#/$defs/face"
+    },
+    "x": {
+     "type": "number",
+     "description": "the footprint's origin on the board (mm)"
+    },
+    "y": {
+     "type": "number"
+    },
+    "rotation": {
+     "$ref": "urn:pcbweave:common#/$defs/angle"
+    },
+    "fixed": {
+     "type": "boolean",
+     "description": "never moved by a placer"
+    },
+    "fixed_reason": {
+     "enum": [
+      null,
+      "locked",
+      "mechanical",
+      "hand"
+     ],
+     "description": "locked: locked in KiCad; mechanical/hand: board.toml [positions]"
+    },
+    "island": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "from board.toml; null when no intent annotated the snapshot"
+    },
+    "courtyard": {
+     "$ref": "urn:pcbweave:common#/$defs/polygon",
+     "description": "LIBRARY frame"
+    },
+    "courtyard_source": {
+     "enum": [
+      "courtyard",
+      "body"
+     ],
+     "description": "body: the footprint has no courtyard; its bounding box (without text) is used"
+    },
+    "through_hole": {
+     "type": "boolean",
+     "description": "some pad has a drill: the part occupies both faces"
+    },
+    "pads": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/pad"
+     }
+    },
+    "paste": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/polygon"
+     },
+     "description": "solder-paste openings on the part's own face, LIBRARY frame, canonical: every pad's paste (copper grown by its paste margin) and paste-only openings (drawn as pads without copper)"
+    }
+   }
+  },
+  "pad": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "number",
+    "net",
+    "kind",
+    "shape",
+    "size",
+    "rotation",
+    "at",
+    "x",
+    "y",
+    "layers",
+    "drill",
+    "outline",
+    "other_face"
+   ],
+   "properties": {
+    "number": {
+     "type": "string",
+     "description": "may be empty and may repeat within a part"
+    },
+    "net": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/net"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "null: no net, or KiCad's 'unconnected-...' net"
+    },
+    "kind": {
+     "enum": [
+      "smd",
+      "pth",
+      "npth",
+      "connector"
+     ],
+     "description": "connector: an SMD contact without paste (an edge or test-probe contact); npth: an unplated hole, an obstacle on every layer. Paste or mask openings drawn as pads (no copper, no hole) are not exported"
+    },
+    "shape": {
+     "enum": [
+      "circle",
+      "rect",
+      "oval",
+      "roundrect",
+      "trapezoid",
+      "chamfered_rect",
+      "custom"
+     ]
+    },
+    "size": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": 0
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "[w, h] in the pad's own frame; for custom pads the anchor size (use 'outline')"
+    },
+    "rotation": {
+     "type": "number",
+     "description": "the pad's angle in the LIBRARY frame (degrees)"
+    },
+    "at": {
+     "$ref": "urn:pcbweave:common#/$defs/point",
+     "description": "pad centre, LIBRARY frame"
+    },
+    "x": {
+     "type": "number",
+     "description": "pad centre on the board (derived from 'at': see the frame rules)"
+    },
+    "y": {
+     "type": "number"
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "description": "copper layers the pad is on, as placed; empty for an npth pad (an unplated hole has no copper)"
+    },
+    "drill": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "object",
+       "required": [
+        "shape",
+        "size"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "shape": {
+         "enum": [
+          "circle",
+          "oval"
+         ]
+        },
+        "size": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         },
+         "minItems": 2,
+         "maxItems": 2
+        }
+       }
+      }
+     ]
+    },
+    "outline": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/point"
+     },
+     "minItems": 3,
+     "description": "copper outline (for an npth pad: the hole), LIBRARY frame, arcs flattened"
+    },
+    "other_face": {
+     "type": "boolean",
+     "description": "true for an SMD or connector pad whose copper the footprint puts on the face opposite to its part (e.g. a connector's solder tabs on the far side); its 'layers' say which. false for every other pad"
+    },
+    "mask_opening": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "number"
+     },
+     "description": "by outer copper layer where the solder mask is open over the pad: how far the opening reaches beyond the pad's copper, mm (negative: the mask covers the pad's rim). Other nets' copper inside an opening is KiCad's solder_mask_bridge. Absent: no opening known"
+    }
+   }
+  },
+  "net": {
+   "type": "object",
+   "required": [
+    "class",
+    "pads"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "class": {
+     "type": "string",
+     "description": "a class of the technology file"
+    },
+    "pads": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/pad_id"
+     }
+    }
+   }
+  },
+  "track": {
+   "type": "object",
+   "required": [
+    "net",
+    "layer",
+    "width",
+    "start",
+    "end",
+    "locked"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "net": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/net"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "layer": {
+     "$ref": "urn:pcbweave:common#/$defs/layer"
+    },
+    "width": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    },
+    "start": {
+     "$ref": "urn:pcbweave:common#/$defs/point"
+    },
+    "end": {
+     "$ref": "urn:pcbweave:common#/$defs/point"
+    },
+    "mid": {
+     "$ref": "urn:pcbweave:common#/$defs/point",
+     "description": "present only for an arc: a point on it"
+    },
+    "locked": {
+     "type": "boolean",
+     "description": "true: placed by a step (pre-route, escape); false: router output"
+    }
+   }
+  },
+  "via": {
+   "type": "object",
+   "required": [
+    "net",
+    "at",
+    "diameter",
+    "drill",
+    "layers",
+    "via_type",
+    "locked"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "net": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/net"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "at": {
+     "$ref": "urn:pcbweave:common#/$defs/point"
+    },
+    "diameter": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    },
+    "drill": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "[top, bottom] of its span"
+    },
+    "via_type": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "the technology's via type of this size and span; null: none matches"
+    },
+    "locked": {
+     "type": "boolean"
+    }
+   }
+  }
+ }
+}

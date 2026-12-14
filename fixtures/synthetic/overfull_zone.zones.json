@@ -1,0 +1,32 @@
+{
+ "schema": "pcbweave-zones/1",
+ "source": "synthetic: overfull_zone",
+ "zones": [
+  {
+   "name": "crowd",
+   "face": "F",
+   "polygon": [
+    [
+     4.0,
+     4.0
+    ],
+    [
+     8.0,
+     4.0
+    ],
+    [
+     8.0,
+     8.0
+    ],
+    [
+     4.0,
+     8.0
+    ]
+   ],
+   "islands": [
+    "crowd"
+   ],
+   "target_fill": 0.6
+  }
+ ]
+}

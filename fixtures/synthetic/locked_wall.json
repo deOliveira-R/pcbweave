@@ -1,0 +1,654 @@
+{
+ "schema": "pcbweave/1",
+ "units": "mm",
+ "source": {
+  "board": "synthetic: locked_wall",
+  "kicad_version": "none (hand-written)"
+ },
+ "technology": {
+  "base": "baseline_4layer",
+  "options": []
+ },
+ "intent": null,
+ "outline": [
+  [
+   0.0,
+   0.0
+  ],
+  [
+   20.0,
+   0.0
+  ],
+  [
+   20.0,
+   20.0
+  ],
+  [
+   0.0,
+   20.0
+  ]
+ ],
+ "cutouts": [],
+ "layers": [
+  {
+   "name": "F.Cu",
+   "face": "F",
+   "role": "signal",
+   "plane_net": null
+  },
+  {
+   "name": "In1.Cu",
+   "face": null,
+   "role": "plane",
+   "plane_net": "GND"
+  },
+  {
+   "name": "In2.Cu",
+   "face": null,
+   "role": "signal",
+   "plane_net": null
+  },
+  {
+   "name": "B.Cu",
+   "face": "B",
+   "role": "signal",
+   "plane_net": null
+  }
+ ],
+ "keepouts": [],
+ "copper_zones": [
+  {
+   "name": "GND plane",
+   "net": "GND",
+   "layers": [
+    "In1.Cu"
+   ],
+   "polygon": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     20.0,
+     0.0
+    ],
+    [
+     20.0,
+     20.0
+    ],
+    [
+     0.0,
+     20.0
+    ]
+   ],
+   "priority": 0,
+   "clearance": 0.3,
+   "pad_connection": "thermal",
+   "part": null,
+   "local": null
+  }
+ ],
+ "parts": {
+  "R1": {
+   "footprint": "R_0603_1608Metric",
+   "value": "1k",
+   "face": "B",
+   "x": 6.0,
+   "y": 10.0,
+   "rotation": 0.0,
+   "fixed": false,
+   "fixed_reason": null,
+   "island": null,
+   "courtyard": [
+    [
+     -1.48,
+     -0.73
+    ],
+    [
+     1.48,
+     -0.73
+    ],
+    [
+     1.48,
+     0.73
+    ],
+    [
+     -1.48,
+     0.73
+    ]
+   ],
+   "courtyard_source": "courtyard",
+   "through_hole": false,
+   "pads": [
+    {
+     "number": "1",
+     "net": "VCC",
+     "kind": "smd",
+     "shape": "rect",
+     "size": [
+      0.8,
+      0.95
+     ],
+     "rotation": 0.0,
+     "at": [
+      -0.825,
+      0.0
+     ],
+     "x": 5.175,
+     "y": 10.0,
+     "layers": [
+      "B.Cu"
+     ],
+     "drill": null,
+     "outline": [
+      [
+       -1.225,
+       -0.475
+      ],
+      [
+       -0.42499999999999993,
+       -0.475
+      ],
+      [
+       -0.42499999999999993,
+       0.475
+      ],
+      [
+       -1.225,
+       0.475
+      ]
+     ],
+     "other_face": false
+    },
+    {
+     "number": "2",
+     "net": "SIG",
+     "kind": "smd",
+     "shape": "rect",
+     "size": [
+      0.8,
+      0.95
+     ],
+     "rotation": 0.0,
+     "at": [
+      0.825,
+      0.0
+     ],
+     "x": 6.825,
+     "y": 10.0,
+     "layers": [
+      "B.Cu"
+     ],
+     "drill": null,
+     "outline": [
+      [
+       0.42499999999999993,
+       -0.475
+      ],
+      [
+       1.225,
+       -0.475
+      ],
+      [
+       1.225,
+       0.475
+      ],
+      [
+       0.42499999999999993,
+       0.475
+      ]
+     ],
+     "other_face": false
+    }
+   ],
+   "paste": [
+    [
+     [
+      -1.225,
+      -0.475
+     ],
+     [
+      -0.42499999999999993,
+      -0.475
+     ],
+     [
+      -0.42499999999999993,
+      0.475
+     ],
+     [
+      -1.225,
+      0.475
+     ]
+    ],
+    [
+     [
+      0.42499999999999993,
+      -0.475
+     ],
+     [
+      1.225,
+      -0.475
+     ],
+     [
+      1.225,
+      0.475
+     ],
+     [
+      0.42499999999999993,
+      0.475
+     ]
+    ]
+   ]
+  },
+  "R2": {
+   "footprint": "R_0603_1608Metric",
+   "value": "1k",
+   "face": "B",
+   "x": 14.0,
+   "y": 10.0,
+   "rotation": 0.0,
+   "fixed": false,
+   "fixed_reason": null,
+   "island": null,
+   "courtyard": [
+    [
+     -1.48,
+     -0.73
+    ],
+    [
+     1.48,
+     -0.73
+    ],
+    [
+     1.48,
+     0.73
+    ],
+    [
+     -1.48,
+     0.73
+    ]
+   ],
+   "courtyard_source": "courtyard",
+   "through_hole": false,
+   "pads": [
+    {
+     "number": "1",
+     "net": "SIG",
+     "kind": "smd",
+     "shape": "rect",
+     "size": [
+      0.8,
+      0.95
+     ],
+     "rotation": 0.0,
+     "at": [
+      -0.825,
+      0.0
+     ],
+     "x": 13.175,
+     "y": 10.0,
+     "layers": [
+      "B.Cu"
+     ],
+     "drill": null,
+     "outline": [
+      [
+       -1.225,
+       -0.475
+      ],
+      [
+       -0.42499999999999993,
+       -0.475
+      ],
+      [
+       -0.42499999999999993,
+       0.475
+      ],
+      [
+       -1.225,
+       0.475
+      ]
+     ],
+     "other_face": false
+    },
+    {
+     "number": "2",
+     "net": "GND",
+     "kind": "smd",
+     "shape": "rect",
+     "size": [
+      0.8,
+      0.95
+     ],
+     "rotation": 0.0,
+     "at": [
+      0.825,
+      0.0
+     ],
+     "x": 14.825,
+     "y": 10.0,
+     "layers": [
+      "B.Cu"
+     ],
+     "drill": null,
+     "outline": [
+      [
+       0.42499999999999993,
+       -0.475
+      ],
+      [
+       1.225,
+       -0.475
+      ],
+      [
+       1.225,
+       0.475
+      ],
+      [
+       0.42499999999999993,
+       0.475
+      ]
+     ],
+     "other_face": false
+    }
+   ],
+   "paste": [
+    [
+     [
+      -1.225,
+      -0.475
+     ],
+     [
+      -0.42499999999999993,
+      -0.475
+     ],
+     [
+      -0.42499999999999993,
+      0.475
+     ],
+     [
+      -1.225,
+      0.475
+     ]
+    ],
+    [
+     [
+      0.42499999999999993,
+      -0.475
+     ],
+     [
+      1.225,
+      -0.475
+     ],
+     [
+      1.225,
+      0.475
+     ],
+     [
+      0.42499999999999993,
+      0.475
+     ]
+    ]
+   ]
+  },
+  "R3": {
+   "footprint": "R_0603_1608Metric",
+   "value": "1k",
+   "face": "B",
+   "x": 6.0,
+   "y": 15.0,
+   "rotation": 0.0,
+   "fixed": false,
+   "fixed_reason": null,
+   "island": null,
+   "courtyard": [
+    [
+     -1.48,
+     -0.73
+    ],
+    [
+     1.48,
+     -0.73
+    ],
+    [
+     1.48,
+     0.73
+    ],
+    [
+     -1.48,
+     0.73
+    ]
+   ],
+   "courtyard_source": "courtyard",
+   "through_hole": false,
+   "pads": [
+    {
+     "number": "1",
+     "net": "VCC",
+     "kind": "smd",
+     "shape": "rect",
+     "size": [
+      0.8,
+      0.95
+     ],
+     "rotation": 0.0,
+     "at": [
+      -0.825,
+      0.0
+     ],
+     "x": 5.175,
+     "y": 15.0,
+     "layers": [
+      "B.Cu"
+     ],
+     "drill": null,
+     "outline": [
+      [
+       -1.225,
+       -0.475
+      ],
+      [
+       -0.42499999999999993,
+       -0.475
+      ],
+      [
+       -0.42499999999999993,
+       0.475
+      ],
+      [
+       -1.225,
+       0.475
+      ]
+     ],
+     "other_face": false
+    },
+    {
+     "number": "2",
+     "net": "GND",
+     "kind": "smd",
+     "shape": "rect",
+     "size": [
+      0.8,
+      0.95
+     ],
+     "rotation": 0.0,
+     "at": [
+      0.825,
+      0.0
+     ],
+     "x": 6.825,
+     "y": 15.0,
+     "layers": [
+      "B.Cu"
+     ],
+     "drill": null,
+     "outline": [
+      [
+       0.42499999999999993,
+       -0.475
+      ],
+      [
+       1.225,
+       -0.475
+      ],
+      [
+       1.225,
+       0.475
+      ],
+      [
+       0.42499999999999993,
+       0.475
+      ]
+     ],
+     "other_face": false
+    }
+   ],
+   "paste": [
+    [
+     [
+      -1.225,
+      -0.475
+     ],
+     [
+      -0.42499999999999993,
+      -0.475
+     ],
+     [
+      -0.42499999999999993,
+      0.475
+     ],
+     [
+      -1.225,
+      0.475
+     ]
+    ],
+    [
+     [
+      0.42499999999999993,
+      -0.475
+     ],
+     [
+      1.225,
+      -0.475
+     ],
+     [
+      1.225,
+      0.475
+     ],
+     [
+      0.42499999999999993,
+      0.475
+     ]
+    ]
+   ]
+  }
+ },
+ "nets": {
+  "GND": {
+   "class": "Power",
+   "pads": [
+    [
+     "R2",
+     1
+    ],
+    [
+     "R3",
+     1
+    ]
+   ]
+  },
+  "SIG": {
+   "class": "Default",
+   "pads": [
+    [
+     "R1",
+     1
+    ],
+    [
+     "R2",
+     0
+    ]
+   ]
+  },
+  "VCC": {
+   "class": "Power",
+   "pads": [
+    [
+     "R1",
+     0
+    ],
+    [
+     "R3",
+     0
+    ]
+   ]
+  }
+ },
+ "plane_nets": [
+  "GND"
+ ],
+ "tracks": [
+  {
+   "net": "VCC",
+   "layer": "B.Cu",
+   "width": 0.2,
+   "start": [
+    6.075,
+    9.175
+   ],
+   "end": [
+    7.575,
+    9.175
+   ],
+   "locked": true
+  },
+  {
+   "net": "VCC",
+   "layer": "B.Cu",
+   "width": 0.2,
+   "start": [
+    7.575,
+    9.175
+   ],
+   "end": [
+    7.575,
+    10.825
+   ],
+   "locked": true
+  },
+  {
+   "net": "VCC",
+   "layer": "B.Cu",
+   "width": 0.2,
+   "start": [
+    7.575,
+    10.825
+   ],
+   "end": [
+    6.075,
+    10.825
+   ],
+   "locked": true
+  },
+  {
+   "net": "VCC",
+   "layer": "B.Cu",
+   "width": 0.2,
+   "start": [
+    6.075,
+    10.825
+   ],
+   "end": [
+    6.075,
+    9.175
+   ],
+   "locked": true
+  }
+ ],
+ "vias": [],
+ "unrouted": {
+  "GND": 1,
+  "SIG": 1,
+  "VCC": 1
+ }
+}

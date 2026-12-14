@@ -1,0 +1,261 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:technology",
+ "title": "pcbweave/tech/<name>.json: what the board house can make (a base, an option, or a base with options resolved)",
+ "type": "object",
+ "required": [
+  "schema",
+  "name",
+  "kind",
+  "description",
+  "origins"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave-tech/1"
+  },
+  "name": {
+   "type": "string"
+  },
+  "kind": {
+   "enum": [
+    "base",
+    "option",
+    "resolved"
+   ],
+   "description": "base: complete; option: only what it adds or changes; resolved: base + options (pcbweave.schemas.technology.resolve)"
+  },
+  "description": {
+   "type": "string"
+  },
+  "stackup": {
+   "type": "object",
+   "required": [
+    "copper_layers",
+    "board_thickness"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "copper_layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "minItems": 2
+    },
+    "board_thickness": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    }
+   }
+  },
+  "rules": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "min_clearance": {
+     "$ref": "#/$defs/mm",
+     "description": "copper to copper of another net"
+    },
+    "min_track_width": {
+     "$ref": "#/$defs/mm"
+    },
+    "min_via_diameter": {
+     "$ref": "#/$defs/mm"
+    },
+    "min_via_annular_width": {
+     "$ref": "#/$defs/mm"
+    },
+    "min_drill": {
+     "$ref": "#/$defs/mm"
+    },
+    "min_hole_clearance": {
+     "$ref": "#/$defs/mm",
+     "description": "a hole's edge to copper of another net"
+    },
+    "min_hole_to_hole": {
+     "$ref": "#/$defs/mm"
+    },
+    "copper_edge_clearance": {
+     "$ref": "#/$defs/mm",
+     "description": "copper to the board's edge (KiCad DRC)"
+    },
+    "router_edge_keepout": {
+     "$ref": "#/$defs/mm",
+     "description": "width of the keep-out strip along the edge given to Freerouting; placed vias keep out of it too"
+    },
+    "router_slack": {
+     "$ref": "#/$defs/mm",
+     "description": "what the plan keeps beyond a clearance wherever it lays copper or counts on the router passing: the router does not use an exact fit"
+    },
+    "plane_clearance": {
+     "$ref": "#/$defs/mm",
+     "description": "a plane or power pour to other nets"
+    },
+    "pour_clearance": {
+     "$ref": "#/$defs/mm",
+     "description": "the finishing ground pours to other nets"
+    },
+    "zone_min_thickness": {
+     "$ref": "#/$defs/mm"
+    },
+    "min_thermal_spokes": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "thermal spokes a plane or pour must make to a pad of its net (KiCad min_resolved_spokes)"
+    }
+   }
+  },
+  "classes": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "clearance": {
+      "$ref": "#/$defs/mm"
+     },
+     "track_width": {
+      "$ref": "#/$defs/mm"
+     },
+     "via_type": {
+      "type": "string",
+      "description": "a key of via_types: the via this class's nets use"
+     },
+     "diff_pair_width": {
+      "$ref": "#/$defs/mm"
+     },
+     "diff_pair_gap": {
+      "$ref": "#/$defs/mm",
+      "description": "edge to edge between the two tracks of a pair"
+     },
+     "tree": {
+      "enum": ["free", "star", "chain"],
+      "description": "the shape the copper of a net of this class may have (schemas/technology.py TREE_*); free when absent"
+     }
+    }
+   },
+   "description": "net classes (KiCad's names); nets get theirs in the snapshot"
+  },
+  "via_types": {
+   "type": "object",
+   "additionalProperties": {
+    "$ref": "#/$defs/via_type"
+   }
+  },
+  "origins": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string",
+    "minLength": 1
+   },
+   "description": "the origin of every value: key = its dotted path (e.g. 'rules.min_clearance', 'via_types.through_060.drill')"
+  }
+ },
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "kind": {
+      "enum": [
+       "base",
+       "resolved"
+      ]
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "stackup",
+     "rules",
+     "classes",
+     "via_types"
+    ],
+    "properties": {
+     "classes": {
+      "additionalProperties": {
+       "required": [
+        "clearance",
+        "track_width",
+        "via_type",
+        "diff_pair_width",
+        "diff_pair_gap"
+       ]
+      }
+     },
+     "rules": {
+      "required": [
+       "copper_edge_clearance",
+       "min_clearance",
+       "min_drill",
+       "min_hole_clearance",
+       "min_hole_to_hole",
+       "min_thermal_spokes",
+       "min_track_width",
+       "min_via_annular_width",
+       "min_via_diameter",
+       "plane_clearance",
+       "pour_clearance",
+       "router_edge_keepout",
+       "router_slack",
+       "zone_min_thickness"
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "$defs": {
+  "mm": {
+   "type": "number",
+   "minimum": 0
+  },
+  "via_type": {
+   "type": "object",
+   "required": [
+    "kind",
+    "diameter",
+    "drill",
+    "layers",
+    "in_pad",
+    "relative_cost"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "enum": [
+      "through",
+      "blind",
+      "buried",
+      "micro"
+     ]
+    },
+    "diameter": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm",
+     "description": "copper pad of the via"
+    },
+    "drill": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "[top, bottom] of its span"
+    },
+    "in_pad": {
+     "type": "boolean",
+     "description": "may stand inside an SMD pad"
+    },
+    "relative_cost": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "per via, the baseline through via = 1"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,178 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:access",
+ "title": "access.json: the ways out of pads (a via with its stub, or a lane: a stub alone), first reserved (kept clear by placement), then assigned (written to the board)",
+ "type": "object",
+ "required": [
+  "schema",
+  "sites"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave-access/1"
+  },
+  "technology": {
+   "$ref": "urn:pcbweave:common#/$defs/technology_ref"
+  },
+  "sites": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/site"
+   }
+  }
+ },
+ "$defs": {
+  "site": {
+   "type": "object",
+   "required": [
+    "id",
+    "owner",
+    "status",
+    "frame",
+    "at",
+    "via_type",
+    "net",
+    "serves",
+    "stub"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "owner": {
+     "enum": [
+      "escape",
+      "plane",
+      "preroute",
+      "hand"
+     ],
+     "description": "the step that wrote it and alone may change it: escape (pin escapes), plane (plane access), preroute, hand (migrated)"
+    },
+    "status": {
+     "enum": [
+      "reserved",
+      "assigned"
+     ],
+     "description": "reserved: held for a pad, kept clear by placement, not on the board; assigned: copper the writer puts on the board (the via and its stub, or a lane's stub)"
+    },
+    "frame": {
+     "type": "string",
+     "description": "'board', or a part reference: then 'at' and the stub are in that part's LIBRARY frame and follow it when it moves"
+    },
+    "at": {
+     "$ref": "urn:pcbweave:common#/$defs/point",
+     "description": "the via's centre; for a lane, its stub's far end"
+    },
+    "via_type": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "a via type of the technology; null: a lane, the stub alone, its far end left to the router"
+    },
+    "net": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "null only while reserved for a pad whose signal is not yet chosen"
+    },
+    "serves": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/pad_id"
+     },
+     "description": "the pads this site connects (empty: a via for the net itself, e.g. a pre-route's layer change)"
+    },
+    "stub": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "object",
+       "required": [
+        "layer",
+        "width",
+        "points"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "layer": {
+         "$ref": "urn:pcbweave:common#/$defs/layer"
+        },
+        "width": {
+         "$ref": "urn:pcbweave:common#/$defs/positive_mm"
+        },
+        "points": {
+         "$ref": "urn:pcbweave:common#/$defs/polyline"
+        }
+       }
+      }
+     ],
+     "description": "the track from the pad to the via, or the whole of a lane (written locked with it); null: the via is in the pad or joins by a pre-route (a lane always has one)"
+    },
+    "template": {
+     "type": "object",
+     "required": [
+      "name",
+      "option",
+      "site"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "option": {
+       "type": "string",
+       "description": "the pin's option it came from"
+      },
+      "site": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "that option's via site; null for a lane"
+      }
+     },
+     "description": "the fan-out template option (and its via site) it came from"
+    },
+    "note": {
+     "type": "string"
+    },
+    "onto": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "for a site with no via of its own: the id of another step's assigned site whose via its stub ends on (a join onto a standing via); null or absent: none"
+    },
+    "intent": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "the board.toml route id it realises (an escape, vias_beside or via_in_pad route, or a path's layer change); null or absent: none (a plane-access via, or migrated copper no route describes)"
+    }
+   },
+   "if": {
+    "properties": {
+     "via_type": {
+      "type": "null"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "stub": {
+      "type": "object"
+     }
+    }
+   }
+  }
+ }
+}

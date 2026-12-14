@@ -1,0 +1,357 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:campaign",
+ "title": "campaign.json: N router runs on seeded variations of one board, every round logged, and their statistics",
+ "type": "object",
+ "required": [
+  "schema",
+  "id",
+  "board",
+  "created",
+  "router",
+  "input",
+  "variation",
+  "runs",
+  "stats"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave-campaign/1"
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_.-]+$",
+   "description": "unique in the archive, e.g. '2026-01-31T0930_myboard_abc1234'"
+  },
+  "board": {
+   "type": "string",
+   "description": "the board.toml name (or the snapshot's source for a board without one)"
+  },
+  "commit": {
+   "type": "string",
+   "description": "the git commit of the board and the code that prepared it"
+  },
+  "created": {
+   "type": "string",
+   "description": "ISO 8601 time the campaign started"
+  },
+  "router": {
+   "type": "object",
+   "required": [
+    "name",
+    "version",
+    "settings"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "version": {
+     "type": "string"
+    },
+    "settings": {
+     "type": "object",
+     "description": "every router option given (passes, threads, rounds ...)"
+    }
+   }
+  },
+  "input": {
+   "type": "object",
+   "required": [
+    "snapshot",
+    "technology",
+    "decisions"
+   ],
+   "additionalProperties": false,
+   "description": "paths relative to the campaign's archive directory",
+   "properties": {
+    "snapshot": {
+     "type": "string",
+     "description": "the board before routing"
+    },
+    "technology": {
+     "$ref": "urn:pcbweave:common#/$defs/technology_ref"
+    },
+    "decisions": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "kind -> archived decision file (pinmap, access, zones, placement, preroutes, prices)"
+    },
+    "dsn": {
+     "type": "string",
+     "description": "the unvaried router input"
+    }
+   }
+  },
+  "variation": {
+   "type": "object",
+   "required": [
+    "seed",
+    "kinds"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "seed": {
+     "type": "integer",
+     "description": "the campaign seed; run k uses its own seed derived from it"
+    },
+    "kinds": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "net_order",
+       "part_shift",
+       "none"
+      ]
+     },
+     "minItems": 1,
+     "uniqueItems": true
+    },
+    "part_shift": {
+     "$ref": "urn:pcbweave:common#/$defs/positive_mm",
+     "description": "largest shift of a free part (part_shift)"
+    },
+    "why": {
+     "type": "string"
+    }
+   }
+  },
+  "runs": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "$ref": "#/$defs/run"
+   }
+  },
+  "stats": {
+   "$ref": "#/$defs/stats"
+  },
+  "report": {
+   "type": "string",
+   "description": "report.json of the unvaried input, if the report ran"
+  },
+  "note": {
+   "type": "string"
+  }
+ },
+ "$defs": {
+  "unrouted_nets": {
+   "type": "object",
+   "propertyNames": {
+    "minLength": 1
+   },
+   "additionalProperties": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "description": "net -> connections it still misses (as in snapshot.json 'unrouted'); nets with none left out"
+  },
+  "round": {
+   "type": "object",
+   "required": [
+    "round",
+    "passes",
+    "unrouted",
+    "unrouted_nets",
+    "seconds"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "round": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "passes": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "unrouted": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "connections left after the round"
+    },
+    "unrouted_nets": {
+     "$ref": "#/$defs/unrouted_nets"
+    },
+    "seconds": {
+     "type": "number",
+     "minimum": 0
+    },
+    "violations": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "clearance violations the router reported in the loaded design"
+    },
+    "warnings": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "the router's warnings, verbatim"
+    }
+   }
+  },
+  "run": {
+   "type": "object",
+   "required": [
+    "run",
+    "seed",
+    "rounds",
+    "unrouted",
+    "unrouted_nets",
+    "complete",
+    "seconds"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "seed": {
+     "type": "integer"
+    },
+    "variation": {
+     "type": "object",
+     "description": "what this run's seed changed (free form, for the archive)"
+    },
+    "rounds": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/round"
+     }
+    },
+    "unrouted": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "after the completion where there is one, else after the last round (the run's result)"
+    },
+    "completion": {
+     "type": "object",
+     "description": "what pcbweave.topo.complete made of the board the router left incomplete, when its board was taken",
+     "required": [
+      "unrouted",
+      "unrouted_nets",
+      "closed",
+      "seconds"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "unrouted": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "unrouted_nets": {
+       "$ref": "#/$defs/unrouted_nets"
+      },
+      "closed": {
+       "type": "object",
+       "description": "net: connections closed",
+       "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+       }
+      },
+      "seconds": {
+       "type": "number",
+       "minimum": 0
+      }
+     }
+    },
+    "unrouted_nets": {
+     "$ref": "#/$defs/unrouted_nets"
+    },
+    "complete": {
+     "type": "boolean",
+     "description": "unrouted == 0"
+    },
+    "seconds": {
+     "type": "number",
+     "minimum": 0
+    },
+    "log": {
+     "type": "string",
+     "description": "the router's log, path in the archive"
+    },
+    "result": {
+     "type": "string",
+     "description": "the routed board or session file, path in the archive"
+    }
+   }
+  },
+  "stats": {
+   "type": "object",
+   "required": [
+    "runs",
+    "median_unrouted",
+    "min_unrouted",
+    "complete_share",
+    "net_failure_share",
+    "by_round"
+   ],
+   "additionalProperties": false,
+   "description": "computed from runs (the validator recomputes them): never 'best of'",
+   "properties": {
+    "runs": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "median_unrouted": {
+     "type": "number",
+     "minimum": 0,
+     "description": "median of the runs' final unrouted"
+    },
+    "min_unrouted": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "complete_share": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "net_failure_share": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+     },
+     "description": "net -> share of runs that end with it unrouted; nets that never fail left out"
+    },
+    "by_round": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "round",
+       "median_unrouted",
+       "min_unrouted"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "round": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "median_unrouted": {
+        "type": "number",
+        "minimum": 0
+       },
+       "min_unrouted": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     },
+     "description": "the same over every run, round by round (a run without that round is left out)"
+    }
+   }
+  }
+ }
+}

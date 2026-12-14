@@ -1,0 +1,171 @@
+{
+ "schema": "pcbweave-campaign/1",
+ "id": "example_locked_wall",
+ "board": "synthetic: locked_wall",
+ "created": "2026-12-03T00:00:00Z",
+ "router": {
+  "name": "freerouting",
+  "version": "2.5.0",
+  "settings": {
+   "rounds": 2,
+   "max_passes": 80
+  }
+ },
+ "input": {
+  "snapshot": "snapshot.json",
+  "technology": {
+   "base": "baseline_4layer",
+   "options": []
+  },
+  "decisions": {
+   "preroutes": "decisions/preroutes.json"
+  },
+  "dsn": "input.dsn"
+ },
+ "variation": {
+  "seed": 1000,
+  "kinds": [
+   "net_order"
+  ],
+  "why": "example"
+ },
+ "runs": [
+  {
+   "run": 0,
+   "seed": 1000,
+   "variation": {
+    "net_order": "shuffled with the run's seed"
+   },
+   "rounds": [
+    {
+     "round": 1,
+     "passes": 12,
+     "unrouted": 2,
+     "unrouted_nets": {
+      "SIG": 1,
+      "GND": 1
+     },
+     "seconds": 4.0,
+     "violations": 0,
+     "warnings": []
+    },
+    {
+     "round": 2,
+     "passes": 5,
+     "unrouted": 1,
+     "unrouted_nets": {
+      "SIG": 1
+     },
+     "seconds": 2.0
+    }
+   ],
+   "unrouted": 1,
+   "unrouted_nets": {
+    "SIG": 1
+   },
+   "complete": false,
+   "seconds": 6.0,
+   "log": "logs/run0.log"
+  },
+  {
+   "run": 1,
+   "seed": 1001,
+   "variation": {
+    "net_order": "shuffled with the run's seed"
+   },
+   "rounds": [
+    {
+     "round": 1,
+     "passes": 12,
+     "unrouted": 3,
+     "unrouted_nets": {
+      "SIG": 1,
+      "VCC": 1,
+      "GND": 1
+     },
+     "seconds": 4.0,
+     "violations": 0,
+     "warnings": []
+    },
+    {
+     "round": 2,
+     "passes": 5,
+     "unrouted": 2,
+     "unrouted_nets": {
+      "SIG": 1,
+      "VCC": 1
+     },
+     "seconds": 2.0
+    }
+   ],
+   "unrouted": 2,
+   "unrouted_nets": {
+    "SIG": 1,
+    "VCC": 1
+   },
+   "complete": false,
+   "seconds": 6.0,
+   "log": "logs/run1.log"
+  },
+  {
+   "run": 2,
+   "seed": 1002,
+   "variation": {
+    "net_order": "shuffled with the run's seed"
+   },
+   "rounds": [
+    {
+     "round": 1,
+     "passes": 12,
+     "unrouted": 2,
+     "unrouted_nets": {
+      "SIG": 1,
+      "GND": 1
+     },
+     "seconds": 4.0,
+     "violations": 0,
+     "warnings": []
+    },
+    {
+     "round": 2,
+     "passes": 5,
+     "unrouted": 1,
+     "unrouted_nets": {
+      "SIG": 1
+     },
+     "seconds": 2.0
+    }
+   ],
+   "unrouted": 1,
+   "unrouted_nets": {
+    "SIG": 1
+   },
+   "complete": false,
+   "seconds": 6.0,
+   "log": "logs/run2.log"
+  }
+ ],
+ "stats": {
+  "runs": 3,
+  "median_unrouted": 1.0,
+  "min_unrouted": 1,
+  "complete_share": 0.0,
+  "net_failure_share": {
+   "SIG": 1.0,
+   "VCC": 0.3333
+  },
+  "by_round": [
+   {
+    "round": 1,
+    "median_unrouted": 2.0,
+    "min_unrouted": 2
+   },
+   {
+    "round": 2,
+    "median_unrouted": 1.0,
+    "min_unrouted": 1
+   }
+  ]
+ },
+ "note": "an example of the format, not a measurement"
+}

@@ -1,0 +1,207 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:report",
+ "title": "report.json: the routability report, one entry per check (pcbweave/checks)",
+ "type": "object",
+ "required": [
+  "schema",
+  "board",
+  "checks"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave-report/1"
+  },
+  "board": {
+   "type": "string",
+   "description": "the snapshot's source.board"
+  },
+  "technology": {
+   "type": "string",
+   "description": "resolved technology name"
+  },
+  "decisions": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   },
+   "description": "decision kind -> file path used"
+  },
+  "created": {
+   "type": "string",
+   "description": "ISO 8601 time"
+  },
+  "seconds": {
+   "type": "number",
+   "minimum": 0
+  },
+  "checks": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/check"
+   }
+  },
+  "quality": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "number"
+   },
+   "description": "via count, track length, loop lengths, plane holes ... (name -> number)"
+  }
+ },
+ "$defs": {
+  "check": {
+   "type": "object",
+   "required": [
+    "check",
+    "owner",
+    "status",
+    "seconds",
+    "summary",
+    "metrics",
+    "findings"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "check": {
+     "type": "string",
+     "description": "the check module's name"
+    },
+    "owner": {
+     "type": "string",
+     "description": "the step that owns it, by its letter (one owner per check)"
+    },
+    "status": {
+     "enum": [
+      "pass",
+      "fail",
+      "error",
+      "skipped"
+     ],
+     "description": "error: the check itself raised; skipped: an input it needs is missing"
+    },
+    "seconds": {
+     "type": "number",
+     "minimum": 0
+    },
+    "summary": {
+     "type": "string"
+    },
+    "metrics": {
+     "type": "object",
+     "additionalProperties": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "findings": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/finding"
+     }
+    }
+   }
+  },
+  "finding": {
+   "type": "object",
+   "required": [
+    "severity",
+    "code",
+    "message",
+    "where"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "severity": {
+     "enum": [
+      "error",
+      "warning",
+      "info"
+     ]
+    },
+    "code": {
+     "type": "string",
+     "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$",
+     "description": "stable, e.g. pin_access.no_site"
+    },
+    "message": {
+     "type": "string"
+    },
+    "where": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "at": {
+       "$ref": "urn:pcbweave:common#/$defs/point"
+      },
+      "box": {
+       "$ref": "urn:pcbweave:common#/$defs/box"
+      },
+      "layer": {
+       "$ref": "urn:pcbweave:common#/$defs/layer"
+      },
+      "part": {
+       "$ref": "urn:pcbweave:common#/$defs/ref"
+      },
+      "pad": {
+       "$ref": "urn:pcbweave:common#/$defs/pad_id"
+      },
+      "net": {
+       "type": "string"
+      },
+      "site": {
+       "type": "string"
+      },
+      "zone": {
+       "type": "string"
+      },
+      "track": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "index in the snapshot's tracks"
+      },
+      "via": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "index in the snapshot's vias"
+      },
+      "route": {
+       "type": "string",
+       "description": "a board.toml route id"
+      },
+      "island": {
+       "type": "string"
+      },
+      "pin": {
+       "type": "string",
+       "description": "a pad number (with part)"
+      },
+      "cell": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "integer",
+         "minimum": 0
+        },
+        {
+         "type": "integer",
+         "minimum": 0
+        }
+       ],
+       "items": false,
+       "minItems": 2,
+       "description": "[row i, column j] of the prices.json grid (with layer)"
+      },
+      "template": {
+       "type": "string",
+       "description": "a fan-out template name (with site)"
+      }
+     }
+    }
+   }
+  }
+ }
+}

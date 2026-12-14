@@ -1,0 +1,1131 @@
+schema = "pcbweave-board/1"
+name = "board1"
+description = "-"
+kicad_board = "../routed/board1_routed.kicad_pcb"
+netlist = "net.net"
+technology = { base = "baseline_4layer", options = ["small_via_050"] }
+
+[faces]
+F = "-"
+B = "-"
+
+[mechanics]
+source = "mechanics.json"
+outline = "outline"
+transform = { swap_xy = true, offset = [-51.25, -3.2], note = "-" }
+
+[[mechanics.keepouts]]
+key = "rails_both_faces"
+order = "model"
+faces = ["F", "B"]
+forbids = ["footprints", "pads"]
+why = "-"
+
+[[mechanics.keepouts]]
+key = "housing_support_lower"
+order = "board_yx"
+faces = ["B"]
+forbids = ["footprints", "pads"]
+why = "-"
+
+[[mechanics.keepouts]]
+key = "housing_support_upper"
+order = "board_yx"
+faces = ["F"]
+forbids = ["footprints", "pads"]
+why = "-"
+
+[[keepouts]]
+part = "J201"
+box = [-11.25, -3.5, 11.25, 7.35]
+faces = ["F"]
+forbids = ["footprints"]
+kind = "mechanical"
+why = "-"
+
+[[keepouts]]
+part = "J201"
+box = [-10.75, -2.25, -6.25, 2.25]
+faces = ["B"]
+forbids = ["footprints"]
+kind = "mechanical"
+why = "-"
+
+[[keepouts]]
+part = "J201"
+box = [6.25, -2.25, 10.75, 2.25]
+faces = ["B"]
+forbids = ["footprints"]
+kind = "mechanical"
+why = "-"
+
+[[keepouts]]
+part = "J202"
+box = [-4.25, -4.75, 4.25, 5.5]
+faces = ["F", "B"]
+forbids = ["footprints"]
+kind = "mechanical"
+why = "-"
+
+[[keepouts]]
+part = "J205"
+box = [-6.7, 0.0, -2.3, 5.6]
+faces = ["B"]
+forbids = ["footprints"]
+kind = "mechanical"
+why = "-"
+
+[[keepouts]]
+part = "J205"
+box = [2.3, 0.0, 6.7, 5.6]
+faces = ["B"]
+forbids = ["footprints"]
+kind = "mechanical"
+why = "-"
+
+[[keepouts]]
+part = "J205"
+box = [-8.28, -1.0, 8.52, 0.55]
+faces = ["F", "B"]
+forbids = ["footprints"]
+kind = "mechanical"
+why = "-"
+
+[[keepouts]]
+part = "J203"
+box = [-1.0, -4.3, 1.5, 4.3]
+faces = ["F", "B"]
+forbids = ["footprints"]
+kind = "mechanical"
+why = "-"
+
+[[keepouts]]
+part = "J204"
+box = [-1.0, -2.1, 1.5, 2.1]
+faces = ["F", "B"]
+forbids = ["footprints"]
+kind = "mechanical"
+why = "-"
+
+[[keepouts]]
+part = "D250"
+box = [-11.2, -5.2, 0.95, 1.65]
+faces = ["B"]
+forbids = ["footprints"]
+kind = "mechanical"
+why = "-"
+
+[placement]
+grid = 0.25
+gap = 0.4
+edge_margin = 0.5
+zone_margin = 0.1
+external_net_weight = 4.0
+external_parts = ["J201", "J202", "J203", "J204", "J205"]
+spring_weight = 2.0
+preroute_clearance = 0.2
+target_fill = 0.87
+
+[[placement.escape_band]]
+part = "U201"
+sides = [1.75, 1.75, 1.75, 0.8]
+kind = "hand"
+why = "-"
+
+[placement.origins]
+grid = "-"
+gap = "-"
+edge_margin = "-"
+zone_margin = "-"
+external_net_weight = "-"
+spring_weight = "-"
+preroute_clearance = "-"
+external_parts = "-"
+target_fill = "-"
+
+[positions.J201]
+x = 23.0
+y = 22.9
+rotation = 0
+face = "F"
+kind = "mechanical"
+why = "-"
+
+[positions.J202]
+x = 7.1
+y = 22.2
+rotation = 90
+face = "B"
+kind = "mechanical"
+why = "-"
+
+[positions.J203]
+x = 4.2
+y = 5.4
+rotation = 90
+face = "F"
+kind = "mechanical"
+why = "-"
+
+[positions.J204]
+x = 4.2
+y = 13.2
+rotation = 90
+face = "F"
+kind = "mechanical"
+why = "-"
+
+[positions.J205]
+x = 57.68
+y = 17.5
+rotation = 0
+face = "F"
+kind = "mechanical"
+why = "-"
+
+[positions.D250]
+x = 28.1
+y = 25.3
+rotation = 90
+face = "B"
+kind = "mechanical"
+why = "-"
+
+[positions.D254]
+x = 26.05
+y = 25.3
+rotation = 90
+face = "B"
+kind = "mechanical"
+why = "-"
+
+[positions.D255]
+x = 24.0
+y = 25.3
+rotation = 90
+face = "B"
+kind = "mechanical"
+why = "-"
+
+[positions.D251]
+x = 21.95
+y = 25.3
+rotation = 90
+face = "B"
+kind = "mechanical"
+why = "-"
+
+[positions.D253]
+x = 19.9
+y = 25.3
+rotation = 90
+face = "B"
+kind = "mechanical"
+why = "-"
+
+[positions.D252]
+x = 17.85
+y = 25.3
+rotation = 90
+face = "B"
+kind = "mechanical"
+why = "-"
+
+[positions.C115]
+x = 29.35
+y = 17.6
+rotation = 90
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.C101]
+x = 31.8
+y = 16.85
+rotation = 90
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.D101]
+x = 36.8
+y = 17.2
+rotation = 180
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.C102]
+x = 37.6
+y = 11.45
+rotation = 180
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.D201]
+x = 25.75
+y = 17.15
+rotation = 90
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.U202]
+x = 25.2
+y = 11.3
+rotation = 270
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.C209]
+x = 23.2
+y = 16.62
+rotation = 270
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.JP201]
+x = 20.75
+y = 12.25
+rotation = 90
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.U201]
+x = 17.0
+y = 10.4
+rotation = 270
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.C201]
+x = 14.65
+y = 5.4
+rotation = 180
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.C202]
+x = 14.65
+y = 3.85
+rotation = 180
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.C203]
+x = 12.3
+y = 5.0
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.C204]
+x = 10.35
+y = 4.45
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.Y201]
+x = 18.0
+y = 2.75
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.C205]
+x = 14.65
+y = 2.3
+rotation = 180
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.C206]
+x = 21.4
+y = 1.65
+rotation = 0
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.C207]
+x = 21.4
+y = 3.3
+rotation = 0
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.R253]
+x = 11.5
+y = 15.85
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.R254]
+x = 13.25
+y = 17.0
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.R252]
+x = 15.0
+y = 17.0
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.R256]
+x = 16.75
+y = 17.0
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.R255]
+x = 18.5
+y = 17.0
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.R257]
+x = 20.25
+y = 17.0
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.R307]
+x = 44.0
+y = 19.5
+rotation = 90
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.Q301]
+x = 57.75
+y = 21.0
+rotation = 0
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.D302]
+x = 60.25
+y = 25.5
+rotation = 0
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.Q302]
+x = 66.75
+y = 21.25
+rotation = 90
+face = "F"
+kind = "hand"
+why = "-"
+
+[positions.U205]
+x = 23.75
+y = 18.3
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.R250]
+x = 25.75
+y = 18.3
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.D204]
+x = 27.6
+y = 18.3
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[positions.Q101]
+x = 36.5
+y = 18.75
+rotation = 90
+face = "B"
+kind = "hand"
+why = "-"
+
+[islands.connectors]
+face = "F"
+parts = ["J201", "J202", "J203", "J204", "J205"]
+why = "-"
+
+[islands.entry]
+face = "F"
+parts = ["C115", "C101", "D101", "C102"]
+role = "dirty"
+why = "-"
+
+[islands.supply]
+face = "B"
+parts = ["C103", "C104", "C105", "C106", "C107", "C108", "C109", "C110", "D102", "D103", "Q101", "R101", "R102", "R103", "R104", "R105", "R201", "R202", "U101"]
+role = "dirty"
+why = "-"
+
+[islands.ldo]
+face = "F"
+parts = ["C111", "C112", "C113", "C114", "U102", "U103"]
+why = "-"
+
+[islands.can]
+face = "F"
+parts = ["C208", "C209", "D201", "JP201", "R203", "U202"]
+why = "-"
+
+[islands.mcu]
+face = "B"
+parts = ["U201", "C201", "C202", "C203", "C204", "C205", "C206", "C207", "Y201"]
+role = "fragile"
+why = "-"
+
+[islands.mcu_adc]
+face = "B"
+parts = ["C217", "C306", "C307", "D304", "R220", "R221", "R311", "R314", "R315"]
+role = "fragile"
+why = "-"
+
+[islands.status]
+face = "B"
+parts = ["R252", "R253", "R254", "R255", "R256", "R257", "D250", "D251", "D252", "D253", "D254", "D255"]
+why = "-"
+
+[islands.bench]
+face = "B"
+parts = ["U205", "R250", "D204"]
+why = "-"
+
+[islands.switches]
+face = "F"
+parts = ["C212", "C213", "C214", "Q201", "R205", "R206", "R207", "R208", "R209", "R210", "R211"]
+why = "-"
+
+[islands.led]
+face = "B"
+parts = ["C216", "C218", "Q202", "R215", "R218", "R219"]
+why = "-"
+
+[islands.unit]
+face = "F"
+parts = ["C230", "C231", "C232", "C233", "D206", "R230", "R231", "R232", "R233", "R234", "R235", "R236", "R237", "R238"]
+why = "-"
+
+[islands.solenoid_p]
+face = "F"
+parts = ["C302", "C304", "C305", "D302", "Q301", "Q302", "R305", "R307", "R308", "U301"]
+role = "dirty"
+why = "-"
+
+[islands.solenoid_c]
+face = "B"
+parts = ["C301", "C303", "D301", "D303", "Q303", "R301", "R302", "R303", "R304", "R306", "R309", "R310", "R312", "R313"]
+why = "-"
+
+[[rows]]
+name = "status_leds"
+parts = ["D250", "D254", "D255", "D251", "D253", "D252"]
+axis = "-x"
+pitch = 2.05
+kind = "mechanical"
+align_with = "-"
+why = "-"
+
+[[rows]]
+name = "status_resistors"
+parts = ["R253", "R254", "R252", "R256", "R255", "R257"]
+axis = "x"
+pitch = 1.75
+kind = "hand"
+align_with = "-"
+why = "-"
+
+[[rows]]
+name = "bench"
+parts = ["U205", "R250", "D204"]
+axis = "x"
+kind = "hand"
+align_with = "-"
+why = "-"
+
+[[serves]]
+part = "C208"
+pin = "U202.3"
+why = "-"
+
+[[serves]]
+part = "C302"
+pin = "U301.3"
+why = "-"
+
+[[serves]]
+part = "C305"
+pin = "U301.14"
+why = "-"
+
+[[serves]]
+part = "C304"
+pin = "U301.15"
+why = "-"
+
+[[serves]]
+part = "C106"
+pin = "U101.5"
+why = "-"
+
+[[serves]]
+part = "C207"
+pin = "U201.10"
+why = "-"
+
+[rules.classes]
+Power = ["C_016", "GND", "M_101", "V_148", "V_150"]
+Fine = ["S_126", "S_127"]
+
+[rules.classes_why]
+Power = "-"
+Fine = "-"
+
+[[rules.current_paths]]
+net = "V_149"
+pads = ["D101.1", "C102.1", "Q101.5", "R307.1"]
+width = 0.5
+why = "-"
+
+[[rules.current_paths]]
+net = "M_086"
+pads = ["R307.2", "Q301.5"]
+width = 0.5
+why = "-"
+
+[[rules.current_paths]]
+net = "C_017"
+pads = ["Q301.1", "Q301.2", "Q301.3", "D302.1", "J205.1"]
+width = 0.5
+why = "-"
+
+[[rules.current_paths]]
+net = "C_016"
+pads = ["Q302.5", "D302.2", "J205.2"]
+width = 0.5
+why = "-"
+
+[[rules.pad_clearance]]
+part = "J202"
+clearance = 0.5
+why = "-"
+
+[mcu.U201]
+pin_file = "stm32g0b1_ufqfpn48.json"
+
+[[mcu.U201.avoid_pins]]
+pin = "30"
+kind = "hand"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "H_030"
+function = "hse_in"
+pin = "8"
+fixed = "function"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "H_031"
+function = "hse_out"
+pin = "9"
+fixed = "function"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "N_107"
+function = "reset"
+pin = "10"
+fixed = "function"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_127"
+function = "swdio"
+pin = "35"
+fixed = "function"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_126"
+function = "swclk"
+pin = "36"
+fixed = "function"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "U_147"
+function = "uart_tx"
+pin = "29"
+fixed = "function"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "U_146"
+function = "uart_rx"
+pin = "32"
+fixed = "function"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_124"
+function = "gpio"
+pin = "37"
+fixed = "hand"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_120"
+function = "gpio"
+pin = "34"
+fixed = "hand"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_122"
+function = "gpio"
+pin = "33"
+fixed = "hand"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_118"
+function = "gpio"
+pin = "31"
+fixed = "hand"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_116"
+function = "gpio"
+pin = "28"
+fixed = "hand"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "A_002"
+function = "gpio"
+pin = "27"
+fixed = "hand"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_115"
+function = "gpio"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "I_052"
+function = "adc"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "I_053"
+function = "adc"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "I_050"
+function = "adc"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "A_005"
+function = "adc"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "M_105"
+function = "adc"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "M_106"
+function = "adc"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "L_069"
+function = "adc"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_114"
+function = "adc"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_110"
+function = "adc"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "L_066"
+function = "timer"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "C_011"
+function = "fdcan_rx"
+pair = "C_013"
+also = ["exti"]
+why = "-"
+
+[[mcu.U201.signals]]
+net = "C_013"
+function = "fdcan_tx"
+pair = "C_011"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "I_051"
+function = "exti"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "I_049"
+function = "exti"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "I_048"
+function = "exti"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "M_076"
+function = "exti"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "A_006"
+function = "gpio"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "C_012"
+function = "gpio"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_111"
+function = "gpio"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_112"
+function = "gpio"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_113"
+function = "gpio"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "S_109"
+function = "gpio"
+why = "-"
+
+[[mcu.U201.signals]]
+net = "W_152"
+function = "gpio"
+why = "-"
+
+[[routes]]
+id = "vbat_entry"
+kind = "path"
+net = "V_148"
+through = ["J201.1", "C115.1", "C101.1", "D101.2"]
+layers = ["F.Cu"]
+width = 0.8
+why = "-"
+
+[[routes]]
+id = "vin_entry"
+kind = "path"
+net = "V_149"
+through = ["D101.1", "C102.1"]
+layers = ["F.Cu"]
+width = 0.8
+why = "-"
+
+[[routes]]
+id = "can_pair"
+kind = "pair"
+nets = ["C_009", "C_010"]
+from = ["J201.2", "J201.8"]
+via = ["D201"]
+to = ["U202.7", "U202.6"]
+layers = ["F.Cu"]
+width = 0.2
+avoid = "-"
+why = "-"
+
+[[routes]]
+id = "can_termination"
+kind = "path"
+net = "C_009"
+through = ["U202.7", "JP201.1"]
+layers = ["F.Cu"]
+width = 0.2
+avoid = "-"
+why = "-"
+
+[[routes]]
+id = "can_termination_low"
+kind = "path"
+net = "C_010"
+through = ["U202.6", "R203.2"]
+layers = ["F.Cu"]
+width = 0.2
+why = "-"
+
+[[routes]]
+id = "hse_in"
+kind = "path"
+net = "H_030"
+through = ["U201.8", "Y201.1", "C205.1"]
+layers = ["B.Cu"]
+width = 0.15
+why = "-"
+
+[[routes]]
+id = "hse_out"
+kind = "path"
+net = "H_031"
+through = ["U201.9", "Y201.3", "C206.1"]
+layers = ["B.Cu"]
+width = 0.15
+avoid = "-"
+why = "-"
+
+[[routes]]
+id = "crystal_quiet"
+kind = "keepout_under"
+parts = ["Y201", "C205", "C206"]
+layers = ["In2.Cu"]
+forbids = ["tracks"]
+why = "-"
+
+[[routes]]
+id = "q101_drain_vias"
+kind = "vias_beside"
+pads = ["Q101.5"]
+count = 4
+width = 0.6
+to_layers = ["F.Cu"]
+why = "-"
+
+[[routes]]
+id = "vin_feed"
+kind = "path"
+net = "V_149"
+through = ["Q101.5", "R307.1"]
+layers = ["B.Cu", "In2.Cu", "F.Cu"]
+width = 0.5
+why = "-"
+
+[[routes]]
+id = "vin_copper"
+kind = "copper_area"
+net = "V_149"
+covers = ["D101.1", "Q101.5", "C102.1"]
+layers = ["F.Cu", "B.Cu"]
+why = "-"
+
+[[routes]]
+id = "m13_feed"
+kind = "path"
+net = "M_086"
+through = ["R307.2", "Q301.5"]
+layers = ["F.Cu", "In2.Cu", "F.Cu"]
+width = 0.8
+avoid = "-"
+why = "-"
+
+[[routes]]
+id = "coil_p_source"
+kind = "copper_area"
+net = "C_017"
+covers = ["Q301.1", "Q301.2", "Q301.3"]
+layers = ["F.Cu"]
+why = "-"
+
+[[routes]]
+id = "coil_p_clamp"
+kind = "path"
+net = "C_017"
+through = ["Q301.1", "D302.1"]
+layers = ["F.Cu"]
+width = 0.8
+why = "-"
+
+[[routes]]
+id = "coil_p_slot"
+kind = "path"
+net = "C_017"
+through = ["Q301.1", "J205.1"]
+layers = ["F.Cu", "B.Cu"]
+width = 0.8
+why = "-"
+
+[[routes]]
+id = "coil_n_clamp"
+kind = "path"
+net = "C_016"
+through = ["Q302.5", "D302.2"]
+layers = ["F.Cu"]
+width = 0.8
+why = "-"
+
+[[routes]]
+id = "coil_n_slot"
+kind = "path"
+net = "C_016"
+through = ["Q302.5", "J205.2"]
+layers = ["F.Cu", "B.Cu"]
+width = 0.8
+why = "-"
+
+[[routes]]
+id = "st_fault"
+kind = "path"
+net = "S_118"
+through = ["U201.31", "R256.2"]
+layers = ["B.Cu"]
+width = 0.15
+why = "-"
+
+[[routes]]
+id = "st_can"
+kind = "path"
+net = "S_116"
+through = ["U201.28", "R255.2"]
+layers = ["B.Cu"]
+width = 0.15
+why = "-"
+
+[[routes]]
+id = "alive_drv"
+kind = "path"
+net = "A_002"
+through = ["U201.27", "R257.2"]
+layers = ["B.Cu"]
+width = 0.15
+avoid = "-"
+why = "-"
+
+[[routes]]
+id = "tag_escapes"
+kind = "escape"
+part = "J202"
+template = "tc2050_legged"
+why = "-"
+
+[[routes]]
+id = "mcu_escape"
+kind = "escape"
+part = "U201"
+template = "qfn48_7x7_p05"
+why = "-"
+
+[[routes]]
+id = "u101_sns_stub"
+kind = "stub"
+pad = "U101.4"
+length = 1.05
+width = 0.2
+why = "-"
+
+[[routes]]
+id = "sol_test_link"
+kind = "link"
+net = "S_115"
+from = "U201"
+to = "R311"
+width = 0.15
+approach = 0.85
+why = "-"
+
+[[routes]]
+id = "sense_filter_link"
+kind = "link"
+net = "M_086"
+from = "R307"
+to = "R308"
+width = 0.2
+approach = 0.85
+why = "-"
+
+[[routes]]
+id = "d201_ground"
+kind = "via_in_pad"
+pad = "D201.3"
+why = "-"
+
+[[routes]]
+id = "mcu_pad_ground"
+kind = "via_in_pad"
+pad = "U201.49"
+why = "-"
+
+[[routes]]
+id = "gnd_plane"
+kind = "pour"
+net = "GND"
+layers = ["In1.Cu"]
+stage = "plane"
+why = "-"
+
+[[routes]]
+id = "gnd_pours"
+kind = "pour"
+net = "GND"
+layers = ["F.Cu", "In2.Cu", "B.Cu"]
+stage = "finish"
+why = "-"
+
+[[routes]]
+id = "gnd_stitching"
+kind = "stitching"
+net = "GND"
+pitch = 4.0
+why = "-"

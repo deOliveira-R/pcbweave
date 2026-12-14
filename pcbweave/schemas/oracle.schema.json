@@ -1,0 +1,103 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:oracle",
+ "title": "oracle.json: the global router's verdict on a board; its congestion map is a prices.json beside it",
+ "type": "object",
+ "required": [
+  "schema",
+  "source",
+  "digest",
+  "seconds",
+  "iterations",
+  "score",
+  "nets",
+  "unfittable"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave-oracle/1"
+  },
+  "source": {
+   "type": "string",
+   "description": "the snapshot and decisions it judged, and its settings"
+  },
+  "digest": {
+   "type": "string",
+   "pattern": "^sha256:[0-9a-f]{64}$",
+   "description": "what it judged: the SHA-256 of the planned board (less its source) and the board.toml rules it read (pcbweave.oracle.model.digest). The oracle check compares it with the board it is given"
+  },
+  "seconds": {
+   "type": "number",
+   "minimum": 0
+  },
+  "iterations": {
+   "type": "integer",
+   "minimum": 0,
+   "description": "negotiation rounds run"
+  },
+  "score": {
+   "type": "number",
+   "minimum": 0,
+   "description": "the verdict: total overflow (demand above capacity, in track crossings) after the last round; lower is better, 0 = everything fits. Variants are ranked by it"
+  },
+  "prices": {
+   "type": "string",
+   "description": "the prices.json it wrote (its congestion map), path relative to this file"
+  },
+  "nets": {
+   "type": "object",
+   "propertyNames": {
+    "minLength": 1
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/net"
+   },
+   "description": "every routed net: the layers it uses and how well it fits"
+  },
+  "unfittable": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "uniqueItems": true,
+   "description": "nets that still cross over-full cells after the last round"
+  }
+ },
+ "$defs": {
+  "net": {
+   "type": "object",
+   "required": [
+    "layers",
+    "length",
+    "overflow"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "minItems": 1,
+     "uniqueItems": true,
+     "description": "the layers its global route uses, top to bottom (the 'layer per net' a class_layers restriction can be built from)"
+    },
+    "length": {
+     "type": "number",
+     "minimum": 0,
+     "description": "mm of its global route"
+    },
+    "vias": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "overflow": {
+     "type": "number",
+     "minimum": 0,
+     "description": "its share of the overflow in the cells it crosses"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,81 @@
+# pcbweave
+
+PCB layout from schematic to routed board, as steps that read and write plain files.
+
+A board is described once, in a `board.toml`: its functional islands, the parts that mechanics or a person fixed,
+keep-outs, net classes, the MCU's signals and the routing intents. Every step reads one **snapshot** of the board
+(`snapshot.json`: outline, parts, pads, nets, copper) and writes a **decision file** (zones, a placement, a pin
+map, access sites, pre-routes, tracks). Checks report on any snapshot in seconds. KiCad is the source of footprints
+and the judge of the result: a bridge exports a board to a snapshot and writes decisions back to a copy.
+
+The router is topological: a wire first has no coordinates, only which obstacles it passes on which hand and in
+what order it lies among the other wires. Room is tested on that order, and coordinates come last
+([pcbweave/topo/README.md](pcbweave/topo/README.md)). The placer minimises an energy of springs and rules by
+simulated annealing ([pcbweave/placer/README.md](pcbweave/placer/README.md)).
+
+The state is research: the formats and the command line change without notice.
+
+## Install
+
+Python 3.13 or later. KiCad 10 is needed only by the steps that read or write a KiCad board.
+
+```
+uv tool install git+https://github.com/deOliveira-R/pcbweave     # the `pcbweave` command
+```
+
+To work on it:
+
+```
+uv venv --python 3.13 .venv && VIRTUAL_ENV=$PWD/.venv uv pip install -e ".[dev]"
+.venv/bin/python -m pytest -q
+```
+
+## Use
+
+One command, one step per sub-command (`pcbweave STEP --help`):
+
+| Step | What it does |
+|---|---|
+| `snapshot` | a KiCad board -> `snapshot.json`; validate a snapshot |
+| `flow` | the planning steps in order, from a board's description; the planned board as a KiCad file |
+| `floorplan` | a zone for each island |
+| `placement` | parts placed zone by zone |
+| `placer` | the placer alone, on a problem file |
+| `escape` | the MCU's pin map and the sites where its pins change layer |
+| `plane` | access to the plane nets |
+| `preroute` | pre-routes from the description's intents |
+| `oracle` | a fast global-routing verdict on a planned board, and its congestion prices |
+| `route` | the topological router on a snapshot's open connections |
+| `campaign` | many routed runs of one board, compared |
+| `finish` | a routed board -> a finished one (trim, widening, pours, stitching) |
+| `report` | every check on a snapshot |
+| `view` | a picture of a snapshot |
+
+```
+pcbweave snapshot export BOARD.kicad_pcb -o WORK/snapshot.json --technology baseline_4layer,small_via_050 --intent BOARD.toml
+pcbweave report WORK/snapshot.json --out WORK
+pcbweave route WORK/snapshot.json -o WORK/routed.json
+```
+
+Start with [docs/CONTRACTS.md](docs/CONTRACTS.md): every file format, the coordinate frame (with a worked
+example), the check interface and the fixtures.
+
+## Layout
+
+- `pcbweave/snapshot.py`: load and save snapshots, the one coordinate transform, moving parts (KiCad's Python can import it too).
+- `pcbweave/schemas/`: one JSON Schema per format, loaders and validators; `technology.py` finds and combines technology files.
+- `pcbweave/kicad/`: `export.py`, `write.py`, `strip.py` (run in KiCad's Python 3.9) and their wrappers.
+- `pcbweave/geometry/`: the geometry kernel: clearances between shapes, as KiCad's rule check judges them.
+- `pcbweave/checks/`: one module per check, found automatically.
+- `pcbweave/floorplan/`, `placement/`, `placer/`, `escape/`, `plane/`, `preroute/`, `oracle/`, `topo/`, `campaign/`, `finish/`, `report/`, `flow/`: the steps.
+- `pcbweave/templates/`: fan-out templates (one JSON file each).
+- `pcbweave/tech/`, `pcbweave/mcu/`: the technology files and MCU pin files (package data; `PCBWEAVE_TECH_DIR` names
+  another technology folder).
+- `fixtures/`: two real boards with their names taken out, and tiny synthetic boards (`fixtures/README.md`). The
+  tests read only these.
+
+The library code names no part, net or board: those live in `board.toml` files, fixtures and tests.
+
+## License
+
+MIT.

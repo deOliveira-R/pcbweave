@@ -1,0 +1,86 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:pcbweave:targets",
+ "title": "targets.toml: the measurable goals of the method, each with its origin",
+ "type": "object",
+ "required": [
+  "schema",
+  "targets"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "pcbweave-targets/1"
+  },
+  "description": {
+   "type": "string"
+  },
+  "targets": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "$ref": "#/$defs/target"
+   }
+  }
+ },
+ "$defs": {
+  "target": {
+   "type": "object",
+   "required": [
+    "id",
+    "board",
+    "metric",
+    "op",
+    "value",
+    "why"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z0-9_]+$"
+    },
+    "board": {
+     "type": "string",
+     "description": "a board.toml name, a name for a board that has none yet (the same in its campaigns' 'board'), or '*' for every board"
+    },
+    "metric": {
+     "enum": [
+      "complete_share",
+      "median_unrouted",
+      "min_unrouted",
+      "max_net_failure_share",
+      "median_unrouted_vs_baseline",
+      "typed_copper_coordinates",
+      "report_seconds",
+      "oracle_seconds",
+      "oracle_rank_agreement",
+      "pin_access_missing",
+      "plane_pads_uncovered",
+      "zones_over_target_fill",
+      "reserved_sites_covered"
+     ],
+     "description": "complete_share, median_unrouted, min_unrouted, max_net_failure_share: a campaign's stats (campaign.json); median_unrouted_vs_baseline: median less the baseline campaign's median; typed_copper_coordinates: copper coordinates in board code; report_seconds, oracle_seconds: run times; oracle_rank_agreement: share of campaign pairs the oracle ranks as their medians do; pin_access_missing, plane_pads_uncovered, zones_over_target_fill, reserved_sites_covered: counts a check reports in report.json metrics"
+    },
+    "op": {
+     "enum": [
+      "<=",
+      ">=",
+      "=="
+     ]
+    },
+    "value": {
+     "type": "number"
+    },
+    "baseline": {
+     "type": "string",
+     "description": "for a *_vs_baseline metric: the campaign id it compares with, or 'first' (the board's first campaign)"
+    },
+    "why": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  }
+ }
+}

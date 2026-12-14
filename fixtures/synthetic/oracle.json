@@ -1,0 +1,38 @@
+{
+ "schema": "pcbweave-oracle/1",
+ "source": "example on synthetic: locked_wall",
+ "digest": "sha256:dc7abc37e3fb276c5451b4cc5392e0e127ed8b2b5bf0a076d877fc39fcb193b7",
+ "seconds": 0.2,
+ "iterations": 8,
+ "score": 1.0,
+ "prices": "prices.json",
+ "nets": {
+  "SIG": {
+   "layers": [
+    "B.Cu"
+   ],
+   "length": 8.0,
+   "vias": 0,
+   "overflow": 1.0
+  },
+  "VCC": {
+   "layers": [
+    "B.Cu"
+   ],
+   "length": 5.0,
+   "vias": 0,
+   "overflow": 0.0
+  },
+  "GND": {
+   "layers": [
+    "In1.Cu"
+   ],
+   "length": 0.0,
+   "vias": 2,
+   "overflow": 0.0
+  }
+ },
+ "unfittable": [
+  "SIG"
+ ]
+}

@@ -1,0 +1,287 @@
+{
+ "schema": "pcbweave-pinmap/1",
+ "source": "pcbweave.escape",
+ "parts": {
+  "U201": {
+   "pin_file": "stm32g0b1_ufqfpn48.json",
+   "assignments": [
+    {
+     "net": "H_030",
+     "pin": "8",
+     "function": "hse_in",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "H_031",
+     "pin": "9",
+     "function": "hse_out",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "N_107",
+     "pin": "10",
+     "function": "reset",
+     "fixed": true,
+     "escape": "U201.10"
+    },
+    {
+     "net": "L_069",
+     "pin": "12",
+     "function": "adc",
+     "fixed": false,
+     "escape": "U201.12"
+    },
+    {
+     "net": "I_052",
+     "pin": "13",
+     "function": "adc",
+     "fixed": false,
+     "escape": "U201.13"
+    },
+    {
+     "net": "I_053",
+     "pin": "14",
+     "function": "adc",
+     "fixed": false,
+     "escape": "U201.14"
+    },
+    {
+     "net": "I_050",
+     "pin": "15",
+     "function": "adc",
+     "fixed": false,
+     "escape": "U201.15"
+    },
+    {
+     "net": "A_005",
+     "pin": "16",
+     "function": "adc",
+     "fixed": false,
+     "escape": "U201.16"
+    },
+    {
+     "net": "S_111",
+     "pin": "17",
+     "function": "gpio",
+     "fixed": false,
+     "escape": "U201.17"
+    },
+    {
+     "net": "S_115",
+     "pin": "18",
+     "function": "gpio",
+     "fixed": true,
+     "escape": "U201.18"
+    },
+    {
+     "net": "S_114",
+     "pin": "19",
+     "function": "adc",
+     "fixed": false,
+     "escape": "U201.19"
+    },
+    {
+     "net": "M_105",
+     "pin": "20",
+     "function": "adc",
+     "fixed": false,
+     "escape": "U201.20"
+    },
+    {
+     "net": "M_106",
+     "pin": "21",
+     "function": "adc",
+     "fixed": false,
+     "escape": "U201.21"
+    },
+    {
+     "net": "M_076",
+     "pin": "22",
+     "function": "exti",
+     "fixed": false,
+     "escape": "U201.22"
+    },
+    {
+     "net": "S_112",
+     "pin": "23",
+     "function": "gpio",
+     "fixed": false,
+     "escape": "U201.23"
+    },
+    {
+     "net": "S_110",
+     "pin": "24",
+     "function": "adc",
+     "fixed": false,
+     "escape": "U201.24"
+    },
+    {
+     "net": "S_109",
+     "pin": "25",
+     "function": "gpio",
+     "fixed": false,
+     "escape": "U201.25"
+    },
+    {
+     "net": "A_002",
+     "pin": "27",
+     "function": "gpio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "S_116",
+     "pin": "28",
+     "function": "gpio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "U_147",
+     "pin": "29",
+     "function": "uart_tx",
+     "fixed": true,
+     "escape": "U201.29"
+    },
+    {
+     "net": "S_118",
+     "pin": "31",
+     "function": "gpio",
+     "fixed": true,
+     "escape": null
+    },
+    {
+     "net": "U_146",
+     "pin": "32",
+     "function": "uart_rx",
+     "fixed": true,
+     "escape": "U201.32"
+    },
+    {
+     "net": "S_122",
+     "pin": "33",
+     "function": "gpio",
+     "fixed": true,
+     "escape": "U201.33"
+    },
+    {
+     "net": "S_120",
+     "pin": "34",
+     "function": "gpio",
+     "fixed": true,
+     "escape": "U201.34"
+    },
+    {
+     "net": "S_127",
+     "pin": "35",
+     "function": "swdio",
+     "fixed": true,
+     "escape": "U201.35"
+    },
+    {
+     "net": "S_126",
+     "pin": "36",
+     "function": "swclk",
+     "fixed": true,
+     "escape": "U201.36"
+    },
+    {
+     "net": "S_124",
+     "pin": "37",
+     "function": "gpio",
+     "fixed": true,
+     "escape": "U201.37"
+    },
+    {
+     "net": "S_113",
+     "pin": "38",
+     "function": "gpio",
+     "fixed": false,
+     "escape": "U201.38"
+    },
+    {
+     "net": "C_012",
+     "pin": "39",
+     "function": "gpio",
+     "fixed": false,
+     "escape": "U201.39"
+    },
+    {
+     "net": "I_048",
+     "pin": "40",
+     "function": "exti",
+     "fixed": false,
+     "escape": "U201.40"
+    },
+    {
+     "net": "W_152",
+     "pin": "41",
+     "function": "gpio",
+     "fixed": false,
+     "escape": "U201.41"
+    },
+    {
+     "net": "A_006",
+     "pin": "42",
+     "function": "gpio",
+     "fixed": false,
+     "escape": "U201.42"
+    },
+    {
+     "net": "I_049",
+     "pin": "44",
+     "function": "exti",
+     "fixed": false,
+     "escape": "U201.44"
+    },
+    {
+     "net": "I_051",
+     "pin": "45",
+     "function": "exti",
+     "fixed": false,
+     "escape": "U201.45"
+    },
+    {
+     "net": "L_066",
+     "pin": "46",
+     "function": "timer",
+     "fixed": false,
+     "escape": "U201.46"
+    },
+    {
+     "net": "C_011",
+     "pin": "47",
+     "function": "fdcan_rx",
+     "fixed": false,
+     "escape": "U201.47"
+    },
+    {
+     "net": "C_013",
+     "pin": "48",
+     "function": "fdcan_tx",
+     "fixed": false,
+     "escape": "U201.48"
+    }
+   ],
+   "unused": [
+    "1",
+    "2",
+    "3",
+    "11",
+    "26",
+    "30",
+    "43"
+   ],
+   "score": {
+    "objective": 526.414,
+    "stub_length": 47.541,
+    "bound": 526.414,
+    "missing": 0,
+    "moved": 0,
+    "proven_optimal": 1.0
+   }
+  }
+ }
+}
