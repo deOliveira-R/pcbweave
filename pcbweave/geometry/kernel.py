@@ -56,6 +56,7 @@ class BucketIndex:
 
     def __init__(self, size=BUCKET):
         self.size, self.cells = size, {}
+        self.looked = 0                 # items near() has handed out: what the index's queries cost, with no clock in it
 
     def _span(self, box):
         s = self.size
@@ -78,6 +79,7 @@ class BucketIndex:
                     if id(it) not in seen:
                         seen.add(id(it))
                         out.append(it)
+        self.looked += len(out)
         return out
 
 
@@ -100,6 +102,10 @@ class Kernel:
                 idx.add(it)
 
     # ---------------------------------------------------------------------------------------------- queries
+
+    def looked(self):
+        """How many items the queries so far have looked at (the indexes' own counts): the kernel's measure of work."""
+        return sum(i.looked for i in (*self.copper.values(), self.holes, self.keepouts, self.edges, self.paste))
 
     def via(self, at, via_type, net, ignore=None):
         """A via of technology type `via_type` for `net` centred at `at`. ignore: a key (("via", k)) to leave out,

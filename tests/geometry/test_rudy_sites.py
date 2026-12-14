@@ -1,6 +1,5 @@
 """RUDY demand worked by hand, prices.json, candidate via sites, and the speed of the queries."""
 import random
-import time
 
 import numpy as np
 import pytest
@@ -14,7 +13,8 @@ from .conftest import TECH, box, keepout, make_board, make_pad, make_part, track
 
 SEED = 11
 QUERIES = 2000            # via and track queries each in the speed test
-QUERY_BUDGET = 1.0        # s: the kernel's target, thousands of queries well under a second, for 2 x QUERIES
+QUERY_SHARE = 0.02        # of the board's copper items: what a query may look at on average. Measured 0.0077 on
+                          # board1 (15 of 1995 items a query, 2026-12-14); without the spatial index it is 1 per layer
 STEP = 0.05               # mm: the site grid of these tests
 REACH = 0.5               # mm: how far from a pad's copper its sites may lie in these tests
 
@@ -97,20 +97,22 @@ def test_sites_in_a_region():
     assert [s.at for s in near_edge] == [(1.0, 1.0)]          # 0.6 from the edge needs at least 0.3 + 0.3
 
 
-def test_thousands_of_queries_well_under_a_second(board1):
+def test_a_query_looks_at_a_small_share_of_the_board(board1):
+    """The kernel's speed, measured as work (items its indexes hand out) and not by a clock, which a busy machine
+    slows."""
     k = Kernel(board1)
     rng = random.Random(SEED)
     xs = [p[0] for p in board1["outline"]]
     ys = [p[1] for p in board1["outline"]]
     nets = sorted(board1["nets"])
     pts = [(rng.uniform(min(xs), max(xs)), rng.uniform(min(ys), max(ys)), rng.choice(nets)) for _ in range(QUERIES)]
-    t = time.perf_counter()
+    before = k.looked()
     for x, y, n in pts:
         k.via((x, y), "through_050", n)
         k.track((x, y), (x + 0.5, y + 0.3), 0.2, "B.Cu", n)
-    spent = time.perf_counter() - t
-    print("\n%d via and %d track queries on board1: %.3f s" % (QUERIES, QUERIES, spent))
-    assert spent < QUERY_BUDGET
+    share = (k.looked() - before) / (2 * QUERIES) / len(k.board.copper)
+    print("\n%d via and %d track queries on board1 look at %.4f of its copper items each" % (QUERIES, QUERIES, share))
+    assert share < QUERY_SHARE
 
 
 @pytest.mark.parametrize("dx", [0.3, 1.7, 13.1])

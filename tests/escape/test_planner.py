@@ -14,7 +14,7 @@ from pcbweave.escape import Infeasible, plan
 from pcbweave.escape import rules as R
 from pcbweave.escape import template as T
 
-from .conftest import FIXTURES, BOARD1_INTENT, BOARD1_MCU, PLAN_SECONDS, QFN16, qfn16_intent, read
+from .conftest import FIXTURES, BOARD1_INTENT, BOARD1_MCU, PLAN_WORK, QFN16, qfn16_intent, read
 from .independent import assert_pin_rules
 
 TAG = "J202"                # board1's Tag-Connect: its pins fixed, its escape route in board.toml
@@ -111,8 +111,10 @@ def test_board1_pin_rules_hold(board1_board, board1_placed_plan):
     assert "30" in unused                    # the avoided pin stays free
 
 
-def test_board1_plan_under_ten_seconds(board1_placed_plan):
-    assert board1_placed_plan.seconds < PLAN_SECONDS, board1_placed_plan.seconds
+def test_board1_plan_is_found_well_inside_the_solvers_limit(board1_placed_plan):
+    """The planner's speed as the solver's own measure of work, not seconds (a busy machine stretches those)."""
+    print("\nsolver work of board1's plan: %.3f" % board1_placed_plan.stats["solver_work"])
+    assert board1_placed_plan.stats["solver_work"] < PLAN_WORK
 
 
 def test_board1_first_pass_reserves_sites_before_placement(board1_placed, board1_board, board1_first_pass):
@@ -194,7 +196,8 @@ def test_board1_with_its_preroutes_and_other_vias(board1_placed, board1_board, b
     access = {"schema": "pcbweave-access/1", "sites": others}
     r = plan(board1_placed, board1_board, BOARD1_MCU, board1_template, placed=True, access=access, preroutes=pre,
              hint=read(FIXTURES / "board1_rev_c/pinmap.json"))
-    assert r.seconds < PLAN_SECONDS, r.seconds
+    print("\nsolver work of the plan beside the others' sites: %.3f" % r.stats["solver_work"])
+    assert r.stats["solver_work"] < PLAN_WORK
     entry = pin_access(with_preroutes(board1_placed, pre), board1_board, r)
     assert entry["status"] == "pass", entry["findings"]
     assert entry["metrics"]["pin_access_missing"] == 0 and entry["metrics"]["face_changing"] == BOARD1_FACE_CHANGING

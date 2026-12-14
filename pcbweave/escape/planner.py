@@ -782,6 +782,7 @@ def plan(snapshot, board, ref, template, *, placed, zones=None, access=None, pre
     result = Result(pinmap, access_doc, solver.StatusName(status), objective,
                     solver.BestObjectiveBound() / COST_PER_MM, time.perf_counter() - t0, solve_seconds, choices,
                     {"variables": len(t), "conflicts": n_conflicts, "turns": n_turns,
+                     "solver_work": solver.ResponseProto().deterministic_time,    # in the unit of SOLVE_WORK
                      "kept_pins": sorted(kept, key=int), "plane_pins": sorted(plane), "face_changing": sorted(k for k in wants if far[k]),
                      "missing": left_out, "moved": moved_nets,
                      "sites": sum(1 for x in sites if not S.is_lane(x)),
