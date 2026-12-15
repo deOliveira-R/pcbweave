@@ -4,9 +4,10 @@ import random
 import pytest
 
 from pcbweave.topo.draw import draw
-from pcbweave.topo.laws import state, strays
+from pcbweave.topo.check import shortfalls
+from pcbweave.topo.laws import again, state, strays, whole_lines
 from pcbweave.topo.weave import Weave
-from tests.topo.test_weave import TOL, pairs, star, tee
+from tests.topo.test_weave import C, TOL, length, pairs, star, tee
 
 
 @pytest.mark.parametrize("seed", range(6))
@@ -25,6 +26,26 @@ def test_so_does_a_branch_with_the_wire_it_joins(build):
     w = Weave(sketches, conns)
     w.settle(TOL)
     assert strays(sketches[0], draw(sketches[0])[0]) == {}
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_legal_copper_has_room_and_drawn_again_is_legal_and_no_longer(seed):
+    sketches, conns, drills = pairs(seed)
+    w = Weave(sketches, conns, drills)
+    w.settle(TOL)
+    crowded = 0
+    for sk in w.sketches:
+        lines = draw(sk)[0]
+        assert not shortfalls(sk, lines, TOL)
+        new = again(sk, lines, TOL)
+        assert new.overfull() == {}                                             # law 4
+        redrawn = draw(new)[0]
+        assert not shortfalls(new, redrawn, TOL)                                # law 2
+        old, now = whole_lines(sk, lines), whole_lines(new, redrawn)
+        for wid, wire in new.wires.items():
+            assert length(now[wid]) <= length(old[wire.conn]) + TOL
+        crowded += bool(again(sk, lines, -C).overfull())
+    assert crowded                          # (the same copper asked for twice the clearance is refused: the test can fail)
 
 
 def test_a_line_on_the_wrong_side_of_a_pad_is_found():

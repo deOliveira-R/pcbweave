@@ -1,6 +1,7 @@
 """What the mathematical board and the drawn one owe each other (docs/BOARD_MODEL.md, "The laws"), as questions.
 
     strays(sketch, lines)       # law 1: {wire id: mesh points of other copper its line passes on the wrong side}
+    again(sketch, lines, give)  # laws 2 and 4: the sketch that the drawn lines make when they are taken over as they are
     state(weave)                # law 5: everything a decision can read, as plain values to compare
 
 **The same way.** A wire and a line run the same way when no copper lies between them. Between them is what the loop
@@ -12,6 +13,9 @@ it raises no false alarm.)
 from __future__ import annotations
 
 import math
+
+from .follow import follow
+from .sketch import Sketch
 
 MEMORIES = {"stamp", "_also", "_board", "_drawings", "_lines_drawn"}    # what is remembered of work done, and the
                                                                         # stamps it is found by: no decision reads them
@@ -81,6 +85,23 @@ def strays(sketch, lines):
         if wrong:
             out[wid] = wrong
     return out
+
+
+def again(sketch, lines, give=0.0):
+    """A new sketch on the same layer with the same straight cuts, in which every wire is the one that `follow` reads
+    from its line, under the wire's id as its name; `give`: mm of clearance each wire asks less than it was drawn with
+    (a drawing may fall that short of it). The layer is shared, nothing in it changes."""
+    L, new, conns, ways = sketch.layer, Sketch(sketch.layer), {}, {}
+    for wid, line in whole_lines(sketch, lines).items():
+        w = sketch.wires[wid]
+        on = [[k for k in L.owners[u] if k in L.owners[v] and L.obstacles[k].same(w.net)] for u, v in (w.path[0], w.path[-1])]
+        conns[wid], ways[wid] = (w.net, w.width, w.clearance - give, *on), line
+    left, meet = follow(new, conns, ways)
+    if left or meet:
+        raise ValueError("lines that make no wire: %s" % (left + meet))
+    for u, v in sketch.live_cuts():
+        new.cut(u, v)
+    return new
 
 
 def _plain(x):

@@ -73,9 +73,15 @@ made-up boards, and on the benchmark.
    decides there. A branch is drawn only as far as the wire it joins, and is judged together with that wire.
 2. **Drawing only tightens.** For a legal drawing D, `draw(follow(D))` has the same wires in the same ways, is legal,
    and is no longer than D (up to the arc's sag and the surplus on the clearances, both named constants).
-   *Not true today* for every board: see law 4.
+   Holds on made-up boards as the router leaves them; *not true today* for every board: see law 4.
 3. **Room means copper.** If no cut of S is short, `draw(S)` is legal. *Not true today* for the cuts that are not asked. Every
-   drawing that breaks it is recorded with the cut that was missing; the count is a measure of the model.
+   drawing that breaks it is recorded with the cut that was missing; the count is a measure of the model. On 40 made-up
+   boards 13 of 106 drawings with room in every place asked fell short. In the two looked at, two wires pass between a pad
+   and the board's edge where there is room for one. The cut that is too full goes from the pad's corner to the middle of
+   the edge, across several triangles, and the sketch asks only for the cuts between two mesh points and, inside one
+   triangle, from a corner to the wall opposite. In the 120 benchmark runs (before the two mendings under law 4) 557 short
+   places were at a cut the router knows how to find and 4,738, in 45 of the runs, at none: there it only makes the
+   neighbourhood dearer. How many of those are cuts to the middle of a wall is not known yet.
 4. **Legal copper has room.** If D is legal, `follow(D)` is short on no cut. *Not true today* for every board: it held on
    264 layers of one project's boards, and 11 of 171 layers of another set are refused, for pieces drawn short or 2 to
    5 places too full (ROUTER_NOTES, open item 11). The 11, looked at one by one:
@@ -95,7 +101,7 @@ made-up boards, and on the benchmark.
    Taking a via out with `uproot` is a move and not an undoing: the wires are the lines they were, the numbers of the
    points are not.)
 
-Laws 1 and 5 have tests (`tests/topo/test_laws.py`); 2, 3 and 4 do not yet. Where a law fails on a real board, the failure is
+All but law 3 have tests on made-up boards (`tests/topo/test_laws.py`). Where a law fails on a real board, the failure is
 written here with its cause before the core is built on it. 
 
 **The judge does not change**: the geometry kernel and KiCad decide whether copper is legal, not the model.
