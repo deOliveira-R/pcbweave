@@ -198,3 +198,28 @@ def test_a_shuffled_order_of_connections_routes_the_board_too():
     assert first["closed"] == {"B": 1, "C": 1, "D": 1} and legal(first, b) and unjoined(after(first, b)) == {}
     assert route(b, order="1")["tracks"] == first["tracks"]
     assert route(b)["closed"] == first["closed"]
+
+
+def test_the_command_takes_the_pad_clearances_of_the_boards_description(tmp_path, monkeypatch):
+    import json
+    from pathlib import Path
+
+    from pcbweave import schemas
+    from pcbweave.geometry import pad_clearances
+    from pcbweave.topo import __main__ as command
+
+    intent = Path(__file__).resolve().parents[2] / "fixtures" / "board1" / "board.toml"
+    (ref, own), = pad_clearances(schemas.load_board(intent)).items()
+    less, more = own / 2, own * 2
+    (tmp_path / "s.json").write_text(json.dumps({"parts": {ref: {}, "other": {}}}))
+    given = []
+    monkeypatch.setattr(command, "route", lambda snapshot, pads, *rest: given.append(pads) or {
+        "tracks": [], "added_vias": [], "closed": {}, "open": {}, "notes": {}})
+
+    def run(*options):
+        assert command.main([str(tmp_path / "s.json"), "-o", str(tmp_path / "o.json"), *options]) == 0
+        return given[-1]
+    assert run() is None
+    assert run("--intent", str(intent)) == {ref: own}
+    assert run("--intent", str(intent), "--pad-clearance", str(less)) == {ref: own, "other": less}
+    assert run("--intent", str(intent), "--pad-clearance", str(more)) == {ref: more, "other": more}

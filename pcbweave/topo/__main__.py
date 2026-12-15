@@ -1,10 +1,12 @@
 """Command line of the router: the open connections of a snapshot, routed.
 
-    pcbweave route SNAPSHOT.json -o OUT.json [--pad-clearance MM] [--order SEED]
+    pcbweave route SNAPSHOT.json -o OUT.json [--intent BOARD.toml] [--pad-clearance MM] [--order SEED]
                                                [--trace TRACE.jsonl] [--ledger LEDGER.jsonl]
 
 OUT.json: {"tracks": the tracks laid, "vias": the vias laid, "closed": connections closed per net, "open": the
 connections left open per net, "notes": what the router says of a net}. Progress goes to standard output.
+--intent gives the parts whose pads need more than the class clearance ([[rules.pad_clearance]]), --pad-clearance
+one value for every part; a part that has both keeps the larger.
 --order shuffles the order the connections are taken in (it means nothing: the spread over seeds is the chance in a
 result). --trace and --ledger write what the board is at each step of the run, to diagnose it (`topo.watch`)."""
 import argparse
@@ -12,14 +14,26 @@ import json
 import sys
 import time
 
+from .. import schemas
+from ..geometry import pad_clearances
 from . import watch
 from .route import route
+
+
+def _pads(snapshot, intent=None, everywhere=None):
+    """{part: how far other nets' copper keeps from its pads}: the board description's, and `everywhere` for every
+    part where it is more (None when there is neither)."""
+    pads = pad_clearances(schemas.load_board(intent)) if intent else {}
+    if everywhere:
+        pads.update({ref: max(everywhere, pads.get(ref, 0.0)) for ref in snapshot["parts"]})
+    return pads or None
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="pcbweave route", description=__doc__.split("\n\n")[0])
     ap.add_argument("snapshot")
     ap.add_argument("-o", "--out", required=True)
+    ap.add_argument("--intent", metavar="BOARD.toml", help="the board's description: its pad clearances, part by part")
     ap.add_argument("--pad-clearance", type=float, metavar="MM",
                     help="other nets' copper keeps this far from every pad where the class clearance is less "
                          "(a solder-mask opening wider than the clearance)")
@@ -31,7 +45,7 @@ def main(argv=None):
     with open(a.snapshot) as f:
         snapshot = json.load(f)
     start = time.time()
-    pads = {ref: a.pad_clearance for ref in snapshot["parts"]} if a.pad_clearance else None
+    pads = _pads(snapshot, a.intent, a.pad_clearance)
     watching = watch.both(a.trace and watch.Trace(a.trace), a.ledger and watch.Ledger(a.ledger))
     done = route(snapshot, pads, lambda m: print("%7.0f s %s" % (time.time() - start, m), flush=True), watching, a.order)
     with open(a.out, "w") as f:
