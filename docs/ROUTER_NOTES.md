@@ -77,8 +77,7 @@ Results on private boards are left out: everything below can be repeated with th
   f-91w also shows 2 to 6 `annular_width` errors beyond the designer's in three orders. They are no fault of the
   router: the designer's own small vias are of the same size and count too, and those orders use a few more of them.
 - An autorouter of the usual kind, on the same bare boards, connects nineteen of twenty as well (it fails f-91w
-  too) in 5 to 25 seconds a board. Ours takes 10 seconds to an hour. **Speed is the weak side.** Known costs: every
-  descent trial copies and redraws much of the board; setting up via sites; `mesh.around` scans the side table.
+  too) in 5 to 25 seconds a board. Ours takes 10 seconds to an hour. **Speed is the weak side** (next section).
 - Results are the same on a laptop and on a cloud machine, copper for copper, on every board compared.
 
 ## What fixed what (so that it is not found twice)
@@ -113,6 +112,30 @@ Results on private boards are left out: everything below can be repeated with th
   after, none newly.
 - **Tees.** A branch is a whole wire that lies on a wire of its net up to the copper both end on: no new kind of
   wire end. A net class has a tree shape (`free`, `star`, `chain`); free is the default, power classes are stars.
+
+## Where the time goes (December 2026)
+
+Every change here was held to one test: the same copper as the baseline on all twenty boards in six orders, and on a
+part-routed board with locked copper. A saving that changes one wire is a change of the router and is judged as one.
+
+- **What was saved without changing a wire.** Choosing via sites (a third of the benchmark's time) took the exact
+  distance of every grid point to sort them: the exact one is now asked only where arrays leave a doubt, and places
+  certainly too near copper are ruled out in arrays first (setup 6 times less on fourteen boards timed both ways). In
+  a descent 97% of the wires drawn had been drawn before from exactly the same inputs: `draw.Drawn` remembers them by
+  those inputs. A search prices room only on a way that is cheaper than the one known to the same state.
+- **A saving that looked safe and was not**: dropping a way dearer than a whole way already found. A state can be
+  reached at two points, so the cheaper way to it can come off the heap later; dropping it lets in another that it
+  stood in front of. It met such a case 6 times in 105 thousand steps and changed one run of 120, which a check of a
+  few boards had passed. So the way found depends on the bound and on the order of the heap: a better lower bound for
+  the search is a change of copper, to be judged over six orders.
+- **mypyc on the code as it stands**: 1.1 to 1.5 times on two boards, measured on a busy machine, for storing code
+  written by hand for every class. The profile of those boards is flat (no function had a tenth of the time to
+  itself), so there is little for it to gain without types.
+- **f-91w is now most of the time** (3400 s of 4400 on fourteen boards). Two thirds of its search time goes to
+  searches whose way costs hundreds or thousands: the bound is the straight distance, some tens of mm, so once room is
+  dear a search visits 15 to 28 thousand states, the whole board, where one among free places visits 700. Of the rest:
+  the copper near each via site is found anew in every search (a fifth of the run), vias' sides are never remembered
+  by `Drawn`, and a refused trial reads the whole weave back.
 
 ## The hard board: kitspace_f-91w
 
@@ -158,3 +181,11 @@ Results on private boards are left out: everything below can be repeated with th
     it can be named. One that has a way alone is the router's failure. Today both read "no way found".
 13. **The benchmark's scripts know one order a run**: `judge_fetched.sh` judges a board once for each tag, so an array of
     several orders has to be sorted by order first.
+14. **`route` does not speak of plane nets**: it leaves the pads of a net that has a plane alone and then says
+    "open {}", where KiCad counts them open if their vias were taken off. It should name them.
+15. **A redrawn wire starts at the narrowest width it had**: `replay.split` gives a connection the least width of its
+    tracks, so one neck-down into a fine pad makes the whole new wire that narrow (on one board the signal track below
+    its class's width went from 102 mm to 604 mm). An open connection starts at its class's width and goes down the
+    ladder; a redrawn one could too. Read in the code and measured on that board, the change not tried.
+16. **`finish.widen` takes a run whole or not at all**; piece by piece gained little (555 mm to 540 mm on that board),
+    so 15 comes first.
