@@ -29,22 +29,53 @@ Results on private boards are left out: everything below can be repeated with th
 ## How to read a result
 
 - **The result depends on an order that means nothing.** The negotiation takes connections by name wherever it needs
-  an order. With six shuffles of that order on `kitspace_f-91w` the cost of the same code ranged over about 25%
-  (811 to 1041 on one version, 832 to 966 on the next). A first comparison of those two versions on one order said
-  "19% worse"; it was chance. So versions are compared over several seeds (`--order`), as ranges.
+  an order. Over six shuffles of it (`--order 1` to `6`, the table below) the cost of the same code ranges over 1 to
+  17% of a board's cheapest, 4.5% in the median, and the hard board is whole in three of the six. So versions are
+  compared over several seeds, as ranges, and a gain of a few percent on one order says nothing. (An earlier figure
+  here, 25% on `kitspace_f-91w`, was from older code and may have counted boards that were not whole, which are
+  cheaper for what they lack.)
 - **Taking a net out and putting it back** measures this same spread, not the net's effect.
 - **KiCad is the judge**, on the routed board, beside the designer's own board: errors are counted beyond the
   reference's own, by kind.
 - **Never quote the cost of a board that is not complete**, and never compare seconds on a loaded machine: count
   work (searches, trials, rounds).
-- **The benchmark is thin.** Nineteen of the twenty boards route whole every time; only `kitspace_f-91w` is hard.
+- **The benchmark is thin.** Nineteen of the twenty boards route whole in every order; only `kitspace_f-91w` is hard.
   The twenty were used while the router was built. A harder set, not seen before, is needed.
 
 ## The twenty boards (December 2026)
 
-- All twenty judged by KiCad: nineteen fully connected with no error beyond the designer's board; f-91w leaves one
-  of 83 connections open. Track is shorter than the designer's on nineteen (about 10% from drawing wires tight, the
-  rest from the descent); vias are more on ten boards, fewer on eight.
+- **The baseline: twenty boards, six orders each, at a54eae0**, all 120 judged by KiCad. Nineteen boards are whole in
+  all six orders with no error beyond the designer's board; f-91w in three of six. Track is shorter than the
+  designer's in every order on nineteen boards and longer in every order on one (RGBMatrixPanel_CPLD); vias are more
+  in every order on seven and fewer in every order on six. Summed over the boards (the mean of each one's whole
+  runs): 16033 mm and 420 vias, the designers' 19616 mm and 507.
+- Cost (mm of track + 5 for each via) over the six orders, whole runs only:
+
+  | Board | Cost | Spread | Vias |
+  |---|---|---|---|
+  | MOD-MPU9150_mod-mpu9150 | 204 to 240 | 17% | 9 to 12 |
+  | NiMH-Charger_NiMH Charger | 790 to 897 | 14% | 0 to 6 |
+  | mavbridge_mavbridge | 504 to 560 | 11% | 17 to 24 |
+  | ottawa-badges-2016_ottawa-badge-tagger-2016 | 278 to 301 | 8% | 5 to 7 |
+  | uedaino_uedaino | 1484 to 1594 | 7% | 38 to 48 |
+  | kitspace_f-91w (3 whole) | 887 to 947 | 7% | 58 to 71 |
+  | induction-hob_temperature-sender | 650 to 687 | 6% | 21 to 26 |
+  | RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD_negative | 1034 to 1089 | 5% | 19 to 32 |
+  | data-manager_data-manager | 1205 to 1266 | 5% | 34 to 43 |
+  | RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD | 1526 to 1597 | 5% | 20 to 28 |
+  | Brushless_ESC_Brushless_ESC | 1206 to 1259 | 4% | 46 to 58 |
+  | kicad-workshop_fancyboard | 461 to 479 | 4% | 9 to 13 |
+  | ATtiny461Breakout_ATTiny461DevBoard | 257 to 264 | 3% | 3 to 6 |
+  | cat-trainer_teensy_base_pcb | 879 to 904 | 3% | 2 to 4 |
+  | TOBS_HybridChargeController | 2169 to 2227 | 3% | 40 to 55 |
+  | raspberrypi-3-usb-hub_usb_hub | 761 to 778 | 2% | 0 to 2 |
+  | maytal_Maytal | 491 to 502 | 2% | 2 to 3 |
+  | sensorboard_DiffIR | 210 to 214 | 2% | 3 to 4 |
+  | laptimer58_Chickadee | 802 to 815 | 2% | 28 to 34 |
+  | ozinverter_ozinverterkicad | 1975 to 1985 | 1% | 1 to 4 |
+
+  f-91w also shows 2 to 6 `annular_width` errors beyond the designer's in three orders. They are no fault of the
+  router: the designer's own small vias are of the same size and count too, and those orders use a few more of them.
 - An autorouter of the usual kind, on the same bare boards, connects nineteen of twenty as well (it fails f-91w
   too) in 5 to 25 seconds a board. Ours takes 10 seconds to an hour. **Speed is the weak side.** Known costs: every
   descent trial copies and redraws much of the board; setting up via sites; `mesh.around` scans the side table.
@@ -85,10 +116,13 @@ Results on private boards are left out: everything below can be repeated with th
 
 ## The hard board: kitspace_f-91w
 
-- Usually 82 of 83; the connection left out differs from version to version and from order to order. One version
-  closed all 83.
-- It is a real shortage of room in one pocket (two connections, one slot), not a price artefact, though
-  "no way found" is often price and not geometry: the cost ceiling and the rip price are both unbounded memories.
+- Whole in orders 1, 3 and 4 (cost 947, 924, 887; order 4 with less track and fewer vias than the designer's board),
+  82 of 83 in order 5, 81 in orders 2 and 6. Which connections are left out differs.
+- **So there is room for all of it at the widths the ladder allows**: each whole board has 1 to 3 connections at
+  0.15 mm. An earlier note here called it a real shortage in one pocket (two connections, one slot); the whole boards
+  refute that. Whether there is room with every connection at its class's width is not known. What fails in the other
+  orders is the negotiation: they narrow connections too and still leave one or two out. "No way found" is often
+  price and not geometry: the cost ceiling and the rip price are both unbounded memories.
 - An experiment that widened a quarrel to its walls reached 83. Its own finding: a way that pushes a wire out still
   pays for that wire's room, so walls are never pushed at the dear price. That is a base-definition fix to try
   first.
@@ -119,3 +153,8 @@ Results on private boards are left out: everything below can be repeated with th
 11. **Routed layers still refused as a base**: 11 of the 171 above (short pieces, or 2 to 5 places too full). The
     one looked at breaks no rule of the kernel, and the sketch's own drawing of a
     0.5 mm wire comes out up to 0.08 mm short. `route` stops on such a layer and `complete` leaves it alone.
+12. **Say why a connection is left out.** One that has no way even alone, against only the copper that does not move,
+    is enclosed by it: a fault of the board, which no order and no negotiation can mend, and the copper that encloses
+    it can be named. One that has a way alone is the router's failure. Today both read "no way found".
+13. **The benchmark's scripts know one order a run**: `judge_fetched.sh` judges a board once for each tag, so an array of
+    several orders has to be sorted by order first.
