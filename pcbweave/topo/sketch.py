@@ -929,9 +929,14 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
             total += price(sk, ("cut", (u, v)), short)
         return total
 
+    stood = {}
+
     def stand(li, site):
         """(the cheapest region for a via at the site on a layer its wire does not use, that price)."""
-        return min(((squeeze(li, site, r), r) for r in regions(li, drills[site][1][li])), key=lambda x: x[0])[::-1]
+        if (li, site) not in stood:
+            stood[(li, site)] = min(((squeeze(li, site, r), r) for r in regions(li, drills[site][1][li])),
+                                    key=lambda x: x[0])[::-1]
+        return stood[(li, site)]
 
     # a lower bound on what is left: the straight distance to the box round the target obstacles' sides (a change
     # of layer moves nothing, so the bound holds through every layer)
@@ -952,6 +957,13 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
         return math.hypot(max(box[0] - pt[0], 0.0, pt[0] - box[2]), max(box[1] - pt[1], 0.0, pt[1] - box[3]))
 
     heap, best, back, n = [], {}, {}, 0
+
+    def useless(state, cost):
+        """Is a way to this state of no use once it costs this much: is one known that costs no more? Asked before
+        the room on the way is priced: prices only add. (That a whole way is known for less is no reason to drop
+        one: a state may be reached at more than one point, so the cheaper way to it can be the one farther from the
+        end, and dropping that one lets in another that it stood in front of.)"""
+        return cost >= best.get(state, math.inf)
 
     def joined(li, e, stored, t2):
         """The ways on from side e, crossed at `stored` into triangle t2, with a wire of the net that crosses e
@@ -994,7 +1006,7 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
 
     def reach(state, cost, record):
         nonlocal n
-        if cost < best.get(state, math.inf):
+        if not useless(state, cost):
             best[state] = cost
             back[state] = record
             n += 1
@@ -1026,8 +1038,12 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
             for li in range(len(sketches)):
                 if li == came:
                     continue
+                open_ = [region for region in regions(li, where[li])
+                         if not useless(("in", li, where[li], region, None, (site,)), d)]
+                if not open_:
+                    continue
                 rest = sum(stand(lk, site)[1] for lk in range(len(sketches)) if lk != came and lk != li)
-                for region in regions(li, where[li]):
+                for region in open_:
                     reach(("in", li, where[li], region, None, (site,)), d + rest + squeeze(li, site, region),
                           (state, None, None, at))
             continue
@@ -1040,8 +1056,9 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
         for site in sites_in[li].get(t, ()):                # stop here and drill
             if drilled_yet != (site,):                      # (not straight back down the hole it came up by)
                 at = drills[site][0]
-                reach(("drill", site, li), d + math.hypot(at[0] - here[0], at[1] - here[1]) + VIA_COST
-                      + dear.get(site, 0.0) + squeeze(li, site, region), (state, None, None, at))
+                cost = d + math.hypot(at[0] - here[0], at[1] - here[1]) + VIA_COST + dear.get(site, 0.0)
+                if not useless(("drill", site, li), cost):
+                    reach(("drill", site, li), cost + squeeze(li, site, region), (state, None, None, at))
         for x in range(3):                                  # leave through side x
             if x == entry:
                 continue
@@ -1054,11 +1071,24 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
             stored = q if u < v else total - q
             pt = sk._point(u, v, q, total)
             cost = d + math.hypot(pt[0] - here[0], pt[1] - here[1]) + sk.blocked.get(sk.block_key(net, e), 0.0)
+            t2, pushed = M.side.get((v, u)), None
+            ends_here = e in M.constrained and e in goal[li] and not inside
+            if ends_here:
+                nxt = ("end", li, e, stored)
+            elif t2 is None:
+                continue
+            else:
+                i2 = next(j for j in range(3) if t2[j] == v and t2[(j + 1) % 3] == u)
+                region2 = sk._region(t2, i2, total - q, bands_of(li, t2)) if L.is_free(t2) else (CENTRE, 0)
+                nxt = ("in", li, t2, region2, i2, bool(drilled_yet))
+            # (beside a wire of the net that goes on to target copper the way may end from here: `joined`)
+            if useless(nxt, cost) and (ends_here or not trunks[li]):
+                continue
             if entry is not None and not inside:
                 # the corner this wire passes round here, and its place among the wires round it
                 c = {(0, 1): 1, (1, 2): 2, (0, 2): 0}[(min(entry, x), max(entry, x))]
                 kband = region[1] if region[0] == c else len(bands[c])
-                short = sk.corner_short(t, c, bands[c][:kband] + [probe] + bands[c][kband:])
+                short = 0.0 if key(t[(c + 1) % 3], t[(c + 2) % 3]) not in M.constrained else sk.corner_short(t, c, bands[c][:kband] + [probe] + bands[c][kband:])
                 if short > ROOM_EPS and sk.corner_short(t, c, [probe], exits=False) > ROOM_EPS:
                     continue                                # (no room for it even alone, between the copper that
                                                             # does not move: no price buys that)
@@ -1068,15 +1098,11 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
                 if more is None:
                     continue
                 cost += more
-            t2, pushed = M.side.get((v, u)), None
-            if e in M.constrained and e in goal[li] and not inside:
+            if ends_here:
                 if must_drill and not drilled_yet:
                     continue
                 cost += exit_price(li, e, stored)
-                nxt = ("end", li, e, stored)
             else:
-                if t2 is None:
-                    continue
                 if inside or not L.is_free(t2):
                     # into, through or out of a soft obstacle: its connection is ripped (paid on the way in)
                     owner = soft_owner(li, t2) if not L.is_free(t2) else None
@@ -1093,9 +1119,6 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
                     if short > ROOM_EPS and sk.side_short(e, [probe]) > ROOM_EPS:
                         continue                            # (as at a corner: not a place too full, no place)
                     cost += price(sk, ("side", e), short)
-                i2 = next(j for j in range(3) if t2[j] == v and t2[(j + 1) % 3] == u)
-                region2 = sk._region(t2, i2, total - q, bands_of(li, t2)) if L.is_free(t2) else (CENTRE, 0)
-                nxt = ("in", li, t2, region2, i2, bool(drilled_yet))
                 if L.is_free(t2) and not inside and not (must_drill and not drilled_yet):
                     for tail, more in joined(li, e, stored, t2):
                         reach(("end", li, e, stored, tuple(tail)), cost + more, (state, (e, stored), pushed, pt))

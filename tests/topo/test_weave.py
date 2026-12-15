@@ -369,3 +369,20 @@ def test_a_descent_told_what_is_new_first_tries_that_and_what_has_copper_in_its_
     w._move = lambda name, energy, slack, push: tried.append(name)
     w.descend(TOL, news={"B"})
     assert sorted(set(tried)) == ["B", "C"]
+
+
+def test_a_search_prices_room_only_on_ways_that_can_still_matter(monkeypatch):
+    """Work, counted: how often the room of a place is added up while three boards are woven and descended. A way to a
+    state already reached for less is dropped before its room is priced."""
+    asked, need = [0], Sketch._need
+
+    def counted(*args):
+        asked[0] += 1
+        return need(*args)
+    monkeypatch.setattr(Sketch, "_need", counted)
+    for seed in range(3):
+        sketches, conns, drills = pairs(seed)
+        w = Weave(sketches, conns, drills)
+        w.settle(TOL)
+        w.descend(TOL)
+    assert asked[0] < 70_000            # (measured: 65 thousand, 75 thousand when every way is priced)
