@@ -1,14 +1,15 @@
 """Command line of the router: the open connections of a snapshot, routed.
 
     pcbweave route SNAPSHOT.json -o OUT.json [--intent BOARD.toml] [--pad-clearance MM] [--order SEED]
-                                               [--trace TRACE.jsonl] [--ledger LEDGER.jsonl]
+                                               [--trace TRACE.jsonl] [--ledger LEDGER.jsonl] [--frames FOLDER]
 
 OUT.json: {"tracks": the tracks laid, "vias": the vias laid, "closed": connections closed per net, "open": the
 connections left open per net, "notes": what the router says of a net}. Progress goes to standard output.
 --intent gives the parts whose pads need more than the class clearance ([[rules.pad_clearance]]), --pad-clearance
 one value for every part; a part that has both keeps the larger.
 --order shuffles the order the connections are taken in (it means nothing: the spread over seeds is the chance in a
-result). --trace and --ledger write what the board is at each step of the run, to diagnose it (`topo.watch`)."""
+result). --trace and --ledger write what the board is at each step of the run, to diagnose it (`topo.watch`), and
+--frames the board itself at each step, to be played in ParaView (`topo.frames`)."""
 import argparse
 import json
 import sys
@@ -16,7 +17,7 @@ import time
 
 from .. import schemas
 from ..geometry import pad_clearances
-from . import watch
+from . import frames, watch
 from .route import route
 
 
@@ -41,12 +42,14 @@ def main(argv=None):
                                                     "(default: by name)")
     ap.add_argument("--trace", metavar="FILE", help="a line a step: how far from legal, what changed, states met again")
     ap.add_argument("--ledger", metavar="FILE", help="a line a negotiation round: each net's cost and the price it pays")
+    ap.add_argument("--frames", metavar="FOLDER", help="the board at each step, in this new folder, for ParaView (`topo.frames`)")
     a = ap.parse_args(argv)
     with open(a.snapshot) as f:
         snapshot = json.load(f)
     start = time.time()
     pads = _pads(snapshot, a.intent, a.pad_clearance)
-    watching = watch.both(a.trace and watch.Trace(a.trace), a.ledger and watch.Ledger(a.ledger))
+    watching = watch.both(a.trace and watch.Trace(a.trace), a.ledger and watch.Ledger(a.ledger),
+                          a.frames and frames.Frames(a.frames))
     done = route(snapshot, pads, lambda m: print("%7.0f s %s" % (time.time() - start, m), flush=True), watching, a.order)
     with open(a.out, "w") as f:
         json.dump({"tracks": [t for t in done["tracks"] if not t["locked"]], "vias": done["added_vias"],
