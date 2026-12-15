@@ -20,11 +20,14 @@ copper to copper, which is what a sketch routes. What is left to decide is where
 """
 from __future__ import annotations
 
+import heapq
 import math
+
+import numpy as np
 
 from ..geometry import Kernel
 from ..geometry.items import VIA
-from ..geometry.primitives import core_distance
+from ..geometry.primitives import core_distance, points_core
 from ..snapshot import r6, via_span
 from . import board, remesh, replay
 from .sketch import search
@@ -33,11 +36,31 @@ SITE_STEP = 0.25                # mm: pitch of the grid sites lie on (chosen: ha
 SITE_COUNT = 64                 # sites offered to one search (chosen: a site costs the search a price, not a
                                 # mesh, so several times the two dozen that fit when each was an obstacle; the
                                 # nearest are tried first and `barred` moves on)
+ROUGH = 1e-9                    # mm: more than a detour reckoned in arrays can differ from `_gap`'s (rounding of
+                                # coordinates of some hundred mm: about 1e-13)
 
 
 def _gap(at, items):
     """From a point to the nearest copper of `items`."""
     return min(max(0.0, core_distance("point", at, it.core_kind, it.core) - it.radius) for it in items)
+
+
+def _by_detour(grid, source, targets):
+    """The grid's points by the detour through them (`_gap` from the source and `_gap` to the targets; equal ones by
+    their coordinates), one at a time: a caller that stops early has paid for the points it saw. All the detours are
+    reckoned at once in arrays, which may differ from `_gap`'s in the last digits: they only say how far `_gap` itself
+    must have been asked before the next point is certain."""
+    px, py = np.array([p[0] for p in grid]), np.array([p[1] for p in grid])
+    rough = sum(np.minimum.reduce([np.maximum(0.0, points_core(px, py, it.core_kind, it.core) - it.radius)
+                                   for it in items]) for items in (source, targets))
+    order = np.argsort(rough)
+    ready, n = [], 0
+    while ready or n < len(order):
+        while n < len(order) and (not ready or rough[order[n]] - ROUGH <= ready[0][0]):
+            p = grid[order[n]]
+            heapq.heappush(ready, (_gap(p, source) + _gap(p, targets), p))
+            n += 1
+        yield heapq.heappop(ready)[1]
 
 
 def still(snapshot, pad_clearance=None):
@@ -63,7 +86,7 @@ def sites(snapshot, net, source, targets, pad_clearance=None, barred=(), kernel=
             for i in range(math.ceil(min(xs) / SITE_STEP), math.floor(max(xs) / SITE_STEP) + 1)]
     out = [tuple(p) for p in barred]
     n = len(out)
-    for _, at in sorted((_gap(p, source) + _gap(p, targets), p) for p in grid):
+    for at in _by_detour(grid, source, targets):
         if len(out) - n == SITE_COUNT:
             break
         if all(math.dist(at, q) >= apart for q in out) and kernel.via_legal(at, via_type, net) \
