@@ -6,6 +6,9 @@ import numpy as np
 
 from pcbweave.geometry.primitives import points_core
 from pcbweave.topo import via
+from tests.geometry.conftest import track
+from tests.geometry.conftest import via as drilled
+from tests.topo.test_complete import board
 
 ITEMS = {
     "point": SimpleNamespace(core_kind="point", core=(3.1, 4.2), radius=0.4),
@@ -50,3 +53,17 @@ def test_a_caller_that_stops_early_pays_for_the_places_it_saw(monkeypatch):
     for _ in range(10):
         next(places)
     assert asked[0] < len(GRID) / 4             # (the sort of all of them asked 2 * len(GRID) times)
+
+
+def test_a_place_ruled_out_in_arrays_is_one_the_kernel_refuses():
+    """Never a place the kernel allows, on a board with pads, tracks and vias of its own net and another's."""
+    b = board([track("A", "F.Cu", (4, 5), (16, 9)), track("B", "F.Cu", (4, 15), (16, 12))], {},
+              A1=(4, 5, "A"), A2=(16, 9, "A"), B1=(4, 15, "B"), B2=(16, 12, "B"), A3=(10, 14, "A"))
+    b["vias"] = [drilled("A", (10, 4)), drilled("B", (6, 10))]
+    kernel = via.still(b)
+    via_type = kernel.rules.classes[kernel.rules.net_class("B")]["via_type"]
+    grid = [(i * via.SITE_STEP, j * via.SITE_STEP) for j in range(81) for i in range(81)]
+    shut = via._shut(kernel, grid, via_type, "B")
+    said = {p: kernel.via(p, via_type, "B") for p in grid}
+    near = {p for p, v in said.items() if any(x.rule == "clearance" and x.margin < -2.0 * via.SURELY for x in v.violations)}
+    assert near and near <= shut <= {p for p, v in said.items() if not v.legal}

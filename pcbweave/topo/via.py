@@ -38,6 +38,8 @@ SITE_COUNT = 64                 # sites offered to one search (chosen: a site co
                                 # nearest are tried first and `barred` moves on)
 ROUGH = 1e-9                    # mm: more than a detour reckoned in arrays can differ from `_gap`'s (rounding of
                                 # coordinates of some hundred mm: about 1e-13)
+SURELY = 1e-5                   # mm: a via this much too near copper is too near for the kernel as well (which rounds a
+                                # margin to 1e-6 mm and lets GEOM_EPS pass)
 
 
 def _gap(at, items):
@@ -63,6 +65,25 @@ def _by_detour(grid, source, targets):
         yield heapq.heappop(ready)[1]
 
 
+def _shut(kernel, grid, via_type, net):
+    """The grid's points where a via of `net` certainly breaks its clearance to copper of another net: all of them
+    reckoned at once in arrays, SURELY on the safe side. The kernel judges every other point (`Kernel.via_legal` is
+    the rule; this only saves asking it where the answer is no doubt)."""
+    R = kernel.rules
+    r, _, span, _ = kernel.board.via_geometry(via_type)
+    px, py = np.array([p[0] for p in grid]), np.array([p[1] for p in grid])
+    shut = np.zeros(len(grid), dtype=bool)
+    for it in kernel.board.copper:
+        on = [name for name in span if name in it.layers]
+        if not on or it.net == net:
+            continue
+        reach = r + it.radius + min(R.pair(R.clearance(net), it.against(name, True)) for name in on) - SURELY
+        x0, y0, x1, y1 = it.bbox            # (of the copper, its radius included)
+        near = np.flatnonzero((px > x0 - reach) & (px < x1 + reach) & (py > y0 - reach) & (py < y1 + reach))
+        shut[near] |= points_core(px[near], py[near], it.core_kind, it.core) < reach
+    return {p for p, no in zip(grid, shut) if no}
+
+
 def still(snapshot, pad_clearance=None):
     """The kernel `sites` judges a via by: the copper that does not move, under the rules our steps promise."""
     return Kernel(dict(snapshot, tracks=[t for t in snapshot["tracks"] if t["locked"]]), copper="all", rule_set="plan",
@@ -86,7 +107,8 @@ def sites(snapshot, net, source, targets, pad_clearance=None, barred=(), kernel=
             for i in range(math.ceil(min(xs) / SITE_STEP), math.floor(max(xs) / SITE_STEP) + 1)]
     out = [tuple(p) for p in barred]
     n = len(out)
-    for at in _by_detour(grid, source, targets):
+    shut = _shut(kernel, grid, via_type, net)
+    for at in _by_detour([p for p in grid if p not in shut], source, targets):
         if len(out) - n == SITE_COUNT:
             break
         if all(math.dist(at, q) >= apart for q in out) and kernel.via_legal(at, via_type, net) \
