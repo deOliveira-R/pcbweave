@@ -439,12 +439,14 @@ def draw(sketch, drawn=None):
     - A wire's arc round a point reaches beyond the triangles at that point, to wires that cross no side there
       and so have no disc for it. Such a wire, when it comes nearer the arc than the two may be, gets the disc:
       the arc's point, the arc's radius and their pitch (a wire pushes the next one out, as rubber bands do).
-      The point where a wire comes out of its copper pushes in the same way, and so does copper of another net
-      at the point a piece comes too near it. Whether there is room for a push is a cut the sketch does not
+      The points where a wire comes out of its copper and where it ends push in the same way, and so does copper of
+      another net at the point a piece comes too near it. Whether there is room for a push is a cut the sketch does not
       check yet."""
     L = sketch.layer
     apart = {}                          # (wire id, point) -> the wire's drawn distance from its own copper's point
-    pushed = {}                         # wire id -> {point: (crossing, centre, radius, hand)}: discs from other wires
+    pushed = {}                         # wire id -> {point: (first crossing, last, centre, radius, hand)}: discs from
+                                        # other wires, for the stretch of the wire between those crossings: the piece
+                                        # that came too near (where on it the next line passes the disc is not known)
     joins = sketch.joins()
     drawn = drawn or Drawn()
     for _ in range(PASSES):
@@ -487,8 +489,8 @@ def draw(sketch, drawn=None):
                             seen.add((b, k))
                             hand = 1 if (p1[0] - p0[0]) * (c[1] - p0[1]) - (p1[1] - p0[1]) * (c[0] - p0[0]) > 0.0 else -1
                             old = pushed.setdefault(b, {}).get(c)
-                            if old is None or old[2] < r + pitch - FIT:
-                                pushed[b][c] = ((marks[b][k] + marks[b][k + 1]) / 2.0, c, r + pitch, hand)
+                            if old is None or old[3] < r + pitch - FIT:
+                                pushed[b][c] = (marks[b][k], marks[b][k + 1], c, r + pitch, hand)
                                 changed = True
         # copper of another net pushes too: the point of it a piece comes too near is a disc for that wire
         for b, k, at, need in obstacle_hits(sketch, lines, -FIT, drawn.walls, drawn.hits):
@@ -496,8 +498,8 @@ def draw(sketch, drawn=None):
             p0, p1 = lines[b][k], lines[b][k + 1]
             hand = 1 if (p1[0] - p0[0]) * (at[1] - p0[1]) - (p1[1] - p0[1]) * (at[0] - p0[0]) > 0.0 else -1
             old = pushed.setdefault(b, {}).get(at)
-            if old is None or old[2] < need - FIT:
-                pushed[b][at] = ((marks[b][k] + marks[b][k + 1]) / 2.0, at, need, hand)
+            if old is None or old[3] < need - FIT:
+                pushed[b][at] = (marks[b][k], marks[b][k + 1], at, need, hand)
                 changed = True
         if not changed:
             break
@@ -603,9 +605,11 @@ def _draw(sketch, joins, apart, pushed, drawn):
             pulled = drawn.pulls[ask] = _pull(L, *ask)
         line, short, found, along, outs, between = pulled
         tight += short
-        # where the wire comes out of its copper it pushes like an arc of no radius, all the way round
+        # where the wire comes out of its copper, and where it ends in it (its round end stands out of copper that
+        # is narrower than the wire), it pushes like an arc of no radius, all the way round
         outside[w.id] = [outs[0], *between, outs[1]]               # the part of the wire off its own copper
-        arcs[w.id] = [*found, (outs[0], 0.0, 1, 0.0, 2.0 * math.pi, 0), (outs[1], 0.0, 1, 0.0, 2.0 * math.pi, last)]
+        arcs[w.id] = found + [(p, 0.0, 1, 0.0, 2.0 * math.pi, i) for p, i in
+                              ((outs[0], 0), (outs[1], last), (line[0], 0), (line[-1], last))]
         lines[w.id] = list(line)
         every[w.id] = along
     return lines, tight, arcs, every, outside
@@ -716,7 +720,7 @@ def _pull(L, width, sides, tees, shapes, pushes):
             else:
                 run.append([i, i, c, r + more, hand, v, rnd[3]])
     discs = sorted([tuple(d[:6]) + (d[6][0],) for run in runs.values() for d in run]
-                   + [(g, g, c, r, hand, None, 0.0) for g, c, r, hand in pushes], key=lambda d: d[:5])
+                   + [(g, h, c, r, hand, None, 0.0) for g, h, c, r, hand in pushes], key=lambda d: d[:5])
     on = []
     for _, i, side in corners:
         if 0 < i < last:

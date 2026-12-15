@@ -97,3 +97,23 @@ def test_wires_of_one_net_that_lie_on_each_other_take_the_room_of_the_widest_of_
         at = _offsets(pair + [other], first)
         assert at[0] == at[1] == pytest.approx(0.15 + 0.15)
         assert at[2] == pytest.approx(at[0] + 0.15 + 0.15 + 0.05)
+
+
+def test_a_wire_passes_the_round_end_of_a_wider_wire_that_stands_out_of_its_copper():
+    """A wire wider than the stub it ends on: its round end is copper beyond the stub's, and the wire of another net
+    that passes the stub's tip keeps its distance from that."""
+    from pcbweave.topo.board import polygon
+    from pcbweave.topo.follow import follow
+    from pcbweave.topo.layer import Layer, Obstacle
+    from pcbweave.topo.sketch import Sketch
+    wide, narrow, tip = 0.5, 0.2, (4.0, 5.0)
+    stub = Obstacle(polygon("segment", (tip, (2.0, 5.0)), narrow / 2.0), "n", C, core=[tip, (2.0, 5.0)],
+                    grow=narrow / 2.0)
+    # n leaves the tip downwards; m comes over the stub and turns down round its tip, outside n
+    obs = [stub, pad(4.0, 1.5, "n"), pad(2.0, 6.2, "m"), pad(7.0, 3.0, "m")]
+    sk = Sketch(Layer(obs, BOARD, edge_clearance=C))
+    conns = {"n": ("n", wide, C, [0], [1]), "m": ("m", W, C, [2], [3])}
+    ways = {"n": [tip, (4.0, 1.5)], "m": [(2.0, 6.2), (4.6, 6.0), (7.0, 3.0)]}
+    assert follow(sk, conns, ways) == ([], [])
+    assert not sk.overfull()
+    assert shortfalls(sk, draw(sk)[0]) == []
