@@ -1,0 +1,20 @@
+hard laptimer58_Chickadee
+hard induction-hob_temperature-sender
+hard uedaino_uedaino
+hard data-manager_data-manager
+hard kitspace_f-91w
+hard RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD_negative
+hard ozinverter_ozinverterkicad
+hard Brushless_ESC_Brushless_ESC
+hard RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD
+hard TOBS_HybridChargeController
+medium maytal_Maytal
+medium ottawa-badges-2016_ottawa-badge-tagger-2016
+medium sensorboard_DiffIR
+medium MOD-MPU9150_mod-mpu9150
+medium ATtiny461Breakout_ATTiny461DevBoard
+medium NiMH-Charger_NiMH Charger
+medium raspberrypi-3-usb-hub_usb_hub
+medium kicad-workshop_fancyboard
+medium mavbridge_mavbridge
+medium cat-trainer_teensy_base_pcb

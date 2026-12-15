@@ -72,6 +72,9 @@ pcbweave bench route JOB                                # anywhere: JOB/out.json
 pcbweave bench judge JOB                                # needs KiCad: connections left open, errors beyond the reference's own
 ```
 
+[bench/README.md](bench/README.md) has the scripts that do this for a list of public boards, here or on a job
+queue, and the regression set of twenty.
+
 Start with [docs/CONTRACTS.md](docs/CONTRACTS.md): every file format, the coordinate frame (with a worked
 example), the check interface and the fixtures.
 
@@ -86,6 +89,7 @@ example), the check interface and the fixtures.
 - `pcbweave/templates/`: fan-out templates (one JSON file each).
 - `pcbweave/tech/`, `pcbweave/mcu/`: the technology files and MCU pin files (package data; `PCBWEAVE_TECH_DIR` names
   another technology folder).
+- `bench/`: the benchmark's board lists and scripts (not part of the package).
 - `fixtures/`: two real boards with their names taken out, and tiny synthetic boards (`fixtures/README.md`). The
   tests read only these.
 

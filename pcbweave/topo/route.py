@@ -83,7 +83,7 @@ class _Make:
                          (NEW_VIA, self.serial[0]), core=[tuple(xy)], grow=ob.grow) for ob in self.shapes]
 
 
-def route(snapshot, pad_clearance=None, log=None):
+def route(snapshot, pad_clearance=None, log=None, watch=None):
     fixed, problems, ways, clusters = replay.split(snapshot, pad_clearance)
     kernel = Kernel(fixed, copper="all", pad_clearance=pad_clearance)
     R = kernel.rules
@@ -169,6 +169,12 @@ def route(snapshot, pad_clearance=None, log=None):
     if log:
         log("%d connections, %d open; %d may drill" % (len(conns), len(opens), len(drill)))
     w = Weave(sketches, conns, drill, log)
+    if watch:                           # (every step the Weave reports is shown to the watcher: `topo.watch`)
+        def step(message):
+            if log:
+                log(message)
+            watch(w, message)
+        w.log = step
 
     def settle():
         """`Weave.settle`; then what is not legal when the negotiation ends comes out, until the sketches are."""

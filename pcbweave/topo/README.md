@@ -23,6 +23,9 @@ wires: they are not cut, they pass round it (see "Vias").
 | `via` | Where an open connection changes layer: the sites, the way through all the layers, the region each via stands in |
 | `complete` | A routed board finished: each open connection offered on a followed base, then through new vias, the router's copper kept wherever it stays legal |
 | `follow` | A wire laid along a line already drawn (a router's track): an exact walk through the mesh. A finished board is taken over in seconds, with nothing to decide |
+| `weave` | All the connections of a board negotiated together through all its layers: a connection is wires on one or more layers and the vias between them, ripped and put back whole; then the descent (each connection sought again while the board gets cheaper) and the closing of what was left out |
+| `route` | A snapshot's open connections routed whole (`pcbweave route`): the layers as sketches, the connections of each net, the negotiation, the width ladder for what finds no way, the copper drawn |
+| `watch` | The records of a run for diagnosing it: where the board stands at every step (`Trace`) and what each net costs and pays in every round (`Ledger`); `pcbweave route --trace FILE --ledger FILE` |
 
 ```
 kernel = Kernel(fixed_snapshot, copper="all", pad_clearance=pc)

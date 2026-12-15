@@ -1,0 +1,5 @@
+medium cat-trainer_teensy_base_pcb
+medium mavbridge_mavbridge
+medium ottawa-badges-2016_ottawa-badge-tagger-2016
+hard kitspace_f-91w
+hard RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD

@@ -1,7 +1,7 @@
 """Command line of the benchmark: a routed board as a routing job (see the package's own description).
 
     pcbweave bench prepare REFERENCE.kicad_pcb JOB     needs KiCad; REFERENCE in KiCad 5 format; JOB a new folder
-    pcbweave bench route JOB [--mask]                  anywhere
+    pcbweave bench route JOB [--mask] [--watch]        anywhere
     pcbweave bench judge JOB                           needs KiCad
 """
 import argparse
@@ -22,11 +22,12 @@ def main(argv=None):
     r = sub.add_parser("route", help="route the job's bare board")
     r.add_argument("job")
     r.add_argument("--mask", action="store_true", help="keep other nets' copper out of the pads' mask openings")
+    r.add_argument("--watch", action="store_true", help="the run's records too: trace.jsonl and ledger.jsonl")
     j = sub.add_parser("judge", help="KiCad's check of the routed board beside the reference's")
     j.add_argument("job")
     a = ap.parse_args(argv)
     if a.cmd == "route":
-        return route(a.job, a.mask)
+        return route(a.job, a.mask, a.watch)
     print(json.dumps(prepare(a.reference, a.job, a.margins) if a.cmd == "prepare" else judge(a.job), indent=1))
     return 0
 

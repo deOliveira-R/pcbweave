@@ -1,14 +1,16 @@
 """Command line of the router: the open connections of a snapshot, routed.
 
-    pcbweave route SNAPSHOT.json -o OUT.json [--pad-clearance MM]
+    pcbweave route SNAPSHOT.json -o OUT.json [--pad-clearance MM] [--trace TRACE.jsonl] [--ledger LEDGER.jsonl]
 
 OUT.json: {"tracks": the tracks laid, "vias": the vias laid, "closed": connections closed per net, "open": the
-connections left open per net, "notes": what the router says of a net}. Progress goes to standard output."""
+connections left open per net, "notes": what the router says of a net}. Progress goes to standard output.
+--trace and --ledger write what the board is at each step of the run, to diagnose it (`topo.watch`)."""
 import argparse
 import json
 import sys
 import time
 
+from . import watch
 from .route import route
 
 
@@ -19,12 +21,15 @@ def main(argv=None):
     ap.add_argument("--pad-clearance", type=float, metavar="MM",
                     help="other nets' copper keeps this far from every pad where the class clearance is less "
                          "(a solder-mask opening wider than the clearance)")
+    ap.add_argument("--trace", metavar="FILE", help="a line a step: how far from legal, what changed, states met again")
+    ap.add_argument("--ledger", metavar="FILE", help="a line a negotiation round: each net's cost and the price it pays")
     a = ap.parse_args(argv)
     with open(a.snapshot) as f:
         snapshot = json.load(f)
     start = time.time()
     pads = {ref: a.pad_clearance for ref in snapshot["parts"]} if a.pad_clearance else None
-    done = route(snapshot, pads, lambda m: print("%7.0f s %s" % (time.time() - start, m), flush=True))
+    watching = watch.both(a.trace and watch.Trace(a.trace), a.ledger and watch.Ledger(a.ledger))
+    done = route(snapshot, pads, lambda m: print("%7.0f s %s" % (time.time() - start, m), flush=True), watching)
     with open(a.out, "w") as f:
         json.dump({"tracks": [t for t in done["tracks"] if not t["locked"]], "vias": done["added_vias"],
                    "closed": done["closed"], "open": done.get("open", {}), "notes": done["notes"]}, f)

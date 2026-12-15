@@ -1,0 +1,53 @@
+# The benchmark: public boards routed again, beside their designers' routing
+
+`pcbweave bench` makes one routed board into a routing job, routes it and has KiCad judge the result beside the
+designer's own routing (see the main README). The scripts here do that for a list of boards, on this machine or as
+an array of tasks on a job queue. The boards are third-party work and are not in this repository.
+
+## The boards
+
+The lists name boards of [PCBench](https://github.com/PCBench/PCBench) (MIT; the lists were made at its commit
+`dec3be7`): `PCBs/NAME/processed.kicad_pcb`, routed boards in KiCad 5 format. Clone it anywhere and pass its `PCBs`
+folder as BOARDS.
+
+- `lists/twenty.txt`: the regression set, twenty boards (lines: TIER NAME). Nineteen route whole every time and take
+  seconds to minutes; `kitspace_f-91w` is the hard one (one connection is usually left open) and takes most of an hour.
+- `lists/mask.txt`: five of them, for runs with `--mask` (other nets' copper kept out of the pads' solder-mask
+  openings).
+
+These boards were used while the router was built: a run of them is a regression check, not a test on unseen boards.
+
+## The scripts
+
+Every job is a new folder `WORK/NAME/TAG`; nothing is overwritten, so each run takes a new tag. `PCBWEAVE` names the
+command where it is not on the path.
+
+| Script | Needs KiCad | What it does |
+|---|---|---|
+| `prepare_list.sh LIST BOARDS WORK TAG [DATASET]` | yes | every board of the list prepared as a job; DATASET gets the part of each job a router needs (to send to another machine) |
+| `route_list.sh LIST WORK PREP_TAG RUN_TAG [N] [-- ROUTE ARGUMENTS]` | to judge | each prepared job copied, routed here N at a time and judged; a line a board |
+| `route_task.sh DATASET [ROUTE ARGUMENTS]` | no | one task of an array on a job queue: the `JOB_TASK`-th job of DATASET routed under `JOB_OUT` |
+| `judge_fetched.sh FETCHED WORK PREP_TAG RUN_TAG` | yes | what the array brought back (`FETCHED/tN/NAME/`) judged here; a line a board |
+| `line.py JOB` | no | the line of one judged job |
+
+```
+bench/prepare_list.sh bench/lists/twenty.txt PCBench/PCBs WORK p1 DATASET
+bench/route_list.sh bench/lists/twenty.txt WORK p1 r1 4
+bench/route_list.sh bench/lists/mask.txt WORK p1 m1 4 -- --mask
+```
+
+A line reads: connections closed of all, what KiCad finds unconnected, the kinds of error the routed board has more
+of than the designer's board (by count), then track length and vias beside the designer's.
+
+`pcbweave bench route JOB --watch` also writes `trace.jsonl` and `ledger.jsonl`, the run's records for diagnosing
+it (`pcbweave/topo/watch.py`).
+
+## On a job queue
+
+`route_task.sh` assumes only what an array queue gives a task: its number in `JOB_TASK` (from 1) and a folder
+`JOB_OUT` that is brought back. The machine needs Python 3.13 and pcbweave installed at the commit under test, and
+the DATASET folder; it needs no KiCad. The router draws no random numbers and measures no time: every board routed both
+on a queue and on a laptop so far came out the same, copper for copper.
+
+Check that every task came back before judging: a machine that is lost returns nothing, and `judge_fetched.sh` only
+sees what is there.
