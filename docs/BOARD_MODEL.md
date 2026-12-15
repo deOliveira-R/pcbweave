@@ -66,9 +66,11 @@ Many drawings have the same mathematical board. `follow` forgets which of them i
 They are what "the two descriptions understand each other" means. Each becomes a test that runs on the fixtures, on
 made-up boards, and on the benchmark.
 
-1. **Nothing decided is lost.** `follow(draw(S)) = S`: the same wires, the same sides, the same order on every side.
-   *Risk*: a drawn wire may leave a round pad by the short side next to the one S names. Then the law holds up to the
-   choice of end side, and has to say so.
+1. **Nothing decided is lost.** The drawing of S passes all copper of other nets, and every rim, on the side S says.
+   *Holds today* (`topo.laws.strays`): on made-up boards with vias and branches, and on 2,010 wires of four benchmark
+   boards late in their runs. It is not `follow(draw(S)) = S` list for list: in about half of the wires the line leaves
+   its pad by another side than S names, or crosses a pad of its own net, where a wire may lie. S names more than it
+   decides there. A branch is drawn only as far as the wire it joins, and is judged together with that wire.
 2. **Drawing only tightens.** For a legal drawing D, `draw(follow(D))` has the same wires in the same ways, is legal,
    and is no longer than D (up to the arc's sag and the surplus on the clearances, both named constants).
    *Not true today* for every board: see law 4.
@@ -77,14 +79,14 @@ made-up boards, and on the benchmark.
 4. **Legal copper has room.** If D is legal, `follow(D)` is short on no cut. *Not true today* for every board: it held on
    264 layers of one project's boards, and 11 of 171 layers of another set are refused, for pieces drawn short or 2 to
    5 places too full (ROUTER_NOTES, open item 11). Those 11 are the first cases to understand.
-5. **A trial undone leaves nothing.** After a trial is rolled back, everything a decision can read is equal to what it
+5. **A trial undone leaves nothing.** *Holds today* (`topo.laws.state`; 180 refused trials on three benchmark boards).
+   After a trial is rolled back, everything a decision can read is equal to what it
    was, bit for bit: meshes, obstacles, wires, prices, vias, the count of rips. (Only memories of work done may differ.
    Taking a via out with `uproot` is a move and not an undoing: the wires are the lines they were, the numbers of the
    points are not.)
 
-Following a line is tested on small cases today; the laws themselves are not tested on whole boards. Where a law fails on a real board, the failure is
-written here with its cause before the core is built on it. Known limits to settle: wires of one net that lie on each other
-(a tee), and wires that share the side of copper they end on.
+Laws 1 and 5 have tests (`tests/topo/test_laws.py`); 2, 3 and 4 do not yet. Where a law fails on a real board, the failure is
+written here with its cause before the core is built on it. 
 
 **The judge does not change**: the geometry kernel and KiCad decide whether copper is legal, not the model.
 
@@ -199,7 +201,8 @@ measured to be good enough.
 
 ## 9. Open questions
 
-- Does law 1 hold for tees and for wires that share an end side, or does `follow` need the state's order as a hint?
+- S names the side of its own copper a wire ends on, and the drawing is free to take another. Should the model leave it open?
+  Then the same board would have one description where it now has several.
 - Which cuts are enough for law 3, and can they be listed from the mesh instead of found by drawings?
 - The drawing uses sines, cosines and arc tangents, which differ in the last bit between machines' libraries. The copper
   has been the same on every machine compared so far; the core needs one implementation that keeps it so. First choice: the same library functions Python itself calls, so that nothing
