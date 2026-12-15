@@ -100,6 +100,11 @@ no text inside: names of nets and connections are numbered once, at the border.
   to the last bit, and a replay of 159 searches of one board gives the same ways, costs and number of steps.
 - **Order is part of the state.** Where the Python walks a dict in the order things were put in and the result
   depends on it, the table keeps that order explicitly. No hash table's own order ever reaches a decision.
+- **Rows are used again.** Today a point of a via that was taken out keeps its number for good: late in a run of the
+  slowest board the mesh had 169,000 points for 10,000 triangles, and every copy of the board carried them. But numbers
+  decide things (a side runs from its smaller number, a triangle starts at its smallest), so a point that takes an old
+  number can change a tie and with it the copper. First build: the same numbers as Python, and undo that does not copy.
+  Using rows again is a change of its own, judged as one.
 - **Python reads, it does not write.** It gets a frozen, read-only state as numpy arrays. A live view of tables that are
   being changed is not offered: it could see half a move.
 
@@ -139,7 +144,8 @@ order one core would take them.
   notes the triangles and prices it read, and its result stands if none of them has changed when its turn comes. What this
   gains is not known and is measured before it is built.
 - **How copies stay equal.** Every worker has a whole board of its own and plays the journal of the kept moves.
-  Nothing that changes is shared, so there are no locks.
+  Nothing that changes is shared, so there are no locks. A board is about 0.3 to 2 MB as tables (reckoned from the rows
+  of three benchmark boards; about 9 MB late in the slowest one's run, nearly all of it points no longer in use).
 
 Two moves made at once on one shared board are left out on purpose: the result would depend on which came first.
 
@@ -172,6 +178,5 @@ Linux (x86-64) have to install on a clean machine before this reaches the main b
 
 - Does law 1 hold for tees and for wires that share an end side, or does `follow` need the state's order as a hint?
 - Which cuts are enough for law 3, and can they be listed from the mesh instead of found by drawings?
-- How large is a board's state, and so what does a worker's copy cost?
 - The drawing uses sines, cosines and arc tangents, which differ in the last bit between machines' libraries. The copper
   has been the same on every machine compared so far; the core needs one implementation that keeps it so.
