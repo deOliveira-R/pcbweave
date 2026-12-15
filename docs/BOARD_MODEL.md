@@ -76,12 +76,15 @@ made-up boards, and on the benchmark.
    Holds on made-up boards as the router leaves them; *not true today* for every board: see law 4.
 3. **Room means copper.** If no cut of S is short, `draw(S)` is legal. *Not true today* for the cuts that are not asked. Every
    drawing that breaks it is recorded with the cut that was missing; the count is a measure of the model. On 40 made-up
-   boards 13 of 106 drawings with room in every place asked fell short. In the two looked at, two wires pass between a pad
-   and the board's edge where there is room for one. The cut that is too full goes from the pad's corner to the middle of
-   the edge, across several triangles, and the sketch asks only for the cuts between two mesh points and, inside one
-   triangle, from a corner to the wall opposite. In the 120 benchmark runs (before the two mendings under law 4) 557 short
-   places were at a cut the router knows how to find and 4,738, in 45 of the runs, at none: there it only makes the
-   neighbourhood dearer. How many of those are cuts to the middle of a wall is not known yet.
+   boards 13 of 106 drawings with room in every place asked fell short. In 12 of them a cut from the corner of a pad to the
+   middle of the board's edge, across several triangles, is too full (two wires where there is room for one); the sketch
+   asks only for the cuts between two mesh points and, inside one triangle, from a corner to the wall opposite. Such cuts
+   explain 166 of the 236 short places no known cut did.
+   Real boards are different. In the 120 benchmark runs, before any of the mendings here, 557 short places were at a cut the
+   router knows how to find and 4,738, in 45 of the runs, at none; there it only makes the neighbourhood dearer. On the two
+   boards with most of them (one order) the cut to a wall explained 8 of 203. Most on the first were the drawing's fault: a
+   push was kept for the first piece that came too near and not for the next (*mended*: 123 places fell to 12). On the
+   second, 18 of 80 are cuts between two points further apart than the router looks, and 54 are not explained.
 4. **Legal copper has room.** If D is legal, `follow(D)` is short on no cut. *Not true today* for every board: it held on
    264 layers of one project's boards, and 11 of 171 layers of another set are refused, for pieces drawn short or 2 to
    5 places too full (ROUTER_NOTES, open item 11). The 11, looked at one by one:

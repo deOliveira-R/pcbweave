@@ -446,7 +446,7 @@ def draw(sketch, drawn=None):
     apart = {}                          # (wire id, point) -> the wire's drawn distance from its own copper's point
     pushed = {}                         # wire id -> {point: (first crossing, last, centre, radius, hand)}: discs from
                                         # other wires, for the stretch of the wire between those crossings: the piece
-                                        # that came too near (where on it the next line passes the disc is not known)
+                                        # or pieces that came too near (where on it the next line passes the disc is not known)
     joins = sketch.joins()
     drawn = drawn or Drawn()
     for _ in range(PASSES):
@@ -491,6 +491,10 @@ def draw(sketch, drawn=None):
                             old = pushed.setdefault(b, {}).get(c)
                             if old is None or old[3] < r + pitch - FIT:
                                 pushed[b][c] = (marks[b][k], marks[b][k + 1], c, r + pitch, hand)
+                                changed = True
+                            elif marks[b][k] < old[0] or marks[b][k + 1] > old[1]:
+                                # (another piece than the one the push was made for: it is for that one too)
+                                pushed[b][c] = (min(old[0], marks[b][k]), max(old[1], marks[b][k + 1]), *old[2:])
                                 changed = True
         # copper of another net pushes too: the point of it a piece comes too near is a disc for that wire
         for b, k, at, need in obstacle_hits(sketch, lines, -FIT, drawn.walls, drawn.hits):

@@ -117,3 +117,20 @@ def test_a_wire_passes_the_round_end_of_a_wider_wire_that_stands_out_of_its_copp
     assert follow(sk, conns, ways) == ([], [])
     assert not sk.overfull()
     assert shortfalls(sk, draw(sk)[0]) == []
+
+
+def test_a_push_holds_for_every_piece_that_comes_too_near():
+    """A wide wire ends on a small round pad and another bends round that end: the pieces of the bend come too near the
+    same point one after the other, as the line moves, and the push is for all of them."""
+    from pcbweave.topo.board import polygon
+    from pcbweave.topo.follow import follow
+    from pcbweave.topo.layer import Layer, Obstacle
+    from pcbweave.topo.sketch import Sketch
+    at, radius = (5.0, 5.0), 0.15
+    obs = [Obstacle(polygon("point", at, radius), "n", C, core=[at], grow=radius), pad(4.6, 2.2, "n"), pad(1.4, 7.1, "m"),
+           pad(5.7, 2.1, "m")]
+    sk = Sketch(Layer(obs, BOARD, edge_clearance=C))
+    conns = {"n": ("n", 0.5, C, [0], [1]), "m": ("m", 0.5, C, [2], [3])}
+    assert follow(sk, conns, {"n": [at, (4.6, 2.2)], "m": [(1.4, 7.1), (6.0, 6.0), (5.7, 2.1)]}) == ([], [])
+    assert not sk.overfull()
+    assert shortfalls(sk, draw(sk)[0]) == []
