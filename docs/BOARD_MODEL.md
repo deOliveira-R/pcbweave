@@ -28,7 +28,7 @@ What is decided, and nothing else: on which side of each obstacle a wire passes,
   one can be slid into the other without passing over an obstacle (a homotopy class).
 - **The mesh names the ways.** Every mesh point is a point of an obstacle's or a rim's outline, and every outline side is
   a mesh side (a constrained Delaunay triangulation). A way is then the list of mesh sides it crosses. With no side
-  crossed twice in a row that list is unique: one way, one list. (Points that belong to nothing exist only while a
+  crossed twice in a row, and the first and last side given, that list is unique: one way, one list. (Points that belong to nothing exist only while a
   via is being planted.)
 - **A wire** is such a list, with a net, a connection, a width and a clearance. It has no coordinates.
 - **A layer's state** is, for every mesh side, the crossings on it in order. The orders agree inside every triangle,
@@ -42,9 +42,11 @@ What is decided, and nothing else: on which side of each obstacle a wire passes,
 
 A *cut* is a straight line between two obstacles. It has a capacity, its length. The wires that must cross it need
 their widths and the clearances between them and to both ends. A state has room when no cut is asked for more than it
-has. For one layer it is known that this is also enough: if every cut has room, a legal drawing exists (Cole and Siegel
-1984; Leiserson and Maley 1985; Maley 1990). The exact conditions of that result, above all for round corners and wires of
-different widths, are still to be checked against the papers (ROUTER_NOTES, open item 8).
+has. That is needed. That it
+is also enough (every cut has room, so a legal drawing exists) is published for models of one layer; the names to
+start from are Cole and Siegel, Leiserson and Maley, and Maley, given from memory and not read for this. Whether it
+carries over to round corners and wires of different widths is open (ROUTER_NOTES, open item 8), and nothing here
+rests on it.
 
 **Today** three kinds of cut are asked: every mesh side, every mesh corner to the wall facing it, and any other cut once a
 drawing has fallen short on it. So "has room" is a claim and not a proof.
@@ -65,15 +67,22 @@ They are what "the two descriptions understand each other" means. Each becomes a
 made-up boards, and on the benchmark.
 
 1. **Nothing decided is lost.** `follow(draw(S)) = S`: the same wires, the same sides, the same order on every side.
+   *Risk*: a drawn wire may leave a round pad by the short side next to the one S names. Then the law holds up to the
+   choice of end side, and has to say so.
 2. **Drawing only tightens.** For a legal drawing D, `draw(follow(D))` has the same wires in the same ways, is legal,
    and is no longer than D (up to the arc's sag and the surplus on the clearances, both named constants).
+   *Not true today* for every board: see law 4.
 3. **Room means copper.** If no cut of S is short, `draw(S)` is legal. *Not true today* for the cuts that are not asked. Every
    drawing that breaks it is recorded with the cut that was missing; the count is a measure of the model.
-4. **Legal copper has room.** If D is legal, `follow(D)` is short on no cut. (Measured on 264 layers of one project's
-   boards; to become a test.)
-5. **A move undone leaves nothing.** After any move and its undoing, every table is equal to what it was, byte for byte.
+4. **Legal copper has room.** If D is legal, `follow(D)` is short on no cut. *Not true today* for every board: it held on
+   264 layers of one project's boards, and 11 of 171 layers of another set are refused, for pieces drawn short or 2 to
+   5 places too full (ROUTER_NOTES, open item 11). Those 11 are the first cases to understand.
+5. **A trial undone leaves nothing.** After a trial is rolled back, everything a decision can read is equal to what it
+   was, bit for bit: meshes, obstacles, wires, prices, vias, the count of rips. (Only memories of work done may differ.
+   Taking a via out with `uproot` is a move and not an undoing: the wires are the lines they were, the numbers of the
+   points are not.)
 
-Laws 1 and 2 have tests for single wires today, not for whole boards. Where a law fails on a real board, the failure is
+Following a line is tested on small cases today; the laws themselves are not tested on whole boards. Where a law fails on a real board, the failure is
 written here with its cause before the core is built on it. Known limits to settle: wires of one net that lie on each other
 (a tee), and wires that share the side of copper they end on.
 
@@ -97,9 +106,12 @@ no text inside: names of nets and connections are numbered once, at the border.
 
 - **Positions are whole numbers; measures are doubles.** Lengths, room and prices are computed in the same order of
   operations as in Python, with Python's own `hypot` and `sum` written again in Rust. On 400,000 random cases the two agree
-  to the last bit, and a replay of 159 searches of one board gives the same ways, costs and number of steps.
+  to the last bit, and a replay of 159 searches
+  from the early part of one run gives the same ways, costs and number of steps.
 - **Order is part of the state.** Where the Python walks a dict in the order things were put in and the result
-  depends on it, the table keeps that order explicitly. No hash table's own order ever reaches a decision.
+  depends on it, the table keeps that order explicitly. The rule is that no hash table's own order reaches a decision.
+  Whether the Python keeps to it is not known yet: step 1 goes through every module for it. Two places are known where an
+  order decides: where a walk round a point starts (`Mesh.around`), and the sides a search sets out from (`Layer.ends`).
 - **Rows are used again.** Today a point of a via that was taken out keeps its number for good: late in a run of the
   slowest board the mesh had 169,000 points for 10,000 triangles, and every copy of the board carried them. But numbers
   decide things (a side runs from its smaller number, a triangle starts at its smallest), so a point that takes an old
@@ -162,21 +174,29 @@ Two moves made at once on one shared board are left out on purpose: the result w
 Each step gives the same copper as the one before on the twenty boards in six orders, or it does not go in. The part it
 replaces is deleted, so there is one router at any time.
 
-1. The laws of section 3 as tests of the Python router. What fails is understood first.
+1. The laws of section 3 as tests of the Python router, law 5 first (the trials of section 6 rest on it). What fails is
+   understood first. Every walk whose order decides something is made explicit in the Python, with no copper changed.
 2. Numbers, mesh, layer and wires with their moves and the journal. Checked move by move against the Python.
-3. The search. (Trial: 39 to 48 times quicker than Python on the replayed searches.)
+3. The search. (Trial: roughly 40 times quicker than Python on the replayed searches, timed on a busy laptop. The rule
+   for the row of wires that keep apart on one side of copper, `Sketch.row`, is not in the trial yet.)
 4. The drawing and its check.
 5. The negotiation and the descent around them; then several cores.
 
 While the state is in Rust and something around it is still in Python, every call crosses the border once for a whole
-question (a search, a drawing), never for a step inside one.
+question (a search, a drawing), never for a step inside one. Handing a whole board over as Python objects is not free either, and on
+many boards the drawing takes most of the time. So step 2 measures the handing over; if it costs a good part of a
+drawing, the drawing moves together with the state.
 
-Two crates, a plain core and a thin layer for Python, with one test program. Ready-built packages for macOS (arm64) and
-Linux (x86-64) have to install on a clean machine before this reaches the main branch.
+KiCad's own Python (3.9) imports some modules of this package. None of them may load the core.
+
+Two crates, a plain core and a thin layer for Python, with one test program. Before this reaches the main branch it
+has to install on a clean macOS (arm64) and a clean Linux (x86-64) machine, from source or ready-built, whichever is
+measured to be good enough.
 
 ## 9. Open questions
 
 - Does law 1 hold for tees and for wires that share an end side, or does `follow` need the state's order as a hint?
 - Which cuts are enough for law 3, and can they be listed from the mesh instead of found by drawings?
 - The drawing uses sines, cosines and arc tangents, which differ in the last bit between machines' libraries. The copper
-  has been the same on every machine compared so far; the core needs one implementation that keeps it so.
+  has been the same on every machine compared so far; the core needs one implementation that keeps it so. First choice: the same library functions Python itself calls, so that nothing
+  changes; a library of our own would be a change of its own, judged as one.
