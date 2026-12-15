@@ -39,6 +39,9 @@ bench/route_list.sh bench/lists/mask.txt WORK p1 m1 4 -- --mask
 A line reads: connections closed of all, what KiCad finds unconnected, the kinds of error the routed board has more
 of than the designer's board (by count), then track length and vias beside the designer's.
 
+The order the router takes connections in means nothing, and the result moves with it: compare two versions of
+the router over several orders (`-- --order 1`, `-- --order 2`, ...), as ranges, never on one run.
+
 `pcbweave bench route JOB --watch` also writes `trace.jsonl` and `ledger.jsonl`, the run's records for diagnosing
 it (`pcbweave/topo/watch.py`).
 

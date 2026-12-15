@@ -183,3 +183,18 @@ def test_a_chain_goes_from_pad_to_pad_and_no_pad_has_three_wires(monkeypatch):
     ends = [p for p in points if points.count(p) == 1]
     on = lambda at: sum(max(abs(p[0] - at[0]), abs(p[1] - at[1])) < 0.31 for p in ends)
     assert sorted(on(at) for at in ((10, 10), (4, 10), (16, 10), (10, 16))) == [1, 1, 2, 2]
+
+
+def test_a_shuffled_order_of_connections_routes_the_board_too():
+    # three nets side by side: whatever order they are taken in, all close and the copper is legal; the order by
+    # name is the default, and a seed is a fixed shuffle (the same seed, the same copper)
+    from pcbweave.topo.weave import Order
+    b = board([], {"B": 1, "C": 1, "D": 1}, B1=(4, 6, "B"), B2=(16, 6, "B"), C1=(4, 10, "C"), C2=(16, 10, "C"),
+              D1=(4, 14, "D"), D2=(16, 14, "D"))
+    names = ["B/open/1", "C/open/1", "D/open/1"]
+    assert sorted(names, key=Order()) == names
+    assert any(sorted(names, key=Order(seed)) != names for seed in "123")
+    first = route(b, order="1")
+    assert first["closed"] == {"B": 1, "C": 1, "D": 1} and legal(first, b) and unjoined(after(first, b)) == {}
+    assert route(b, order="1")["tracks"] == first["tracks"]
+    assert route(b)["closed"] == first["closed"]

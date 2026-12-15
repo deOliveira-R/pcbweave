@@ -33,7 +33,7 @@ from .complete import _pieces, lay
 from .check import _walls, leaves
 from .draw import draw
 from .layer import Obstacle
-from .weave import Drill, Weave
+from .weave import Drill, Order, Weave
 
 NEW_VIA = "new via"             # the kind of a planted via's obstacle key
 
@@ -83,7 +83,7 @@ class _Make:
                          (NEW_VIA, self.serial[0]), core=[tuple(xy)], grow=ob.grow) for ob in self.shapes]
 
 
-def route(snapshot, pad_clearance=None, log=None, watch=None):
+def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
     fixed, problems, ways, clusters = replay.split(snapshot, pad_clearance)
     kernel = Kernel(fixed, copper="all", pad_clearance=pad_clearance)
     R = kernel.rules
@@ -168,7 +168,7 @@ def route(snapshot, pad_clearance=None, log=None, watch=None):
             may_drill(c, conns[c][0], conns[c][2], [item[k] for k in src], [item[k] for k in dst])
     if log:
         log("%d connections, %d open; %d may drill" % (len(conns), len(opens), len(drill)))
-    w = Weave(sketches, conns, drill, log)
+    w = Weave(sketches, conns, drill, log, Order(order))
     if watch:                           # (every step the Weave reports is shown to the watcher: `topo.watch`)
         def step(message):
             if log:
@@ -190,7 +190,7 @@ def route(snapshot, pad_clearance=None, log=None, watch=None):
             if not out:
                 break
             # (the new connections first: the router's wires were legal before them)
-            for c in sorted(out & set(opens)) or sorted(out):
+            for c in sorted(out & set(opens), key=w.rank) or sorted(out, key=w.rank):
                 w.take_out(c)
                 notes.setdefault(opens.get(c, conns[c][0]), []).append(
                     "%s: taken out at %.2f mm (not legal when the negotiation ended)" % (c, conns[c][1]))

@@ -35,6 +35,7 @@ apart round that corner: the drawing test finds them short there, and one comes 
 """
 from __future__ import annotations
 
+import hashlib
 import math
 import pickle
 
@@ -66,14 +67,29 @@ CLOSE_ROUNDS = 3                # times the wires of places too full look for an
                                 # (chosen: a wire that moves can crowd the next place along, once or twice)
 
 
+class Order:
+    """The order the negotiation takes connections in wherever it needs some order: by name (seed None), or by a
+    shuffle of the names that a seed fixes. The order means nothing, so how much a result changes with the seed is
+    how much of it is chance: versions are compared over several seeds, not on one."""
+
+    def __init__(self, seed=None):
+        self.seed = seed
+
+    def __call__(self, name):
+        if self.seed is None:
+            return name
+        return hashlib.sha256(("%s:%s" % (self.seed, name)).encode()).hexdigest()
+
+
 class Weave:
-    def __init__(self, sketches, connections, drill=None, log=None):
+    def __init__(self, sketches, connections, drill=None, log=None, rank=None):
         """connections: {name: (net, width, clearance, sources, targets)}, sources and targets [(layer index,
         obstacle index)]. net: the name of the copper the connection's wires are the same as (`Obstacle.same`):
         its net's, or a name of its own that only its ends answer to, where the net's wires keep apart. A wire already in a sketch belongs to the connection it is named for (`Wire.conn`,
         which must be one of `connections`) and is negotiated with the rest. drill: {name: Drill} for the
-        connections that may change layer."""
+        connections that may change layer. rank: the order of connections where one is needed (`Order`)."""
         self.sketches, self.connections, self.drill, self.log = sketches, connections, drill or {}, log
+        self.rank = rank or Order()
         self.wires = {}                         # name -> [(layer index, wire id)]
         self.planted = {}                       # name -> [((x, y), radius, [planted, one per layer])]
         self.at_via = [{} for _ in sketches]    # per layer: mesh point of a via's outline -> (name, (x, y))
@@ -95,7 +111,7 @@ class Weave:
         return {name: [at for at, _, _ in vs] for name, vs in self.planted.items()}
 
     def out(self):
-        return sorted(c for c in self.connections if c not in self.wires)
+        return sorted((c for c in self.connections if c not in self.wires), key=self.rank)
 
     def take_out(self, name, pushed=False):
         """pushed: by another connection's search (counted against MAX_RIPS; a round's own turn is not)."""
@@ -152,7 +168,7 @@ class Weave:
         return {sk.wires[wid].conn for wid in sk.at(place)} | {owner for owner, _ in self._vias_at(li, place)}
 
     def _push(self, name, others, out):
-        for other in sorted(others):
+        for other in sorted(others, key=self.rank):
             if other == name:
                 return False
             self.take_out(other, True)
@@ -335,7 +351,7 @@ class Weave:
                 self.dear[at] = self.dear.get(at, 0.0) + HISTORY
             # each connection of a place too full is taken out and put back at once, against all the others
             queue = list(failed)
-            for name in sorted(again):
+            for name in sorted(again, key=self.rank):
                 if name in self.wires:
                     self.take_out(name)
                     queue += self.place(name)
@@ -407,7 +423,7 @@ class Weave:
         self.rips = rips
         now = self.energy()[0] if whole else math.inf
         if now < energy - ENERGY_EPS and self.legal(slack):
-            moved = [name] + sorted(pushed)
+            moved = [name] + sorted(pushed, key=self.rank)
             self._board = None
             return now, self._boxes(moved, wires, lines) + self._boxes(moved, self.wires, self._lines())
         self._restore(before)
@@ -439,11 +455,11 @@ class Weave:
             self.log("descent from energy %.0f (%.0f mm, %d vias)" % (energy, mm, n_vias))
         changes, seen = [], {}      # the boxes of the moves kept; name -> how many of them its last trial had seen
         if news is not None:
-            changes = self._boxes(sorted(news), self.wires, self._lines())
+            changes = self._boxes(sorted(news, key=self.rank), self.wires, self._lines())
             seen = {name: 0 for name in self.wires if name not in news}
         for n in range(passes):
             moved = trials = 0
-            for name in sorted(self.wires, key=lambda c: (-len(self.planted.get(c, ())), c)):
+            for name in sorted(self.wires, key=lambda c: (-len(self.planted.get(c, ())), self.rank(c))):
                 if name not in self.drill:
                     continue
                 if name in seen:
@@ -530,7 +546,7 @@ class Weave:
                         if not bad:
                             break
                         crowd = self._learn(lines, bad)
-                    for other in sorted(crowd):
+                    for other in sorted(crowd, key=self.rank):
                         self.take_out(other)
                         self.place(other, rip=False)
                         whole = whole and other in self.wires
@@ -565,6 +581,6 @@ class Weave:
             if not bad or over or rnd == rounds - 1:    # (a connection with no way does not end the drawing rounds)
                 break
             again = self._learn(lines, bad)
-            for name in sorted(again):
+            for name in sorted(again, key=self.rank):
                 self.take_out(name, True)
         return failed, over, bad
