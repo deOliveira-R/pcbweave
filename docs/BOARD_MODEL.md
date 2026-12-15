@@ -169,6 +169,10 @@ Two moves made at once on one shared board are left out on purpose: the result w
   uncompressed `.npz`, with a version and the snapshot's hash. It loads by copying, not by parsing, and needs no new
   dependency. It is a working file for probing and resuming, not for exchange: a new version of the core may refuse it.
 
+- **Pictures** are made from the tables and never read back. First SVG, which any browser opens: the mesh, the wires, the
+  vias and the places short of room. Then VTU, the mesh format ParaView reads, one file a step, so that a run can be
+  played and coloured by room, price or order.
+
 ## 8. How it is built
 
 Each step gives the same copper as the one before on the twenty boards in six orders, or it does not go in. The part it
