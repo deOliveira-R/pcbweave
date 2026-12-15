@@ -81,10 +81,14 @@ made-up boards, and on the benchmark.
    5 places too full (ROUTER_NOTES, open item 11). The 11, looked at one by one:
    - 7 are refused only by our own margin. Every clearance is asked 0.005 mm larger than the rule (`board.SURPLUS`), and the
      router that made them had used a gap to the last hundredth. With no margin they have room and their drawings are clean.
-   - 1 has one corner 0.008 mm too full with no margin: two wires pass a via where one of them ends on the pad facing it.
-     The room asked there for a wire that comes out of the pad may be too much.
-   - 3 have room everywhere asked, with a piece drawn 0.005 to 0.045 mm short. No other cut near the place is too full either,
-     so it is not a missing cut: room is there and the drawing does not use it. Cause not known.
+   - 3 have a wire that is wider than the copper it ends on (0.375 mm on a stub of 0.2 mm). Its round end stands 0.09 mm
+     outside the stub, and a wire of another net that passes keeps its distance from the stub and not from that end.
+     With the wire as narrow as the stub the drawings are clean. The model lacks this: the end of a wire is copper
+     too, and takes room where it stands proud. (One of the three has a corner 0.008 mm too full as well, where a wire
+     passes a via that faces the pad another wire ends on. Not explained.)
+   - 1 has two wires side by side drawn up to 0.04 mm too near each other. No cut within 3.5 mm is too full, and drawing it
+     again more often changes nothing: there is room, and the drawing does not push the second wire far enough. Cause not
+     known.
    So law 4 is to be read with the margin the copper was made with.
 5. **A trial undone leaves nothing.** *Holds today* (`topo.laws.state`; 180 refused trials on three benchmark boards).
    After a trial is rolled back, everything a decision can read is equal to what it

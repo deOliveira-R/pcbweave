@@ -25,6 +25,8 @@ wires: they are not cut, they pass round it (see "Vias").
 | `follow` | A wire laid along a line already drawn (a router's track): an exact walk through the mesh. A finished board is taken over in seconds, with nothing to decide |
 | `weave` | All the connections of a board negotiated together through all its layers: a connection is wires on one or more layers and the vias between them, ripped and put back whole; then the descent (each connection sought again while the board gets cheaper) and the closing of what was left out |
 | `route` | A snapshot's open connections routed whole (`pcbweave route`): the layers as sketches, the connections of each net, the negotiation, the width ladder for what finds no way, the copper drawn |
+| `laws` | What the sketch and its drawing owe each other (`docs/BOARD_MODEL.md`), as questions: does a line pass the copper its wire passes, is a board put back as it was |
+| `picture` | A layer as SVG: the mesh, the copper, the wires as drawn, their crossings, and where room is short |
 | `watch` | The records of a run for diagnosing it: where the board stands at every step (`Trace`) and what each net costs and pays in every round (`Ledger`); `pcbweave route --trace FILE --ledger FILE` |
 
 ```
