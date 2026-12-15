@@ -99,6 +99,7 @@ def _on(poly, x, y):
 class Layer:
     def __init__(self, obstacles, outline, cutouts=(), edge_clearance=0.0):
         self.obstacles = list(obstacles)
+        self.first = len(self.obstacles)        # the obstacles from this one on were planted (`adopt`)
         self.rims = [Obstacle(p, None, edge_clearance, RIM, ("rim", k)) for k, p in enumerate([outline] + list(cutouts))]
         pts, segs = [], []
         for ob in self.obstacles + self.rims:

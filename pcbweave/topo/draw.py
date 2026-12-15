@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import math
 
-from .check import cells, obstacle_hits, point_segment
+from .check import Walls, cells, obstacle_hits, point_segment
 from .layer import COPPER
 
 ARC_SAG = 0.001                    # mm: the corners of an arc's straight pieces lie at most this far outside the
@@ -49,6 +49,8 @@ SWEEP_SLOP = math.radians(30.0)    # a wire may turn this much further round a s
                                    # crosses there to the last (chosen: one corner's step of a via's polygon, 15
                                    # degrees, at each end)
 PASSES = 12                        # drawings at most, each with the last one's distances and pushes
+KEPT_LINES = 20_000                # lines remembered for one layer before they are forgotten (chosen: a layer of a
+                                   # hundred wires, two hundred times over; some tens of MB)
 CHANGES = 6                        # discs added or dropped per disc of a wire before the pull gives up
 
 
@@ -407,8 +409,29 @@ def _cross(p, q, a, b):
     return None
 
 
-def draw(sketch):
-    """The drawing is repeated (PASSES times at most) until two things settle:
+class Drawn:
+    """What drawing one layer has worked out so far, by all that it was worked out from: a wire's line by the sides
+    it crosses and what it keeps from their ends (`_pull`), the wires' places on a side by the wires (`_stand`), a line's hits by the line and the copper near it
+    (`check.obstacle_hits`). The same question has the same answer, so a drawing made with it is the drawing made
+    without: most wires of a layer are not touched when one of them is tried another way. For one layer (its first
+    obstacles and its rims are not part of the question), and kept by whoever draws that layer again."""
+
+    def __init__(self):
+        self.pulls, self.stands, self.hits, self.walls = {}, {}, {}, None
+
+    def room(self, layer):
+        """Make room when full, and the layer's walls where they are not known yet."""
+        for kept in (self.pulls, self.stands, self.hits):
+            if len(kept) >= KEPT_LINES:
+                kept.clear()
+        if self.walls is None:
+            self.walls = Walls(layer)
+
+
+def draw(sketch, drawn=None):
+    """drawn: the layer's `Drawn`, when it is drawn more than once.
+
+    The drawing is repeated (PASSES times at most) until two things settle:
 
     - A wire next to a point of its own copper has no distance to keep from it, and the wires beyond are placed as
       if it lay on the point. It need not; so each such wire's drawn distance from the point takes the place of
@@ -423,8 +446,10 @@ def draw(sketch):
     apart = {}                          # (wire id, point) -> the wire's drawn distance from its own copper's point
     pushed = {}                         # wire id -> {point: (crossing, centre, radius, hand)}: discs from other wires
     joins = sketch.joins()
+    drawn = drawn or Drawn()
     for _ in range(PASSES):
-        lines, tight, arcs, marks, outside = _draw(sketch, joins, apart, pushed)
+        drawn.room(L)
+        lines, tight, arcs, marks, outside = _draw(sketch, joins, apart, pushed, drawn)
         new = {}
         for e, xs in sketch.cross.items():
             for v, x in ((e[0], xs[:1]), (e[1], xs[-1:])):
@@ -466,7 +491,7 @@ def draw(sketch):
                                 pushed[b][c] = ((marks[b][k] + marks[b][k + 1]) / 2.0, c, r + pitch, hand)
                                 changed = True
         # copper of another net pushes too: the point of it a piece comes too near is a disc for that wire
-        for b, k, at, need in obstacle_hits(sketch, lines, -FIT):
+        for b, k, at, need in obstacle_hits(sketch, lines, -FIT, drawn.walls, drawn.hits):
             at = (round(at[0], 6), round(at[1], 6))
             p0, p1 = lines[b][k], lines[b][k + 1]
             hand = 1 if (p1[0] - p0[0]) * (at[1] - p0[1]) - (p1[1] - p0[1]) * (at[0] - p0[0]) > 0.0 else -1
@@ -502,37 +527,52 @@ def _bearer(joins, wid, i):
                                             # own trunk does, which then runs the same way from there)
 
 
-def _draw(sketch, joins, apart, pushed):
+def _stand(sketch, e, ws, own):
+    """([(distance from e[0], distance from e[1]) of each wire's middle], [(the middle of the rounds at that end, how
+    far the end is from it) at each end]) for the wires `ws` that cross side e, in order from e[0]. own: for each, its
+    drawn distance from either end where that is a point of its own copper (`draw`'s `apart`)."""
+    L = sketch.layer
+
+    def at_point(v, dist):
+        return lambda w: dist[w.id] if L.is_own(v, w.net) else L.clearance_at(v, w.net, w.clearance) + w.width / 2.0
+    near = _offsets(ws, at_point(e[0], {w.id: d[0] for w, d in zip(ws, own)}))
+    far = _offsets(ws[::-1], at_point(e[1], {w.id: d[1] for w, d in zip(ws, own)}))[::-1]
+    # (the wires the point is the same copper as keep nothing from it themselves, those of them that lie on
+    # each other: `apart` is for the wires beyond)
+    for v, offs, order in ((e[0], near, range(len(ws))), (e[1], far, range(len(ws) - 1, -1, -1))):
+        for k in order:
+            if not L.is_own(v, ws[k].net) or ws[k].net != ws[order[0]].net:
+                break
+            offs[k] = 0.0
+    row = sketch.row(e)
+    if row is not None:
+        # a side of copper that wires end through which keep apart from others of its net (a star's middle):
+        # each has its own point of the side, where the sketch counts it
+        near, far = row, [L.length(*e) - a for a in row]
+    # the middle of the rounds at each end: the true copper's core point, when the nearest wire keeps a
+    # clearance from the point (its own net's wire lies on the point itself)
+    return list(zip(near, far)), [(L.xy[v], 0.0) if L.is_own(v, first.net) else L.hub_at(v, first.net, first.clearance)
+                                  for v, first in ((e[0], ws[0]), (e[1], ws[-1]))]
+
+
+def _draw(sketch, joins, apart, pushed, drawn):
     L = sketch.layer
     tight = []
 
-    def at_point(v):
-        return lambda w: apart.get((w.id, v), 0.0) if L.is_own(v, w.net) else L.clearance_at(v, w.net, w.clearance) + w.width / 2.0
-
-    # every crossing's distance from the two ends of its side
+    # every crossing's distance from the two ends of its side, and the middle of the rounds at each end
     reach, hubs = {}, {}
     for e, xs in sketch.cross.items():
         ws = [sketch.wires[x[0]] for x in xs]
-        near = _offsets(ws, at_point(e[0]))
-        far = _offsets(ws[::-1], at_point(e[1]))[::-1]
-        # (the wires the point is the same copper as keep nothing from it themselves, those of them that lie on
-        # each other: `apart` is for the wires beyond)
-        for v, offs, order in ((e[0], near, range(len(ws))), (e[1], far, range(len(ws) - 1, -1, -1))):
-            for k in order:
-                if not L.is_own(v, ws[k].net) or ws[k].net != ws[order[0]].net:
-                    break
-                offs[k] = 0.0
-        row = sketch.row(e)
-        if row is not None:
-            # a side of copper that wires end through which keep apart from others of its net (a star's middle):
-            # each has its own point of the side, where the sketch counts it
-            near, far = row, [L.length(*e) - a for a in row]
-        for x, a, b in zip(xs, near, far):
-            reach[(e, x)] = (a, b)
-        # the middle of the rounds at each end: the true copper's core point, when the nearest wire keeps a
-        # clearance from the point (its own net's wire lies on the point itself)
-        for v, first in ((e[0], ws[0]), (e[1], ws[-1])):
-            hubs[(e, v)] = (L.xy[v], 0.0) if L.is_own(v, first.net) else L.hub_at(v, first.net, first.clearance)
+        own = tuple([(apart.get((w.id, e[0]), 0.0), apart.get((w.id, e[1]), 0.0)) for w in ws])
+        ask = (e, own, tuple([(w.net, w.width, w.clearance) for w in ws]))
+        stood = drawn.stands.get(ask)
+        if stood is None:
+            stood = _stand(sketch, e, ws, own)
+            if e[0] < L.mesh.n and e[1] < L.mesh.n:     # (a planted via's points are other points the next time)
+                drawn.stands[ask] = stood
+        for x, at in zip(xs, stood[0]):
+            reach[(e, x)] = at
+        hubs[(e, e[0])], hubs[(e, e[1])] = stood[1]
 
     lines, arcs, every, outside = {}, {}, {}, {}
     for wid in sorted(sketch.wires):            # (a branch after the wire it lies on: `Sketch.joins`)
@@ -553,105 +593,146 @@ def _draw(sketch, joins, apart, pushed):
                     # will, and it may pass a side's end exactly. Then where it is nearest the side)
                     at = min((_closest(p, q, L.xy[e[0]], L.xy[e[1]]) for p, q in zip(ln, ln[1:])), key=lambda x: x[0])[1]
             tees.append(at)
-        tris = [sketch._triangle(path[i], path[i + 1]) for i in range(last)]
-        gates, hands = [], []
-        for i, e in enumerate(path):
-            o, (d, n) = L.xy[e[0]], _unit(L.xy[e[0]], L.xy[e[1]])
-            tee = tees[0] if i == 0 else tees[1] if i == last else None
-            if tee is not None:
-                lo = hi = min(n, max(0.0, (tee[0] - o[0]) * d[0] + (tee[1] - o[1]) * d[1]))
-            elif i in (0, last):
-                # (on the side of its copper: beside whatever else ends through that side and keeps apart from it)
-                inset = min(END_INSET * w.width, n / 2.0)
-                lo, hi = (max(inset, x) for x in reach.get((e, (w.id, base + i)), (0.0, 0.0)))
-                hi = n - hi
-                if lo > hi:
-                    lo = hi = (lo + hi) / 2.0
-            else:
-                lo, hi = reach[(e, (w.id, base + i))]
-                hi = n - hi
-                if lo > hi + FIT:
-                    tight.append((("side", e), lo - hi))
-                if lo > hi:
-                    lo = hi = (lo + hi) / 2.0
-            gates.append((o, d, lo, hi))
-            # the hand of the side's first end: the wire leaves the triangle whose third corner is `back`, and an
-            # end of the side is to its left when the turn from it (seen from the side's middle) to `back` is
-            # anticlockwise (on its first side the wire has only the triangle ahead: the other way round)
-            back = L.xy[next(x for x in tris[max(i - 1, 0)] if x not in e)]
-            mid, c = (o[0] + d[0] * n / 2.0, o[1] + d[1] * n / 2.0), L.xy[e[0]]
-            hand = 1 if (c[0] - mid[0]) * (back[1] - mid[1]) - (c[1] - mid[1]) * (back[0] - mid[0]) > 0.0 else -1
-            hands.append(hand if i > 0 else -hand)
-        # the wire runs from the middle of the copper it starts on to the middle of the copper it ends on
-        anchors = []
-        for e, g, tee in ((path[0], gates[0], tees[0]), (path[last], gates[last], tees[1])):
-            if tee is not None:
-                anchors.append(tee)
-                continue
-            ob = next(L.obstacles[k] for u, v in (e, e[::-1]) for k in L.solid.get(L.mesh.side.get((u, v)), ())
-                      if k >= 0 and L.obstacles[k].same(w.net))
-            m = (g[2] + g[3]) / 2.0
-            anchors.append(_anchor(ob, (g[0][0] + m * g[1][0], g[0][1] + m * g[1][1]), w.width,
-                                   _edges_by(L, ob, w.width)))
-        # a first pull through the sides alone, each narrowed to the wire's limits on it: its corners are the
-        # points the wire bends round, in order, and it says where the wire comes out of its copper
-        portals = []
-        for (o, d, lo, hi), hand in zip(gates, hands):
-            a, b = (o[0] + lo * d[0], o[1] + lo * d[1]), (o[0] + hi * d[0], o[1] + hi * d[1])
-            portals.append((a, b) if hand == 1 else (b, a))
-        corners = _funnel(anchors[0], anchors[1], portals)
-        first = [anchors[0]] + [c[0] for c in corners] + [anchors[1]]
-        start = next((x for x in (_cross(p, q, L.xy[path[0][0]], L.xy[path[0][1]]) for p, q in zip(first, first[1:])) if x), portals[0][0])
-        end = next((x for x in (_cross(p, q, L.xy[path[last][0]], L.xy[path[last][1]]) for p, q in zip(first[::-1], first[-2::-1])) if x), portals[last][0])
-        # the discs: each end of each crossed side, with the hand it is on; a point passed over a run of sides is
-        # one disc, of the largest radius it has along the run. The corners of one round shape (a via's polygon)
-        # are discs about its middle, all one circle: `_band` draws them as one arc
-        runs = {1: [], -1: []}
-        rounds = {1: None, -1: None}     # per hand, the round being gone about: [centre, last side, bearing, [sweep]]
-        for i in range(last + 1):
-            e = path[i]
-            for v, r, hand in zip(e, reach.get((e, (w.id, base + i)), (0.0, 0.0)), (hands[i], -hands[i])):
-                if i in (0, last) and (r == 0.0 or tees[i and 1] is not None):
-                    continue        # (on the side of its copper a wire is held only to its point of a side it
-                                    # shares with wires it keeps apart from)
-                run = runs[hand]
-                c, more = hubs[(e, v)]
-                # how far round a round shape's middle the wire goes, side by side: it may go most of the way
-                # round a via, which the directions it comes and goes by do not tell from the short way
-                at = _bearing(c, r + more, L.xy[v], L.xy[e[1] if v == e[0] else e[0]]) if more > 0.0 else 0.0
-                rnd = rounds[hand]
-                if more > 0.0 and rnd and rnd[1] >= i - 1 and math.hypot(c[0] - rnd[0][0], c[1] - rnd[0][1]) <= SAME:
-                    rnd[3][0] += hand * math.remainder(at - rnd[2], 2.0 * math.pi)
-                    rnd[1], rnd[2] = i, at
-                else:
-                    rnd = rounds[hand] = [c, i, at, [0.0]]
-                if run and run[-1][5] == v and run[-1][1] == i - 1:
-                    run[-1][1], run[-1][3] = i, max(run[-1][3], r + more)
-                else:
-                    run.append([i, i, c, r + more, hand, v, rnd[3]])
-        discs = sorted([tuple(d[:6]) + (d[6][0],) for run in runs.values() for d in run]
-                       + [(g, g, c, r, hand, None, 0.0) for g, c, r, hand in pushed.get(w.id, {}).values()], key=lambda d: d[:5])
-        on = []
-        for _, i, side in corners:
-            if 0 < i < last:
-                v = path[i][0] if (side == "L") == (hands[i] == 1) else path[i][1]
-                k = next((k for k, d in enumerate(discs) if d[5] == v and d[0] <= i <= d[1]), None)
-                if k is not None and all(k != x for x, _ in on):
-                    on.append((k, i))
-        # (the points of its own copper that it passes on its first and last sides keep it on the right hand of
-        # them; which side of that copper it comes out through is then free)
-        pts, bad, found, marks = _band(anchors[0], anchors[1], last, [d[:5] + (d[6],) for d in discs], on)
-        outs = [_cross(pts[0], pts[1], L.xy[path[0][0]], L.xy[path[0][1]]) or start,
-                _cross(pts[-1], pts[-2], L.xy[path[last][0]], L.xy[path[last][1]]) or end]
-        tight += [(("disc", d[2] if d else None), short) for d, short in bad]
+        sides = tuple([(e, L.xy[e[0]], L.xy[e[1]], reach.get((e, (w.id, base + i)), (0.0, 0.0)), hubs.get((e, e[0])),
+                        hubs.get((e, e[1]))) for i, e in enumerate(path)])
+        ask = (w.width, sides, tuple(tees),
+               tuple([None if tee is not None else _Shape(_copper_at(L, e, w.net)) for e, tee in zip((path[0], path[last]), tees)]),
+               tuple(pushed.get(w.id, {}).values()))
+        pulled = drawn.pulls.get(ask)
+        if pulled is None:
+            pulled = drawn.pulls[ask] = _pull(L, *ask)
+        line, short, found, along, outs, between = pulled
+        tight += short
         # where the wire comes out of its copper it pushes like an arc of no radius, all the way round
-        outside[w.id] = [outs[0]] + pts[1:-1] + [outs[1]]          # the part of the wire off its own copper
-        arcs[w.id] = found + [(outs[0], 0.0, 1, 0.0, 2.0 * math.pi, 0), (outs[1], 0.0, 1, 0.0, 2.0 * math.pi, last)]
-        clean, kept = [pts[0]], [marks[0]]
-        for q, m in zip(pts[1:], marks[1:]):
-            if math.hypot(q[0] - clean[-1][0], q[1] - clean[-1][1]) > SAME:
-                clean.append(q)
-                kept.append(m)
-        lines[w.id] = clean
-        every[w.id] = kept
+        outside[w.id] = [outs[0], *between, outs[1]]               # the part of the wire off its own copper
+        arcs[w.id] = [*found, (outs[0], 0.0, 1, 0.0, 2.0 * math.pi, 0), (outs[1], 0.0, 1, 0.0, 2.0 * math.pi, last)]
+        lines[w.id] = list(line)
+        every[w.id] = along
     return lines, tight, arcs, every, outside
+
+
+class _Shape:
+    """A copper's shape alone, equal to any other of the same shape (a planted via is another object each time)."""
+    __slots__ = ("polygon", "core", "grow", "_value")
+
+    def __init__(self, ob):
+        self.polygon, self.core, self.grow = ob.polygon, ob.core, ob.grow
+        self._value = (tuple(ob.polygon), tuple(ob.core or ()), ob.grow)
+
+    def __eq__(self, other):
+        return self._value == other._value
+
+    def __hash__(self):
+        return hash(self._value)
+
+
+def _copper_at(L, e, net):
+    """The copper of `net` behind side e of the mesh."""
+    return next(L.obstacles[k] for u, v in (e, e[::-1]) for k in L.solid.get(L.mesh.side.get((u, v)), ())
+                if k >= 0 and L.obstacles[k].same(net))
+
+
+def _pull(L, width, sides, tees, shapes, pushes):
+    """One wire pulled tight, from all that its line depends on (and the layer's rims, which never change): its width;
+    sides: the sides it crosses, each (its key, its two ends' places, what the wire's middle keeps from each end, the
+    middle of the round at each end and how far the end is from it); tees: where each end joins another wire, or
+    None; shapes: the copper (`_Shape`) at each end that is no tee; pushes: the discs other wires and copper push
+    it with. Returns (the line, the places with no room, its arcs, the crossing of each point of the line, where it
+    comes out of its copper at either end, the points between those)."""
+    path, last = [side[0] for side in sides], len(sides) - 1
+    tight = []
+    gates, hands = [], []
+    for i, (e, o, far, reach, _, _) in enumerate(sides):
+        d, n = _unit(o, far)
+        tee = tees[0] if i == 0 else tees[1] if i == last else None
+        if tee is not None:
+            lo = hi = min(n, max(0.0, (tee[0] - o[0]) * d[0] + (tee[1] - o[1]) * d[1]))
+        elif i in (0, last):
+            # (on the side of its copper: beside whatever else ends through that side and keeps apart from it)
+            inset = min(END_INSET * width, n / 2.0)
+            lo, hi = (max(inset, x) for x in reach)
+            hi = n - hi
+            if lo > hi:
+                lo = hi = (lo + hi) / 2.0
+        else:
+            lo, hi = reach
+            hi = n - hi
+            if lo > hi + FIT:
+                tight.append((("side", e), lo - hi))
+            if lo > hi:
+                lo = hi = (lo + hi) / 2.0
+        gates.append((o, d, lo, hi))
+        # the hand of the side's first end: the wire leaves the triangle whose third corner is `back`, and an
+        # end of the side is to its left when the turn from it (seen from the side's middle) to `back` is
+        # anticlockwise (on its first side the wire has only the triangle ahead: the other way round)
+        _, u, v = sides[i - 1 if i else 1][:3]
+        back = v if sides[i - 1 if i else 1][0][0] in e else u
+        mid, c = (o[0] + d[0] * n / 2.0, o[1] + d[1] * n / 2.0), o
+        hand = 1 if (c[0] - mid[0]) * (back[1] - mid[1]) - (c[1] - mid[1]) * (back[0] - mid[0]) > 0.0 else -1
+        hands.append(hand if i > 0 else -hand)
+    # the wire runs from the middle of the copper it starts on to the middle of the copper it ends on
+    anchors = []
+    for shape, g, tee in ((shapes[0], gates[0], tees[0]), (shapes[1], gates[last], tees[1])):
+        if tee is not None:
+            anchors.append(tee)
+            continue
+        m = (g[2] + g[3]) / 2.0
+        anchors.append(_anchor(shape, (g[0][0] + m * g[1][0], g[0][1] + m * g[1][1]), width,
+                               _edges_by(L, shape, width)))
+    # a first pull through the sides alone, each narrowed to the wire's limits on it: its corners are the
+    # points the wire bends round, in order, and it says where the wire comes out of its copper
+    portals = []
+    for (o, d, lo, hi), hand in zip(gates, hands):
+        a, b = (o[0] + lo * d[0], o[1] + lo * d[1]), (o[0] + hi * d[0], o[1] + hi * d[1])
+        portals.append((a, b) if hand == 1 else (b, a))
+    corners = _funnel(anchors[0], anchors[1], portals)
+    first = [anchors[0]] + [c[0] for c in corners] + [anchors[1]]
+    start = next((x for x in (_cross(p, q, sides[0][1], sides[0][2]) for p, q in zip(first, first[1:])) if x), portals[0][0])
+    end = next((x for x in (_cross(p, q, sides[last][1], sides[last][2]) for p, q in zip(first[::-1], first[-2::-1])) if x), portals[last][0])
+    # the discs: each end of each crossed side, with the hand it is on; a point passed over a run of sides is
+    # one disc, of the largest radius it has along the run. The corners of one round shape (a via's polygon)
+    # are discs about its middle, all one circle: `_band` draws them as one arc
+    runs = {1: [], -1: []}
+    rounds = {1: None, -1: None}     # per hand, the round being gone about: [centre, last side, bearing, [sweep]]
+    for i in range(last + 1):
+        e, *ends, reach, hub, hub2 = sides[i]
+        for k, r, hand in zip((0, 1), reach, (hands[i], -hands[i])):
+            if i in (0, last) and (r == 0.0 or tees[i and 1] is not None):
+                continue        # (on the side of its copper a wire is held only to its point of a side it
+                                # shares with wires it keeps apart from)
+            run = runs[hand]
+            v, (c, more) = e[k], (hub, hub2)[k]
+            # how far round a round shape's middle the wire goes, side by side: it may go most of the way
+            # round a via, which the directions it comes and goes by do not tell from the short way
+            at = _bearing(c, r + more, ends[k], ends[1 - k]) if more > 0.0 else 0.0
+            rnd = rounds[hand]
+            if more > 0.0 and rnd and rnd[1] >= i - 1 and math.hypot(c[0] - rnd[0][0], c[1] - rnd[0][1]) <= SAME:
+                rnd[3][0] += hand * math.remainder(at - rnd[2], 2.0 * math.pi)
+                rnd[1], rnd[2] = i, at
+            else:
+                rnd = rounds[hand] = [c, i, at, [0.0]]
+            if run and run[-1][5] == v and run[-1][1] == i - 1:
+                run[-1][1], run[-1][3] = i, max(run[-1][3], r + more)
+            else:
+                run.append([i, i, c, r + more, hand, v, rnd[3]])
+    discs = sorted([tuple(d[:6]) + (d[6][0],) for run in runs.values() for d in run]
+                   + [(g, g, c, r, hand, None, 0.0) for g, c, r, hand in pushes], key=lambda d: d[:5])
+    on = []
+    for _, i, side in corners:
+        if 0 < i < last:
+            v = path[i][0] if (side == "L") == (hands[i] == 1) else path[i][1]
+            k = next((k for k, d in enumerate(discs) if d[5] == v and d[0] <= i <= d[1]), None)
+            if k is not None and all(k != x for x, _ in on):
+                on.append((k, i))
+    # (the points of its own copper that it passes on its first and last sides keep it on the right hand of
+    # them; which side of that copper it comes out through is then free)
+    pts, bad, found, marks = _band(anchors[0], anchors[1], last, [d[:5] + (d[6],) for d in discs], on)
+    outs = [_cross(pts[0], pts[1], sides[0][1], sides[0][2]) or start,
+            _cross(pts[-1], pts[-2], sides[last][1], sides[last][2]) or end]
+    tight += [(("disc", d[2] if d else None), short) for d, short in bad]
+    clean, kept = [pts[0]], [marks[0]]
+    for q, m in zip(pts[1:], marks[1:]):
+        if math.hypot(q[0] - clean[-1][0], q[1] - clean[-1][1]) > SAME:
+            clean.append(q)
+            kept.append(m)
+    return tuple(clean), tight, found, kept, outs, pts[1:-1]

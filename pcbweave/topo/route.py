@@ -141,7 +141,7 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
     # an open connection starts at the widest width of its ladder at which a wire can leave copper at both its
     # ends at all (`check.leaves`): a class's wide track does not come out of a fine-pitch pad, and that is the
     # board's geometry, not something for the negotiation to find out
-    walls, can = [_walls(sk.layer) for sk in sketches], {}
+    walls, can = [_walls(sk.layer.standing()) for sk in sketches], {}
 
     def out_of(items, width, clearance):
         for li, k in items:

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 
-from .layer import COPPER, _inside
+from .layer import COPPER, GONE, _inside
 
 BUCKET = 1.0            # mm: side of a bucket of the index (chosen: about one small part)
 
@@ -42,22 +42,53 @@ def nearest_on(a, b, p, q):
         t = 0.0 if d2 == 0.0 else max(0.0, min(1.0, ((x[0] - u[0]) * dx + (x[1] - u[1]) * dy) / d2))
         f = (u[0] + t * dx, u[1] + t * dy)
         return math.hypot(x[0] - f[0], x[1] - f[1]), f
-    return min((foot(a, p, q)[0], foot(a, p, q)[1]), (foot(b, p, q)[0], foot(b, p, q)[1]),
-               (foot(p, a, b)[0], p), (foot(q, a, b)[0], q))
+    return min(foot(a, p, q), foot(b, p, q), (foot(p, a, b)[0], p), (foot(q, a, b)[0], q))
 
 
-def obstacle_hits(sketch, lines, slack=0.0):
+class Walls:
+    """A layer's walls (`_walls`) apart by what may change: its first obstacles' and its rims', which never do, and
+    the planted vias, which come and go."""
+
+    def __init__(self, layer):
+        self.first, self.rims = _walls(layer.obstacles[:layer.first]), _walls(layer.rims)
+        self.most = max([ob.clearance for ob in layer.obstacles[:layer.first] + layer.rims] + [0.0])
+
+
+def obstacle_hits(sketch, lines, slack=0.0, walls=None, kept=None):
     """[(wire id, piece index, the nearest point of the obstacle's wall, the distance the piece's middle line must
-    keep from it)] for every piece nearer an obstacle of another net than it may be (`_walls`: the true shape)."""
+    keep from it)] for every piece nearer an obstacle of another net than it may be (`_walls`: the true shape).
+    walls: the layer's `Walls`, when it is asked more than once. kept: {a line and the planted vias near it: its
+    hits}, what was answered before (and is here)."""
     L = sketch.layer
-    walls = _walls(L)
-    most = max([ob.clearance for ob in L.standing()] + [0.0])
+    walls, kept = walls or Walls(L), {} if kept is None else kept
+    planted = [ob for ob in L.obstacles[L.first:] if ob.kind != GONE]
+    most = max([walls.most] + [ob.clearance for ob in planted])
+    values = [(tuple(ob.core or ()), ob.grow, tuple(ob.polygon), ob.clearance, ob.kind, ob.net, ob.also) for ob in planted]
     out = []
     for wid, line in lines.items():
         w = sketch.wires[wid]
-        for k, (a, b) in enumerate(zip(line, line[1:])):
-            seen = set()
-            for cell in cells(a, b, w.width / 2.0 + max(most, w.clearance)):
+        reach = w.width / 2.0 + max(most, w.clearance)
+        far = reach + abs(slack)
+        xs, ys = [p[0] for p in line], [p[1] for p in line]
+        x0, y0, x1, y1 = min(xs) - far, min(ys) - far, max(xs) + far, max(ys) + far
+        near = [k for k, ob in enumerate(planted)
+                if ob.bbox[0] <= x1 and ob.bbox[2] >= x0 and ob.bbox[1] <= y1 and ob.bbox[3] >= y0]
+        ask = (tuple(line), w.net, w.width, w.clearance, reach, slack, tuple([values[k] for k in near]))
+        hits = kept.get(ask)
+        if hits is None:
+            # (first the layer's own, then the vias, then the rims: the order of `Layer.standing`)
+            hits = kept[ask] = _hits(w, line, reach, slack, (walls.first, _walls([planted[k] for k in near]), walls.rims))
+        out += [(wid,) + hit for hit in hits]
+    return out
+
+
+def _hits(w, line, reach, slack, indexes):
+    """One line's hits (`obstacle_hits`) on the walls of these indexes."""
+    out = []
+    for k, (a, b) in enumerate(zip(line, line[1:])):
+        seen = set()
+        for cell in cells(a, b, reach):
+            for walls in indexes:
                 for ob, p, q, grow in walls.get(cell, ()):
                     if (id(ob), p, q) in seen or ob.same(w.net):
                         continue
@@ -65,15 +96,15 @@ def obstacle_hits(sketch, lines, slack=0.0):
                     need = grow + w.width / 2.0 + (max(w.clearance, ob.clearance) if ob.kind == COPPER else ob.clearance)
                     gap, at = nearest_on(a, b, p, q)
                     if gap < need - slack:
-                        out.append((wid, k, at, need))
+                        out.append((k, at, need))
     return out
 
 
-def _walls(L):
+def _walls(obstacles):
     """cell -> [(obstacle, a, b, grow)]: the obstacle's true shape is everything within `grow` of its walls a-b (the
     sides of its core, or of its outline where nothing is grown; a point core is a wall of no length)."""
     walls = {}
-    for ob in L.standing():
+    for ob in obstacles:
         if ob.core and ob.grow > 0.0:
             c, grow = ob.core, ob.grow
             sides = [(c[0], c[0])] if len(c) == 1 else [(c[0], c[1])] if len(c) == 2 else list(zip(c, c[1:] + c[:1]))
@@ -100,8 +131,8 @@ def leaves(L, ob, width, clearance, slack=0.0, walls=None):
     """Can a wire of this width and clearance leave the layer's copper `ob` at all: is there a point of its
     outline where the wire's end, standing there, keeps its distance from everything of another net, as
     `shortfalls` asks of a drawn piece? Where there is none, no way from this copper is legal at that width,
-    whatever else is on the board. walls: `_walls(L)`, when many are asked."""
-    walls = _walls(L) if walls is None else walls
+    whatever else is on the board. walls: `_walls(L.standing())`, when many are asked."""
+    walls = _walls(L.standing()) if walls is None else walls
     most = max([o.clearance for o in L.standing()] + [clearance])
     sides = list(zip(ob.polygon, ob.polygon[1:] + ob.polygon[:1]))
     for a, b in sides:
@@ -157,7 +188,7 @@ def _beyond(L, w, v, a, b):
 
 def shortfalls(sketch, lines, slack=0.0):
     L = sketch.layer
-    walls = _walls(L)
+    walls = _walls(L.standing())
     pieces = [(sketch.wires[wid], a, b) for wid, line in lines.items() for a, b in zip(line, line[1:])]
     most = max([w.width / 2.0 + w.clearance for w, _, _ in pieces] + [ob.clearance for ob in L.standing()] + [0.0])
     near = {}                       # cell -> [piece index]

@@ -41,7 +41,7 @@ import pickle
 
 from . import remesh
 from .check import point_segment, shortfalls
-from .draw import draw
+from .draw import Drawn, draw
 from .sketch import (BLOCK, BLOCK_REACH, CUT_REACH, DRAW_ROUNDS, GROWTH, HISTORY, MAX_RIPS, MAX_ROUNDS, MAX_TRIES, PRESENT,
                      PRESENT_MAX, ROOM_EPS, SOFT, VIA_COST, SelfCrossing, key, search)
 
@@ -98,6 +98,7 @@ class Weave:
         self.news = set()                       # the connections `place` has put in
         self.rips = 0
         self._board = None                      # `descend`: the board as kept for a trial, while it is still that board
+        self._lines_drawn = [Drawn() for _ in sketches]     # what drawing each layer has worked out so far
         self._drawings = {}                     # `_drawn`'s: layer index -> {sketch stamp: its drawing}
         self.rounds = 0                         # rounds negotiated so far: the price of room only grows
         for li, sk in enumerate(sketches):
@@ -366,7 +367,7 @@ class Weave:
         if sk.stamp not in cache:
             while len(cache) >= KEPT_DRAWINGS:
                 del cache[next(iter(cache))]
-            lines = draw(sk)[0]
+            lines = draw(sk, self._lines_drawn[li])[0]
             cache[sk.stamp] = [lines, sum(math.dist(p, q) for line in lines.values() for p, q in zip(line, line[1:])), {}]
         lines, length, short = cache[sk.stamp]
         if slack is not None and slack not in short:
@@ -540,7 +541,7 @@ class Weave:
                     crowd = {c for li, sk in enumerate(self.sketches) for pl in sk.overfull()
                              for c in self._takers(li, pl)}
                     if not crowd:
-                        lines = [draw(sk)[0] for sk in self.sketches]
+                        lines = [draw(sk, drawn)[0] for sk, drawn in zip(self.sketches, self._lines_drawn)]
                         bad = {li: b for li, b in ((li, shortfalls(sk, lines[li], slack))
                                                    for li, sk in enumerate(self.sketches)) if b}
                         if not bad:
@@ -569,7 +570,7 @@ class Weave:
         for rnd in range(rounds):
             failed, over = self.negotiate()
             bad = {}
-            lines = [draw(sk)[0] for sk in self.sketches]
+            lines = [draw(sk, drawn)[0] for sk, drawn in zip(self.sketches, self._lines_drawn)]
             for li, sk in enumerate(self.sketches):
                 short = shortfalls(sk, lines[li], slack)
                 if short:
