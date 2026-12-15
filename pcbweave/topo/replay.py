@@ -26,7 +26,7 @@ import math
 
 from ..geometry import Kernel
 from ..geometry.items import TRACK
-from ..geometry.primitives import core_distance
+from ..geometry.primitives import core_distance, point_in_polygon
 
 TOUCH = 1e-4          # mm: copper of one net closer than this is joined
 
@@ -88,6 +88,27 @@ def _meet(track, other):
     return min(cands, key=lambda p: core_distance("point", p, other.core_kind, other.core))
 
 
+def _onto(item, p):
+    """The point of an item's core nearest point p: where a way that comes from the copper beside it at p goes on.
+    Copper that touches need not have cores that meet (two tracks with a jog between them shorter than they are
+    wide, a track that ends on a pad's rim): the way then steps from the one core to the other by the shortest way,
+    inside the copper of the two."""
+    if item.core_kind == "point":
+        return tuple(item.core)
+    if item.core_kind == "polygon" and point_in_polygon(p[0], p[1], item.core):
+        return tuple(p)
+    core = list(item.core)
+    best = None
+    for (ax, ay), (bx, by) in zip(core, core[1:] + (core[:1] if item.core_kind == "polygon" else [])):
+        dx, dy = bx - ax, by - ay
+        d2 = dx * dx + dy * dy
+        t = 0.0 if d2 == 0.0 else max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / d2))
+        q = (ax + t * dx, ay + t * dy)
+        if best is None or math.dist(p, q) < math.dist(p, best):
+            best = q
+    return best
+
+
 def _middle(item):
     pts = [item.core] if item.core_kind == "point" else list(item.core)
     return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
@@ -111,7 +132,11 @@ def _chain(here, is_loose, adj, piece_of, done):
                 while back[chain[-1]] is not None:
                     chain.append(back[chain[-1]])
                 its = [here[j] for j in chain]                  # the new piece's item, tracks, the done piece's item
-                pts = [_meet(its[1], its[0])] + [_meet(its[k], its[k + 1]) for k in range(1, len(its) - 1)]
+                pts = [_meet(its[1], its[0])]
+                pts.insert(0, _onto(its[0], pts[0]))
+                for a, b in zip(its[1:], its[2:]):              # along track a to where b joins it, and onto b
+                    pts.append(_meet(a, b))
+                    pts.append(_onto(b, pts[-1]))
                 # a track may stop at the rim of the copper it joins: the line runs on to the middle of both ends
                 return piece_of[id(here[i])], [_middle(its[0])] + pts + [_middle(its[-1])]
             if prev is not None:
@@ -122,7 +147,8 @@ def _chain(here, is_loose, adj, piece_of, done):
                 # track runs over, the nearer comes first
                 to = _meet(here[i], here[j]) if is_loose[i] else None
                 n += 1
-                heapq.heappush(heap, (d + (math.dist(at, to) if to else 0.0), n, j, i, _meet(here[j], here[i]) if is_loose[j] else None))
+                on = None if not is_loose[j] else _onto(here[j], to) if to else _meet(here[j], here[i])
+                heapq.heappush(heap, (d + (math.dist(at, to) if to else 0.0), n, j, i, on))
     return None, None
 
 

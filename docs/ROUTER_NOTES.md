@@ -74,6 +74,12 @@ Results on private boards are left out: everything below can be repeated with th
 - **Benchmark adapter traps:** a KiCad 5 board's true least width is `trace_min` in its setup, not its narrowest
   class; a pad's solder-mask opening can be wider than the clearance (`--mask`); a slotted pad has board edge inside
   it.
+- **A router's track read off its own copper.** Two tracks can touch while their middle lines do not meet (a jog
+  between them shorter than they are wide). `replay._chain` joined such lines end to end, and the straight piece
+  left the copper, at worst through the gap between two pads: the layer was refused as too full. Now a way steps
+  from one core to the nearest point of the next. On 57 routed versions of board1 (171 layers, 15582 wires; not
+  public, so not repeatable from here): 420 ways off their copper before, 0 after; layers refused 23 before, 11
+  after, none newly.
 - **Tees.** A branch is a whole wire that lies on a wire of its net up to the copper both end on: no new kind of
   wire end. A net class has a tree shape (`free`, `star`, `chain`); free is the default, power classes are stars.
 
@@ -110,3 +116,6 @@ Results on private boards are left out: everything below can be repeated with th
    of the two finishes a campaign by default is undecided.
 10. **Portability**: the KiCad paths are macOS defaults with environment overrides; the technology folder is chosen
     only by `PCBWEAVE_TECH_DIR`. No end-to-end test of `bench` runs KiCad in the test suite.
+11. **Routed layers still refused as a base**: 11 of the 171 above (short pieces, or 2 to 5 places too full). The
+    one looked at breaks no rule of the kernel, and the sketch's own drawing of a
+    0.5 mm wire comes out up to 0.08 mm short. `route` stops on such a layer and `complete` leaves it alone.
