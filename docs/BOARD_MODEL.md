@@ -78,7 +78,14 @@ made-up boards, and on the benchmark.
    drawing that breaks it is recorded with the cut that was missing; the count is a measure of the model.
 4. **Legal copper has room.** If D is legal, `follow(D)` is short on no cut. *Not true today* for every board: it held on
    264 layers of one project's boards, and 11 of 171 layers of another set are refused, for pieces drawn short or 2 to
-   5 places too full (ROUTER_NOTES, open item 11). Those 11 are the first cases to understand.
+   5 places too full (ROUTER_NOTES, open item 11). The 11, looked at one by one:
+   - 7 are refused only by our own margin. Every clearance is asked 0.005 mm larger than the rule (`board.SURPLUS`), and the
+     router that made them had used a gap to the last hundredth. With no margin they have room and their drawings are clean.
+   - 1 has one corner 0.008 mm too full with no margin: two wires pass a via where one of them ends on the pad facing it.
+     The room asked there for a wire that comes out of the pad may be too much.
+   - 3 have room everywhere asked, with a piece drawn 0.005 to 0.045 mm short. No other cut near the place is too full either,
+     so it is not a missing cut: room is there and the drawing does not use it. Cause not known.
+   So law 4 is to be read with the margin the copper was made with.
 5. **A trial undone leaves nothing.** *Holds today* (`topo.laws.state`; 180 refused trials on three benchmark boards).
    After a trial is rolled back, everything a decision can read is equal to what it
    was, bit for bit: meshes, obstacles, wires, prices, vias, the count of rips. (Only memories of work done may differ.
