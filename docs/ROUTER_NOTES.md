@@ -110,6 +110,11 @@ Results on private boards are left out: everything below can be repeated with th
   from one core to the nearest point of the next. On 57 routed versions of board1 (171 layers, 15582 wires; not
   public, so not repeatable from here): 420 ways off their copper before, 0 after; layers refused 23 before, 11
   after, none newly.
+- **A drawn wire gave way to too little.** It now gives way to the round end of a wider wire, and a push holds for the
+  whole of a piece that came too near and for every such piece, not only the first. In 120 runs of the benchmark 33
+  changed: their summed cost went from 30983 to 30693, short places that no known cut explains from 4738 to 1374, and
+  KiCad finds no new kind of error in any of the 33 (f-91w has `annular_width` errors in two, the board's own via size).
+  Connections left out, all on f-91w: 5 before, 5 after.
 - **Tees.** A branch is a whole wire that lies on a wire of its net up to the copper both end on: no new kind of
   wire end. A net class has a tree shape (`free`, `star`, `chain`); free is the default, power classes are stars.
 
@@ -137,10 +142,43 @@ part-routed board with locked copper. A saving that changes one wire is a change
   the copper near each via site is found anew in every search (a fifth of the run), vias' sides are never remembered
   by `Drawn`, and a refused trial reads the whole weave back.
 
+- **In all**: the twenty boards in one order, old and new side by side on one kind of cloud machine: 6711 s of processor
+  time before these savings, 4807 s after (1.4 times; 2.0 times without f-91w). The copper is the same.
+
+## Order and the price of an ideal board (December 2026)
+
+Measured at e2c0bf8. The *ideal* of a connection is its way sought alone on the empty board; its *regret* is how much
+dearer its best way gets when every side that the ideals of other nets contest is closed to it.
+
+- **Which connection goes first is not the lever.** Nineteen boards in six seeds and f-91w in thirty, with the
+  connections taken by most regret first, least regret first (the control) and shortest ideal first, against the plain
+  shuffles. Sums of the nineteen median costs: 17125, 17169, 17133 against 17132. f-91w whole in 6, 6 and 8 of 30
+  against 11, connections left out 38, 32 and 25 against 29. The order was used at every step that asks for one, with a
+  shuffle inside steps of a factor 1.5; the regret was measured once, on the empty board. An order learned during the
+  run was not tried.
+- **Between boards, the price of conflict tells what a board will cost beyond its ideal.** The ideals are to be drawn:
+  the finished boards (median of six orders) cost 2321 more than the drawn ideals over the twenty, and the five boards
+  without conflict end 6 to 42 above theirs. The search's own estimate of a way is 9% too long, and measured against
+  it the same five seem to end 35 to 129 below. Two ways to charge for conflict, each regret at most 20 mm: every wire of a
+  conflict pays, 4253 in all; only the cheapest set of wires that has to give way pays, 1902 in all. Both have a rank
+  correlation of 0.95 with the cost beyond the drawn ideal (0.81 beyond the estimate), so the second says how much
+  and not only in what order. Crossings that must happen, counted, give 0.68.
+- **Within one board it does not tell which placement is better.** 56 turns and flips of one part, on four boards,
+  routed in three orders, with the first charge: rank correlation 0.76, 0.46, 0.41, 0.12, where 0.6 on three boards
+  was asked beforehand. On the last two boards three orders cannot rank such moves at all (the orders differ as much as
+  the moves do). Moves that do much harm are foretold, but the gains are not: the best-foretold move of each board
+  promised 13 to 53 and gave from 14 worse to 9 better. The second charge with drawn ideals promises less and ranks
+  the same moves no better.
+- **Why, net by net on seven of those moves**: where regret fell, 158 was promised and 20 came. The first charge takes
+  from every wire of a conflict, also from one that already lies at its ideal in the routed board.
+
 ## The hard board: kitspace_f-91w
 
 - Whole in orders 1, 3 and 4 (cost 947, 924, 887; order 4 with less track and fewer vias than the designer's board),
   82 of 83 in order 5, 81 in orders 2 and 6. Which connections are left out differs.
+- **Six orders say little about it.** Over thirty orders it is whole in 11 at 4ba6391, in 13 at c2e9aea and in 11 at
+  e2c0bf8 (connections left out in all: 28, 28, 29). One standard error is about 4 whole boards, so thirty orders can
+  show only a large change (about 8).
 - **So there is room for all of it at the widths the ladder allows**: each whole board has 1 to 3 connections at
   0.15 mm. An earlier note here called it a real shortage in one pocket (two connections, one slot); the whole boards
   refute that. Whether there is room with every connection at its class's width is not known. What fails in the other

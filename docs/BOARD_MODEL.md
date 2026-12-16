@@ -85,6 +85,7 @@ made-up boards, and on the benchmark.
    boards with most of them (one order) the cut to a wall explained 8 of 203. Most on the first were the drawing's fault: a
    push was kept for the first piece that came too near and not for the next (*mended*: 123 places fell to 12). On the
    second, 18 of 80 are cuts between two points further apart than the router looks, and 54 are not explained.
+   With the mendings the 120 runs have 466 short places at a known cut and 1,374, in 39 of the runs, at none.
 4. **Legal copper has room.** If D is legal, `follow(D)` is short on no cut. *Not true today* for every board: it held on
    264 layers of one project's boards, and 11 of 171 layers of another set are refused, for pieces drawn short or 2 to
    5 places too full (ROUTER_NOTES, open item 11). The 11, looked at one by one:
