@@ -189,7 +189,9 @@ impl Layer {
         self.wires = vec![None; next as usize];
         for (i, net, conn, width, clearance, path) in wires {
             let path: Vec<u32> = path.iter().map(|e| self.eid[e]).collect();
-            for e in [path[0], path[path.len() - 1]] { self.outs.entry(e).or_default().push((i, net, width / 2.0)) }
+            let (first, last) = (path[0], path[path.len() - 1]);
+            self.outs.entry(first).or_default().push((i, net, width / 2.0));
+            if last != first { self.outs.entry(last).or_default().push((i, net, width / 2.0)) }
             self.wires[i as usize] = Some(Arc::new(Wire { net, conn, width, clearance, path }));
         }
         for (e, xs) in cross { let e = self.eid[&e]; self.set_cross(e, xs) }

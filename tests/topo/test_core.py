@@ -90,6 +90,22 @@ def test_a_board_is_routed_the_same_step_by_step(which, monkeypatch):
     assert bool(done["open"]) == (which is NO_ROOM)
 
 
+@pytest.mark.parametrize("which", [CLOSED_SIDES, MANY_ROUNDS])
+def test_a_board_with_copper_on_it_is_routed_the_same(which, monkeypatch):
+    """As boards come from a person or an earlier run: of the nets of a routed board one in three is locked as it is, one in
+    three is the router's and may move, and one in three is taken off and open again."""
+    bare = crowded(*which)
+    done = route(bare, order=which[0])
+    nets = sorted(bare["unrouted"])
+    locked, moving, opened = (set(nets[k::3]) for k in range(3))
+    stay = lambda items: [dict(x, locked=x["net"] in locked) for x in items if x["net"] not in opened]
+    b = dict(bare, tracks=stay(done["tracks"]), vias=stay(done["vias"]), unrouted={n: bare["unrouted"][n] for n in opened})
+    assert {x["locked"] for x in b["tracks"]} == {True, False} and b["vias"]
+    steps, again = same(b, which[0], monkeypatch)
+    assert steps and {x["net"] for x in again["added"]} >= opened
+    assert all(x in again["tracks"] for x in b["tracks"] if x["locked"])
+
+
 @pytest.mark.parametrize("tree", [TREE_STAR, TREE_CHAIN])
 def test_the_shapes_whose_wires_keep_apart_are_routed_the_same(tree, monkeypatch):
     monkeypatch.setattr(Rules, "tree", lambda self, net: tree)
