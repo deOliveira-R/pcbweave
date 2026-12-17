@@ -6,3 +6,5 @@ __pycache__/
 !fixtures/router/board1_unrouted.dsn
 /build/
 /dist/
+# the compiled core's build folder (cargo build --release in core/)
+/core/target/

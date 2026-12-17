@@ -1,13 +1,27 @@
 """A board's open connections routed with the router's wires, through all the layers (`topo.route`)."""
 import math
 
+import pytest
+
 from pcbweave.geometry import Kernel
 from pcbweave.geometry.items import Rules
 from pcbweave.schemas.technology import TREE_CHAIN, TREE_FREE, TREE_STAR
+from pcbweave.topo import core, weave
 from pcbweave.topo.replay import unjoined
 from pcbweave.topo.route import _shape, route
 from tests.geometry.conftest import make_board, track
 from tests.topo.test_complete import FRONT, board, part, walled
+
+
+@pytest.fixture(params=["python", "core"], autouse=True)
+def weaving(request, monkeypatch):
+    """Every test here with the Python router and with the compiled core: the class whose steps `route` takes."""
+    if request.param == "python":
+        monkeypatch.setenv(core.SWITCH, core.OFF)
+        return weave.Weave
+    if not core.there():
+        pytest.skip("the compiled core is not built (cargo build --release in core/)")
+    return core.Weave
 
 
 def after(done, b):
@@ -70,12 +84,11 @@ def test_a_connection_too_wide_for_a_gap_goes_in_at_the_widest_step_that_passes(
     assert legal(done, b) and unjoined(after(done, b)) == {}
 
 
-def test_a_wire_of_the_routers_taken_out_is_sought_again(monkeypatch):
+def test_a_wire_of_the_routers_taken_out_is_sought_again(weaving, monkeypatch):
     # the first drawing is said to fall short on the router's wire (A): it comes out, and has to be back in the end
-    from pcbweave.topo import weave
     theirs = track("A", FRONT, (4, 4), (16, 4), locked=False)
     b = board([theirs], {"B": 1}, A1=(4, 4, "A"), A2=(16, 4, "A"), B1=(4, 10, "B"), B2=(16, 10, "B"))
-    real, calls = weave.Weave.settle, []
+    real, calls = weaving.settle, []
 
     def settle(self, *a, **k):
         failed, over, bad = real(self, *a, **k)
@@ -84,7 +97,7 @@ def test_a_wire_of_the_routers_taken_out_is_sought_again(monkeypatch):
             li, wid = next((li, wid) for c, ws in self.wires.items() if "open" not in c for li, wid in ws)
             bad = {li: [(wid, (10.0, 4.0))]}
         return failed, over, bad
-    monkeypatch.setattr(weave.Weave, "settle", settle)
+    monkeypatch.setattr(weaving, "settle", settle)
     done = route(b)
     assert len(calls) == 2 and calls[1] == []
     assert done["closed"] == {"B": 1} and unjoined(after(done, b)) == {}
@@ -92,11 +105,10 @@ def test_a_wire_of_the_routers_taken_out_is_sought_again(monkeypatch):
     assert any("taken out" in n for n in done["notes"]["A"]) and not any("is out" in n for n in done["notes"]["A"])
 
 
-def test_a_connection_taken_out_that_stays_out_is_said_open_in_the_end(monkeypatch):
+def test_a_connection_taken_out_that_stays_out_is_said_open_in_the_end(weaving, monkeypatch):
     # every drawing is said to fall short on the open connection (B): it is taken out each time, and never in
-    from pcbweave.topo import weave
     b = board([], {"B": 1}, B1=(4, 10, "B"), B2=(16, 10, "B"))
-    real = weave.Weave.settle
+    real = weaving.settle
 
     def settle(self, *a, **k):
         failed, over, bad = real(self, *a, **k)
@@ -104,19 +116,18 @@ def test_a_connection_taken_out_that_stays_out_is_said_open_in_the_end(monkeypat
             for li, wid in ws:
                 bad.setdefault(li, []).append((wid, (10.0, 10.0)))
         return failed, over, bad
-    monkeypatch.setattr(weave.Weave, "settle", settle)
-    monkeypatch.setattr(weave.Weave, "close", lambda self, *a, **k: [])     # (and the last try finds nothing)
+    monkeypatch.setattr(weaving, "settle", settle)
+    monkeypatch.setattr(weaving, "close", lambda self, *a, **k: [])     # (and the last try finds nothing)
     done = route(b)
     assert done["closed"] == {} and [len(v) for v in done["open"].values()] == [1]
     assert any("taken out" in n for n in done["notes"]["B"]) and "no way found" in done["notes"]["B"][-1]
 
 
-def test_a_connection_the_negotiation_left_out_goes_in_at_the_end_where_the_board_has_room_for_it(monkeypatch):
+def test_a_connection_the_negotiation_left_out_goes_in_at_the_end_where_the_board_has_room_for_it(weaving, monkeypatch):
     # the negotiation's drawings are said to fall short on the open connection, so it ends out; the board as it
     # stands at the end has room for it, and the last try puts it in
-    from pcbweave.topo import weave
     b = board([], {"B": 1}, B1=(4, 10, "B"), B2=(16, 10, "B"))
-    real = weave.Weave.settle
+    real = weaving.settle
 
     def settle(self, *a, **k):
         failed, over, bad = real(self, *a, **k)
@@ -124,7 +135,7 @@ def test_a_connection_the_negotiation_left_out_goes_in_at_the_end_where_the_boar
             for li, wid in ws:
                 bad.setdefault(li, []).append((wid, (10.0, 10.0)))
         return failed, over, bad
-    monkeypatch.setattr(weave.Weave, "settle", settle)
+    monkeypatch.setattr(weaving, "settle", settle)
     done = route(b)
     assert done["closed"] == {"B": 1} and legal(done, b) and unjoined(after(done, b)) == {}
 

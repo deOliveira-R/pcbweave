@@ -10,7 +10,7 @@ are.
 1. The layers as sketches, the router's wires laid along its tracks (`complete.lay`).
 2. The open connections (`replay.parts`): a net's parts in the order a spanning tree takes them from its largest
    part, each to any part before it, at the net class's width, from and to whatever layer the parts have copper
-   on. Each may drill at `via.sites` (legal against the copper that does not move), and so may each of the
+   on. Each may drill at `via.Ground.sites` (legal against the copper that does not move), and so may each of the
    router's wires. A class may give its nets a shape (`_shape`): then each connection goes to one part, and its
    wire is the same copper as its two ends alone: from the net's other wires and pads it keeps the clearance it
    keeps from another net's.
@@ -28,7 +28,7 @@ from ..geometry import Kernel
 from ..geometry.primitives import core_distance
 from ..schemas.technology import TREE_CHAIN, TREE_FREE, TREE_STAR, width_ladder
 from ..snapshot import via_span
-from . import board, replay, via
+from . import board, core, replay, via
 from .complete import _pieces, lay
 from .check import _walls, leaves
 from .draw import draw
@@ -100,13 +100,13 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
     index = [{ob.key: i for i, ob in enumerate(sk.layer.obstacles)} for sk in sketches]
     full, found, key = replay.parts(snapshot, pad_clearance)
     on = lambda items: [(li, index[li][key(it)]) for li, name in enumerate(names) for it in items if name in it.layers]
-    judge = via.still(snapshot, pad_clearance)
+    ground = via.Ground(snapshot, pad_clearance)
     drill, opens, shape, serial = {}, {}, {}, [0]
 
     def may_drill(c, net, clearance, source, targets, others=()):
-        """The connection may change layer at `via.sites` between its two ends (others: copper of its net that
+        """The connection may change layer at `via.Ground.sites` between its two ends (others: copper of its net that
         its via keeps apart from)."""
-        via_type, at = via.sites(snapshot, net, source, targets, pad_clearance, kernel=judge, others=others)
+        via_type, at = ground.sites(net, source, targets, others=others)
         vt = R.via_type(via_type)
         if not set(names) <= set(via_span(snapshot, vt["layers"])):     # (a via that is not on every layer)
             return
@@ -168,7 +168,10 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
             may_drill(c, conns[c][0], conns[c][2], [item[k] for k in src], [item[k] for k in dst])
     if log:
         log("%d connections, %d open; %d may drill" % (len(conns), len(opens), len(drill)))
-    w = Weave(sketches, conns, drill, log, Order(order))
+    if core.there():
+        w = core.Weave(sketches, conns, drill, log, Order(order), watched=watch is not None)
+    else:
+        w = Weave(sketches, conns, drill, log, Order(order))
     if watch:                           # (every step the Weave reports is shown to the watcher: `topo.watch`)
         def step(message):
             if log:

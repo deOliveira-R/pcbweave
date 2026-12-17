@@ -489,7 +489,7 @@ class Weave:
         for li, short in bad.items():
             sk = self.sketches[li]
             L = sk.layer
-            for at in {b[1] for b in short}:
+            for at in dict.fromkeys(b[1] for b in short):       # (each place once, in the order the pieces were drawn)
                 # a piece falls short where a straight cut between two coppers is too full, one the mesh has
                 # no side for: from now on that cut is a place, as the sides are
                 found = self._cuts(li, at)

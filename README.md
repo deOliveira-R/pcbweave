@@ -86,6 +86,8 @@ example), the check interface and the fixtures.
 - `pcbweave/geometry/`: the geometry kernel: clearances between shapes, as KiCad's rule check judges them.
 - `pcbweave/checks/`: one module per check, found automatically.
 - `pcbweave/floorplan/`, `placement/`, `placer/`, `escape/`, `plane/`, `preroute/`, `oracle/`, `topo/`, `campaign/`, `finish/`, `bench/`, `report/`, `flow/`: the steps.
+- `core/`: the topological router's inner loop compiled (Rust). `cargo build --release` there makes the router some tens of
+  times faster with the same copper; without it the Python router runs (`docs/BOARD_MODEL.md`, section 8).
 - `pcbweave/templates/`: fan-out templates (one JSON file each).
 - `pcbweave/tech/`, `pcbweave/mcu/`: the technology files and MCU pin files (package data; `PCBWEAVE_TECH_DIR` names
   another technology folder).

@@ -1,0 +1,233 @@
+"""The compiled core (`core/`, in Rust) behind the `Weave`: the same negotiation, descent and closing, on a board it
+holds itself.
+
+    w = core.Weave(sketches, connections, drill, log, rank)     # as `weave.Weave`; `core.there()`: is it built?
+
+The board is handed over once, whole. After a call that changes it the core's board is written back into the Python
+sketches, so whatever reads them (a drawing, a picture, a watcher, a test) reads the board as it is. `topo/weave.py` is
+what the core must do: the same copper, to the last bit (`tests/topo/test_core.py`).
+
+The core is a plain library with three functions and JSON between (`core/src/ffi.rs`): nothing of it depends on the
+version of Python, and numbers come back exactly."""
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import pathlib
+import sys
+
+from . import weave
+from .layer import COPPER, GONE, Obstacle
+from .sketch import VIA, Wire, _stamps, via_name
+
+SWITCH = "PCBWEAVE_CORE"        # the environment variable: "off" is the Python router, a path is that library
+OFF = "off"
+NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sys.platform, "libpcbweave_core.so")
+BUILT = pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME      # (`cargo build --release`)
+NONE = 2 ** 32 - 1              # the core's "no such point"
+_Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
+_lib = None
+
+
+def _library():
+    global _lib
+    where = os.environ.get(SWITCH) or str(BUILT)
+    if where == OFF:
+        return None
+    if _lib is None:
+        if not os.path.exists(where):
+            return None
+        _lib = ctypes.CDLL(where)
+        _lib.weave_new.restype = ctypes.c_void_p
+        _lib.weave_new.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
+        _lib.weave_call.restype = ctypes.c_void_p
+        _lib.weave_call.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, _Log, ctypes.POINTER(ctypes.c_size_t)]
+        _lib.weave_bytes_free.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+        _lib.weave_free.argtypes = [ctypes.c_void_p]
+    return _lib
+
+
+def there():
+    """Is there a compiled core to use?"""
+    return _library() is not None
+
+
+class CoreError(RuntimeError):
+    """The core stopped: what Python would have raised there, or a fault of its own."""
+
+
+class _Names(dict):
+    """Names by number, numbered as they are met (None: -1)."""
+
+    def __missing__(self, name):
+        self[name] = n = -1 if name is None else len(self)
+        return n
+
+
+def _obstacle(ob, nets):
+    return {"poly": ob.polygon, "net": nets[ob.net], "cl": ob.clearance, "copper": ob.kind == COPPER, "core": ob.core or [], "grow": ob.grow,
+            "also": sorted(nets[n] for n in ob.also)}
+
+
+def _layer(sk, nets, conns):
+    L, M = sk.layer, sk.mesh
+    if sk.names or sk.history or sk.blocked or sk.cuts or L.first != len(L.obstacles):
+        raise ValueError("core: a board is handed over before anything is negotiated on it")
+    tris = M.triangles()
+    return {"points": M.points, "xy": L.xy, "n": M.n, "tris": tris, "solid": [L.solid.get(t) for t in tris], "forced": sorted(M.constrained),
+            "spoke": [M._spoke.get(v, NONE) for v in range(len(M.points))], "obs": [_obstacle(ob, nets) for ob in L.obstacles],
+            "rims": [_obstacle(ob, nets) for ob in L.rims], "own": [list(zip(*x)) for x in zip(L.owners, L.roots, L.proud)], "ends": list(L.ends.items()),
+            "wires": [(w.id, nets[w.net], conns[w.conn], w.width, w.clearance, w.path) for w in sk.wires.values()], "cross": list(sk.cross.items()),
+            "next": sk._next}
+
+
+def _point(n):
+    return n if isinstance(n, int) else VIA if n == "any" else via_name(n)
+
+
+def _pair(*names):
+    return tuple(sorted((_point(n) for n in names), key=repr))
+
+
+def _named(kind, a, b, c):
+    if kind == "corner":
+        return ("corner", tuple(a), b)
+    if kind == "at":
+        return ("corner", _point(a), _pair(b, c))
+    return (kind, (a, b) if kind == "side" and isinstance(a, int) and isinstance(b, int) else _pair(a, b))
+
+
+def _places(over):
+    return {(kind, tuple(at)) if c is None else (kind, tuple(at), c): mm for kind, at, c, mm in over}
+
+
+class Weave(weave.Weave):
+    def __init__(self, sketches, connections, drill=None, log=None, rank=None, watched=False):
+        """As `weave.Weave`. watched: the sketches are brought up to date before every message to `log`."""
+        super().__init__(sketches, connections, drill, log, rank)
+        self.watched = watched
+        self._order = sorted(connections, key=self.rank)
+        self._number = {c: i for i, c in enumerate(self._order)}
+        nets = _Names()
+        conns = []
+        for c in self._order:
+            net, width, clearance, src, dst = connections[c]
+            d = self.drill.get(c)
+            conns.append({"net": nets[net], "width": width, "clearance": clearance, "src": src, "dst": dst, "drill": None if d is None else {
+                "sites": d.sites, "radius": d.radius, "clearance": d.clearance, "shapes": [_obstacle(ob, nets) for ob in d.make((0.0, 0.0))]}})
+        raw = json.dumps({"layers": [_layer(sk, nets, self._number) for sk in sketches], "conns": conns}).encode()
+        self._nets = {i: n for n, i in nets.items()}
+        self._core = _library().weave_new(raw, len(raw))
+        if not self._core:
+            raise CoreError("core: the board was not understood")
+
+    def __del__(self):
+        if getattr(self, "_core", None):
+            _lib.weave_free(self._core)
+
+    def _call(self, call, **args):
+        failed = []
+
+        def log(text):
+            if failed:
+                return
+            try:
+                m = json.loads(text)
+                if m["state"]:
+                    self._take(m["state"])
+                if self.log:
+                    self.log(m["message"])
+            except BaseException as e:      # (none can pass through the core: it is raised when the core is back)
+                failed.append(e)
+        raw = json.dumps(dict(args, call=call, watch=self.watched, widths=[self.connections[c][1] for c in self._order])).encode()
+        n = ctypes.c_size_t()
+        at = _lib.weave_call(self._core, raw, len(raw), _Log(log), ctypes.byref(n))
+        got = json.loads(ctypes.string_at(at, n.value))
+        _lib.weave_bytes_free(at, n.value)
+        if failed:
+            raise failed[0]
+        if "error" in got:
+            raise CoreError(got["error"])
+        return got["ok"]
+
+    def _change(self, call, **args):
+        got = self._call(call, **args)
+        self._take(self._call("state"))
+        return got
+
+    # ------------------------------------------------------------------------------------------ the board written back
+
+    def _take(self, state):
+        for li, (sk, s) in enumerate(zip(self.sketches, state["layers"])):
+            self._take_layer(sk, s)
+        name = self._order.__getitem__
+        self.wires = {name(i): [tuple(x) for x in ws] for i, ws in enumerate(state["wires"]) if ws}
+        self.planted = {name(i): [(tuple(at), r, [tuple(p) for p in ps]) for at, r, ps in vs] for i, vs in enumerate(state["planted"]) if vs}
+        self.at_via, self.soft = [{} for _ in self.sketches], [{} for _ in self.sketches]
+        for c, vs in self.planted.items():
+            for at, _, ps in vs:
+                for li, (k, _, corners) in enumerate(ps):
+                    self.soft[li][k] = c
+                    self.at_via[li].update({q: (c, at) for q in corners})
+        self.dear = {(x, y): v for x, y, v in state["dear"]}
+        self.news = {name(i) for i in state["news"]}
+        self.rips, self.rounds, self.work = state["rips"], state["rounds"], state["work"]
+
+    def _take_layer(self, sk, s):
+        L, M, net, conn = sk.layer, sk.mesh, self._nets.__getitem__, self._order.__getitem__
+        M.points = [tuple(p) for p in s["points"]]
+        M._spoke = {v: u for v, u in enumerate(s["spoke"]) if u != NONE}
+        M.constrained = {tuple(e) for e in s["forced"]}
+        M.side, L.solid = {}, {}
+        for t, solid in s["tris"]:
+            t = a, b, c = tuple(t)
+            M.side[(a, b)] = M.side[(b, c)] = M.side[(c, a)] = M._last = t
+            if solid is not None:
+                L.solid[t] = solid
+        L.xy = [tuple(p) for p in s["xy"]]
+        L.owners = [[k for k, _, _ in own] for own in s["own"]]
+        L.roots = [[r and tuple(r) for _, r, _ in own] for own in s["own"]]
+        L.proud = [[p for _, _, p in own] for own in s["own"]]
+        del L.obstacles[L.first:]
+        for k, (poly, n, cl, core, grow, gone) in enumerate(s["planted"]):
+            L.obstacles.append(Obstacle(poly, net(n), cl, GONE if gone else COPPER, ("planted", k), core, grow))
+        L.ends = {k: [tuple(e) for e in es] for k, es in s["ends"]}
+        sk.cross = {tuple(e): [tuple(x) for x in xs] for e, xs in s["cross"]}
+        sk.wires = {i: Wire(i, net(n), conn(c), width, cl, [tuple(e) for e in path]) for i, n, c, width, cl, path in s["wires"]}
+        sk.outs = {tuple(e): {i: (net(n), half) for i, n, half in on} for e, on in s["outs"]}
+        sk._next, sk.present, sk.stamp = s["next"], s["present"], next(_stamps)
+        sk.names = {v: via_name(at) for v, at in s["names"]}
+        sk.history = {_named(*x[:4]): x[4] for x in s["history"]}
+        sk.blocked = {(net(n), _named("side", a, b, None)[1]): v for n, a, b, v in s["blocked"]}
+        sk.rip_history = {conn(c): n for c, n in s["rips"]}
+        sk.cuts = {tuple(e): (a, b) for e, a, b in s["cuts"]}
+
+    # ------------------------------------------------------------------------------------------ what a Weave does
+
+    def _found(self, got):
+        over, bad = got
+        return ({li: _places(o) for li, o in enumerate(over) if o}, {li: [(w, tuple(at), mm) for w, at, mm in b] for li, b in enumerate(bad) if b})
+
+    def take_out(self, name, pushed=False):
+        self._change("take_out", name=self._number[name])
+
+    def place(self, name, rip=True, drill=True):
+        return [self._order[i] for i in self._change("place", name=self._number[name])]
+
+    def settle(self, slack=0.0):
+        over, bad = self._found(self._change("settle", slack=slack))
+        return self.out(), over, bad
+
+    def standing(self, slack=0.0):
+        """({layer index: overfull places}, {layer index: shortfalls}) of the board as it is."""
+        return self._found(self._call("standing", slack=slack))
+
+    def legal(self, slack=0.0):
+        return self._call("legal", slack=slack)
+
+    def descend(self, slack=0.0, news=None):
+        return self._change("descend", slack=slack, names=None if news is None else sorted(self._number[c] for c in news))
+
+    def close(self, slack=0.0):
+        return [self._order[i] for i in self._change("close", slack=slack)]

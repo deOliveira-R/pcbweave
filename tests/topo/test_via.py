@@ -1,4 +1,5 @@
 """The order in which the places for a via are tried (`via._by_detour`)."""
+import math
 import random
 from types import SimpleNamespace
 
@@ -60,10 +61,29 @@ def test_a_place_ruled_out_in_arrays_is_one_the_kernel_refuses():
     b = board([track("A", "F.Cu", (4, 5), (16, 9)), track("B", "F.Cu", (4, 15), (16, 12))], {},
               A1=(4, 5, "A"), A2=(16, 9, "A"), B1=(4, 15, "B"), B2=(16, 12, "B"), A3=(10, 14, "A"))
     b["vias"] = [drilled("A", (10, 4)), drilled("B", (6, 10))]
-    kernel = via.still(b)
+    ground = via.Ground(b)
+    kernel = ground.kernel
     via_type = kernel.rules.classes[kernel.rules.net_class("B")]["via_type"]
-    grid = [(i * via.SITE_STEP, j * via.SITE_STEP) for j in range(81) for i in range(81)]
-    shut = via._shut(kernel, grid, via_type, "B")
+    grid = ground.grid
+    shut = {p for p, no in zip(grid, ground.shut(via_type, "B")) if no}
     said = {p: kernel.via(p, via_type, "B") for p in grid}
     near = {p for p, v in said.items() if any(x.rule == "clearance" and x.margin < -2.0 * via.SURELY for x in v.violations)}
     assert near and near <= shut <= {p for p, v in said.items() if not v.legal}
+
+
+def test_the_places_are_the_ones_the_plain_rule_picks():
+    """What is worked out once for many connections (`via.Ground`) changes no answer: the points of the grid by their
+    exact detour, each taken when the kernel allows it and it stands clear of those taken before."""
+    b = board([track("A", "F.Cu", (4, 5), (16, 9)), track("B", "F.Cu", (4, 15), (16, 12))], {},
+              A1=(4, 5, "A"), A2=(16, 9, "A"), B1=(4, 15, "B"), B2=(16, 12, "B"), A3=(10, 14, "A"))
+    ground = via.Ground(b)
+    kernel, R = ground.kernel, ground.kernel.rules
+    pads = {net: [it for it in kernel.board.copper if it.net == net and it.kind == "pad"] for net in "AB"}
+    for net, source, targets in (("A", pads["A"][:1], pads["A"][1:]), ("A", pads["A"][1:2], pads["A"][:1]), ("B", pads["B"][:1], pads["B"][1:])):
+        via_type, got = ground.sites(net, source, targets)
+        apart = 2.0 * kernel.board.via_geometry(via_type)[0] + R.clearance(net)
+        want = []
+        for _, p in sorted((via._gap(p, source) + via._gap(p, targets), p) for p in ground.grid):
+            if len(want) < via.SITE_COUNT and all(math.dist(p, q) >= apart for q in want) and kernel.via_legal(p, via_type, net):
+                want.append(p)
+        assert got == want and len(got) > 10

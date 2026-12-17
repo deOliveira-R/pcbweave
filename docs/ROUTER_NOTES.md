@@ -158,7 +158,9 @@ dearer its best way gets when every side that the ideals of other nets contest i
   run was not tried.
 - **Between boards, the price of conflict tells what a board will cost beyond its ideal.** The ideals are to be drawn:
   the finished boards (median of six orders) cost 2321 more than the drawn ideals over the twenty, and the five boards
-  without conflict end 6 to 42 above theirs. The search's own estimate of a way is 9% too long, and measured against
+  whose ideals show no conflict end 6 to 42 above theirs. (Those five are through-hole boards: there a wire's other way is the
+  other face of the board at no cost, so the charge sees no conflict where there may be one. The price is blind on
+  such boards, it does not show that they have none.) The search's own estimate of a way is 9% too long, and measured against
   it the same five seem to end 35 to 129 below. Two ways to charge for conflict, each regret at most 20 mm: every wire of a
   conflict pays, 4253 in all; only the cheapest set of wires that has to give way pays, 1902 in all. Both have a rank
   correlation of 0.95 with the cost beyond the drawn ideal (0.81 beyond the estimate), so the second says how much

@@ -1,0 +1,18 @@
+[package]
+name = "pcbweave-core"
+version = "0.1.0"
+edition = "2024"
+description = "The topological router's inner loop: the board of pcbweave/topo, move for move"
+license = "MIT"
+
+[lib]
+name = "pcbweave_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+rustc-hash = "2"
+
+[profile.release]
+debug = 1

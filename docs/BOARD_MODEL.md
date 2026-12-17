@@ -1,11 +1,11 @@
 # The board model: physical, mathematical, and the way between them
 
-Status: design, written before the compiled core is built to it. Each statement says whether it holds **today** (in
-the Python router) or is **to build**.
+Status: written as the design of the compiled core, and brought up to date when the core was built (`core/`, in Rust;
+`pcbweave/topo/core.py` is the way to it). What is still **to build** says so.
 
 Why it is written down: the router works on one description of a board and KiCad on another. Both exist and so do the
-ways between them, but what the two owe each other is spread over the module texts and only partly tested. The core
-moves to Rust, and it has to be built to a definition.
+ways between them, but what the two owe each other is spread over the module texts and only partly tested. The core had
+to be built to a definition.
 
 ## 1. The physical board
 
@@ -110,7 +110,7 @@ written here with its cause before the core is built on it.
 
 **The judge does not change**: the geometry kernel and KiCad decide whether copper is legal, not the model.
 
-## 4. The state in memory (to build)
+## 4. The state in memory
 
 One owner, the Rust core. The state is a set of flat tables; a thing is a row and is named by its number. No pointers and
 no text inside: names of nets and connections are numbered once, at the border.
@@ -131,16 +131,15 @@ no text inside: names of nets and connections are numbered once, at the border.
   to the last bit, and a replay of 159 searches
   from the early part of one run gives the same ways, costs and number of steps.
 - **Order is part of the state.** Where the Python walks a dict in the order things were put in and the result
-  depends on it, the table keeps that order explicitly. The rule is that no hash table's own order reaches a decision.
-  Whether the Python keeps to it is not known yet: step 1 goes through every module for it. Two places are known where an
-  order decides: where a walk round a point starts (`Mesh.around`), and the sides a search sets out from (`Layer.ends`).
-- **Rows are used again.** Today a point of a via that was taken out keeps its number for good: late in a run of the
-  slowest board the mesh had 169,000 points for 10,000 triangles, and every copy of the board carried them. But numbers
-  decide things (a side runs from its smaller number, a triangle starts at its smallest), so a point that takes an old
-  number can change a tie and with it the copper. First build: the same numbers as Python, and undo that does not copy.
-  Using rows again is a change of its own, judged as one.
-- **Python reads, it does not write.** It gets a frozen, read-only state as numpy arrays. A live view of tables that are
-  being changed is not offered: it could see half a move.
+  depends on it, the core keeps that order explicitly: where a walk round a point starts (`Mesh.around`), the sides a
+  search sets out from (`Layer.ends`), and the order in which sides were first crossed, which one step of the drawing
+  reads. No hash table's own order reaches a decision; one place of the Python did walk a set (the cuts learned in a round)
+  and now walks them as they were found.
+- **Rows.** Points keep the numbers Python gives them, because numbers decide things (a side runs from its smaller number, a
+  triangle starts at its smallest), so a point of a via that was taken out is not used again. Triangles and sides have
+  rows of the core's own, used again. Using points again is a change of its own, judged as one.
+- **Python reads, it does not write.** After a call that changes the board, the whole state is written back into the Python
+  sketches, so the final drawing, the pictures and the tests read the board as it is.
 
 ## 5. The moves
 
@@ -159,13 +158,14 @@ The only ways to change a state. Each leaves every rule of section 2 true, or fa
 Inside plant and uproot are the mesh's own steps (a point in, a point out, a side turned), each of which carries the wires
 along (`remesh`). They are not offered outside the core.
 
-**Undo.** Every move writes what it overwrote in a journal. A trial marks its place in the journal and, if refused,
-plays it back from there: the cost is what the trial changed. Today the whole weave is written out and read back for
-it; on the benchmark's slowest board that was 516 s of a profiled run of 6276 s.
+**Undo.** A trial keeps a copy of the board and, if refused, goes back to it. The design had a journal here (write down what
+a move overwrites, play it back). The copy needs no bookkeeping inside the moves, and was fast enough when measured: the
+descent on the slowest of the nineteen boards fell from 658 s to 17 s with it. A journal is worth building only where a profile
+shows the copying.
 
 **Asking** changes nothing and needs only a frozen state: search, room, draw, check.
 
-## 6. Several cores (to build, after the core is right on one)
+## 6. Several cores (to build)
 
 Rule: **the result is the same for any number of cores.** Work may be done at the same time; decisions are taken in the
 order one core would take them.
@@ -177,7 +177,7 @@ order one core would take them.
 - **Searches of the negotiation.** Each changes the board for the next, so they are tried ahead in the same way: a search
   notes the triangles and prices it read, and its result stands if none of them has changed when its turn comes. What this
   gains is not known and is measured before it is built.
-- **How copies stay equal.** Every worker has a whole board of its own and plays the journal of the kept moves.
+- **How copies stay equal.** Every worker has a whole board of its own and makes the kept moves on it again.
   Nothing that changes is shared, so there are no locks. A board is about 0.3 to 2 MB as tables (reckoned from the rows
   of three benchmark boards; about 9 MB late in the slowest one's run, nearly all of it points no longer in use).
 
@@ -197,33 +197,25 @@ Two moves made at once on one shared board are left out on purpose: the result w
 
 ## 8. How it is built
 
-Each step gives the same copper as the one before on the twenty boards in six orders, or it does not go in. The part it
-replaces is deleted, so there is one router at any time.
+The whole negotiation is in the core: mesh, layers, wires, vias, search, drawing, checks, negotiation, descent and closing.
+It was moved at once and not in steps, because a profile showed the search and the drawing sharing the time in proportions
+that change from board to board, and because a state that lives on both sides has to be handed over at every step.
+Python sets the board up, hands it over once, and draws the result.
 
-1. The laws of section 3 as tests of the Python router, law 5 first (the trials of section 6 rest on it). What fails is
-   understood first. Every walk whose order decides something is made explicit in the Python, with no copper changed.
-2. Numbers, mesh, layer and wires with their moves and the journal. Checked move by move against the Python.
-3. The search. (Trial: roughly 40 times quicker than Python on the replayed searches, timed on a busy laptop. The rule
-   for the row of wires that keep apart on one side of copper, `Sketch.row`, is not in the trial yet.)
-4. The drawing and its check.
-5. The negotiation and the descent around them; then several cores.
-
-While the state is in Rust and something around it is still in Python, every call crosses the border once for a whole
-question (a search, a drawing), never for a step inside one. Handing a whole board over as Python objects is not free either, and on
-many boards the drawing takes most of the time. So step 2 measures the handing over; if it costs a good part of a
-drawing, the drawing moves together with the state.
-
-KiCad's own Python (3.9) imports some modules of this package. None of them may load the core.
-
-Two crates, a plain core and a thin layer for Python, with one test program. Before this reaches the main branch it
-has to install on a clean macOS (arm64) and a clean Linux (x86-64) machine, from source or ready-built, whichever is
-measured to be good enough.
+- **The Python router stays as the reference.** It is what the core must do, and what runs where the core is not built.
+  `tests/topo/test_core.py` routes small crowded boards with both and compares the whole state after every step. On the
+  benchmark the core gives the copper of the Python router on all 120 runs (twenty boards, six orders), to the last bit,
+  also between macOS on arm64 (the core) and Linux on x86-64 (the Python).
+- **The border** is a plain C library with JSON across it (`core/src/ffi.rs`, called with `ctypes`): it does not depend on the
+  version of Python, and numbers come back exactly. `PCBWEAVE_CORE=off` chooses the Python router.
+- **Building it**: `cargo build --release` in `core/`. How it is installed with the package is to be decided.
+- KiCad's own Python (3.9) imports some modules of this package. None of them may load the core.
 
 ## 9. Open questions
 
 - S names the side of its own copper a wire ends on, and the drawing is free to take another. Should the model leave it open?
   Then the same board would have one description where it now has several.
 - Which cuts are enough for law 3, and can they be listed from the mesh instead of found by drawings?
-- The drawing uses sines, cosines and arc tangents, which differ in the last bit between machines' libraries. The copper
-  has been the same on every machine compared so far; the core needs one implementation that keeps it so. First choice: the same library functions Python itself calls, so that nothing
-  changes; a library of our own would be a change of its own, judged as one.
+- The drawing uses sines, cosines and arc tangents, which differ in the last bit between machines' libraries. The core
+  calls the same library functions Python does, and the copper has been the same on every machine compared so far. A
+  library of our own would be a change of its own, judged as one.
