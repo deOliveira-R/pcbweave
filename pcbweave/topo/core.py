@@ -24,7 +24,8 @@ from .sketch import VIA, Wire, _stamps, via_name
 SWITCH = "PCBWEAVE_CORE"        # the environment variable: "off" is the Python router, a path is that library
 OFF = "off"
 NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sys.platform, "libpcbweave_core.so")
-BUILT = pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME      # (`cargo build --release`)
+# in the package where it was installed, in the source tree where it was built (`setup.py`; `cargo build --release`)
+PLACES = (pathlib.Path(__file__).resolve().parent / NAME, pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME)
 NONE = 2 ** 32 - 1              # the core's "no such point"
 _Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
 _lib = None
@@ -32,7 +33,7 @@ _lib = None
 
 def _library():
     global _lib
-    where = os.environ.get(SWITCH) or str(BUILT)
+    where = os.environ.get(SWITCH) or next((str(p) for p in PLACES if p.exists()), "")
     if where == OFF:
         return None
     if _lib is None:

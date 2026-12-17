@@ -168,6 +168,8 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
             may_drill(c, conns[c][0], conns[c][2], [item[k] for k in src], [item[k] for k in dst])
     if log:
         log("%d connections, %d open; %d may drill" % (len(conns), len(opens), len(drill)))
+    if log:
+        log("with the compiled router" if core.there() else "with the Python router (slow: the compiled one is not installed, or is switched off)")
     if core.there():
         w = core.Weave(sketches, conns, drill, log, Order(order), watched=watch is not None)
     else:

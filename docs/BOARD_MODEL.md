@@ -208,7 +208,8 @@ Python sets the board up, hands it over once, and draws the result.
   also between macOS on arm64 (the core) and Linux on x86-64 (the Python).
 - **The border** is a plain C library with JSON across it (`core/src/ffi.rs`, called with `ctypes`): it does not depend on the
   version of Python, and numbers come back exactly. `PCBWEAVE_CORE=off` chooses the Python router.
-- **Building it**: `cargo build --release` in `core/`. How it is installed with the package is to be decided.
+- **Building it**: installing the package builds it on the machine (`setup.py`); after a change of it, `cargo build --release` in
+  `core/`. Ready-built files for each kind of machine would need a service that builds them, and few machines use it yet.
 - KiCad's own Python (3.9) imports some modules of this package. None of them may load the core.
 
 ## 9. Open questions
