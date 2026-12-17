@@ -4,20 +4,45 @@ from __future__ import annotations
 from functools import lru_cache
 import math
 
+import numpy as np
+
 # a part covering less than this (mm^2) of others, forbidden ground and reserved sites is legal: float noise only
 LEGAL_TOL = 1e-9
 
 
-# grid steps: ring tables are built for searches rounded up to a multiple of this, so a few tables serve every reach
-# (chosen: a table of 64 steps holds 13 000 offsets, built in a few ms)
-RING_BLOCK = 64
+# grid steps: the spots this near the centre are one table, kept; those beyond come in rings each twice as wide, listed when a
+# search gets there (chosen: most searches end near, and a table of 64 steps holds 13 000 spots, listed in a few ms)
+NEAR = 64
 
 
-@lru_cache(maxsize=None)
-def _rings(n):
-    """Grid offsets (dx, dy) in steps within n steps of the centre, nearest first, as (squared distance, dx, dy)."""
-    return sorted((dx * dx + dy * dy, dx, dy) for dx in range(-n, n + 1) for dy in range(-n, n + 1)
-                  if dx * dx + dy * dy <= n * n)
+def _ring(inner, outer, window):
+    """Grid offsets (dx, dy) in steps more than `inner` (-1: the centre too) and at most `outer` steps from the centre, inside the
+    window (least dx, most dx, least dy, most dy), nearest first, equal ones by dx and dy, as (squared distance, dx, dy)."""
+    x0, x1, y0, y1 = window
+    dx, dy = np.arange(max(x0, -outer), min(x1, outer) + 1), np.arange(max(y0, -outer), min(y1, outer) + 1)
+    d = (dx * dx)[:, None] + (dy * dy)[None, :]
+    i, j = np.nonzero((d <= outer * outer) & (d > (inner * inner if inner >= 0 else -1)))
+    order = np.argsort(d[i, j], kind="stable")              # (they come by dx, then dy)
+    i, j = i[order], j[order]
+    return list(zip(d[i, j].tolist(), dx[i].tolist(), dy[j].tolist()))
+
+
+@lru_cache(maxsize=1)
+def _near():
+    return _ring(-1, NEAR, (-NEAR, NEAR, -NEAR, NEAR))
+
+
+def _offsets(n, window):
+    """All the offsets up to n steps from the centre, nearest first: those far off only inside the window, and not kept (a
+    board's whole ground may hold millions)."""
+    for at in _near():
+        if at[0] > n * n:
+            return
+        yield at
+    inner = NEAR
+    while inner < n:
+        yield from _ring(inner, min(2 * inner, n), window)
+        inner *= 2
 
 
 def reach(b, i):
@@ -40,8 +65,10 @@ def nearest_legal(b, i, radius=None, others=True, rots=None, among=None):
     x0, y0, x1, y1 = G.x0, G.y0, G.x0 + G.nx * G.g, G.y0 + G.ny * G.g      # a legal centre lies on the ground's map
     rots = rots or [b.rot[i]] + [r for r in b.rots[i] if r != b.rot[i]]
     best = None
-    for d, dx, dy in _rings(-(-n // RING_BLOCK) * RING_BLOCK):
-        if d > n * n or (best and d > best[0]):
+    # (the window is a step wider than the ground, for rounding: the test below is the one that counts)
+    window = [math.floor((x0 - cx) / g) - 1, math.ceil((x1 - cx) / g) + 1, math.floor((y0 - cy) / g) - 1, math.ceil((y1 - cy) / g) + 1]
+    for d, dx, dy in _offsets(n, window):
+        if best and d > best[0]:
             break
         px, py = cx + dx * g, cy + dy * g
         if not (x0 < px < x1 and y0 < py < y1):

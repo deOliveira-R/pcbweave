@@ -236,3 +236,13 @@ bands = [0.0, 4.0]
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_the_spots_round_a_part_come_nearest_first_and_none_is_missed():
+    """Near the centre from the table that is kept, beyond it ring by ring: the order is that of one sort of them all."""
+    from pcbweave.placer.legalize import NEAR, _offsets
+    window = (-90, 2 * NEAR + 20, -15, 70)
+    for n in (0, 5, NEAR, NEAR + 1, 3 * NEAR):
+        inside = lambda at: window[0] <= at[1] <= window[1] and window[2] <= at[2] <= window[3]
+        whole = sorted((x * x + y * y, x, y) for x in range(-n, n + 1) for y in range(-n, n + 1) if x * x + y * y <= n * n)
+        assert [at for at in _offsets(n, window) if inside(at)] == [at for at in whole if inside(at)]
