@@ -8,6 +8,7 @@ from pcbweave.topo import board as topo_board
 from pcbweave.topo import remesh
 from pcbweave.topo.check import shortfalls
 from pcbweave.topo.draw import draw
+from pcbweave.topo.follow import follow, sides
 from pcbweave.topo.layer import Layer, Obstacle
 from pcbweave.topo.sketch import CENTRE, Sketch, route_all
 
@@ -206,7 +207,7 @@ def test_wires_go_round_a_planted_via_on_the_side_its_region_says():
         return sk, t, tuple(sum(xy[i][k] for i in t) / 3.0 for k in range(2))
 
     sk, t, at = fresh()
-    sides = set()
+    seen = set()
     for k in range(len(regions(sk, t))):
         sk, t, at = fresh()
         wid = next(iter(sk.wires))
@@ -217,5 +218,23 @@ def test_wires_go_round_a_planted_via_on_the_side_its_region_says():
         assert not shortfalls(sk, {wid: line}, LENGTH_TOL)
         # the side of the wire's line the via stands on, by the piece of the line nearest it
         a, b = min(zip(line, line[1:]), key=lambda ab: math.dist(at, ((ab[0][0] + ab[1][0]) / 2, (ab[0][1] + ab[1][1]) / 2)))
-        sides.add((b[0] - a[0]) * (at[1] - a[1]) - (b[1] - a[1]) * (at[0] - a[0]) > 0)
-    assert sides == {True, False}
+        seen.add((b[0] - a[0]) * (at[1] - a[1]) - (b[1] - a[1]) * (at[0] - a[0]) > 0)
+    assert seen == {True, False}
+
+
+@pytest.mark.parametrize("at", [(4.2, 5.9), (5.1, 6.1), (5.7, 6.1), (4.8, 6.8)])
+def test_a_wire_that_goes_past_a_point_to_come_round_it_is_pulled_in_when_the_point_goes(at):
+    """The wire goes out close past a point, round another pad, round the point, and back beside itself: without the
+    point it has no cause to go out at all. Its way out and its way back pass the point too, and go with the rest."""
+    sk = Sketch(Layer([pad(1, 5, "A"), pad(2, 8.5, "A"), pad(7, 7, "B")], BOARD, edge_clearance=C))
+    x, y = at
+    v = remesh.split(sk, sk.mesh.locate(remesh._nm(at)), (CENTRE, 0), at)
+    out = [(1, 5), (3, 5.2), (x, y - 0.3), (8.8, 5.2), (8.8, 8.8), (3.5, 8.8), (3.5, y - 0.1), (x + 0.1, y - 0.1)]
+    home = [(x + 0.1, y + 0.1), (3.6, y + 0.1), (3.6, 8.4), (8.4, 8.4), (8.4, 5.5), (x, y - 0.2), (3, 5.5), (2, 8.5)]
+    assert follow(sk, {"A": ("A", W, C, [0], [1])}, {"A": out + home}) == ([], [])
+    sk.check()
+    (wid,) = sk.wires
+    assert len(sk.wires[wid].path) > 20
+    remesh.erase(sk, v)
+    sk.check()
+    assert sk.wires[wid].path == sides(sk.layer, [(1, 5), (2.5, 5.5), (2, 8.5)], [0], [1])

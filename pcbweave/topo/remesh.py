@@ -259,46 +259,52 @@ def erase(sk, v):
             raise ValueError("erase: no side of point %s can be turned" % v)
     spokes = {key(v, x) for x in ring}
     back = key(*line) if line else None
-    one = {key(line[0], x) for x in ring} | {key(line[1], x) for x in ring} if line else set()
     hand = {}                               # a rim side of the four triangles -> which side of the line it is on
     if line:
         k = ring.index(line[0])
         for far, h in ((ring[(k + 1) % 4], 0), (ring[(k + 3) % 4], 1)):
             hand[key(line[0], far)] = hand[key(line[1], far)] = h
-    passes, seen, across = [], set(), []
-    for e in sorted(spokes):
-        for wid, i in sk.cross.get(e, ()):
-            if (wid, i) in seen:
-                continue
-            path = sk.wires[wid].path
-            i0 = i1 = i
-            while i0 >= 0 and path[i0] in spokes:
-                seen.add((wid, i0))
-                i0 -= 1
-            while i1 < len(path) and path[i1] in spokes:
-                seen.add((wid, i1))
-                i1 += 1
-            if i0 < 0 or i1 >= len(path):
+    passes, across = [], []
+    for wid in sorted({wid for e in spokes for wid, _ in sk.cross.get(e, ())}):
+        # With the point gone the wire no longer crosses its sides, and where it then goes back through the side it
+        # just came by (it went round the point and back, maybe a long way side by side with itself, maybe past the
+        # point more than once) it does not go there at all. What is left: [(side, its crossing, or the one of the
+        # halves of the line that a crossing of the whole line stands for)].
+        path, left, i = sk.wires[wid].path, [], 0
+        while i < len(path):
+            j = i
+            while j < len(path) and path[j] in spokes:
+                j += 1
+            if j == i:
+                now, i = (path[i], i), i + 1
+            elif i == 0 or j == len(path):
                 raise AssertionError("erase: wire %s ends at point %s" % (wid, v))
-            inner = []
-            if line and hand[path[i0]] != hand[path[i1]]:       # from one side of the line to the other
-                halves = [j for j in range(i0 + 1, i1) if path[j] in (key(v, line[0]), key(v, line[1]))]
+            else:
+                halves = [n for n in range(i, j) if path[n] in (key(v, line[0]), key(v, line[1]))] if line else []
+                over, i = line and hand[path[i - 1]] != hand[path[j]], j     # from one side of the line to the other?
+                if not over:
+                    continue
                 if len(halves) != 1:
                     raise AssertionError("erase: wire %s winds round point %s" % (wid, v))
-                # where it crosses the line, counted from line[0]: on the near half, or beyond all of that half
-                at = sk.on(line[0], v).index((wid, halves[0])) if path[halves[0]] == key(v, line[0]) \
-                    else len(sk.cross.get(key(v, line[0]), ())) + sk.on(v, line[1]).index((wid, halves[0]))
-                across.append((at, len(passes)))
-                inner = [back]
+                now = (back, halves[0])
+            if left and left[-1][0] == now[0]:
+                left.pop()
             else:
-                # a wire that went all the way round the point came in and left by one side: with the point gone
-                # it does not come in at all (and so on outward, side by side)
-                while 0 < i0 and i1 < len(path) - 1 and path[i0] == path[i1]:
-                    i0 -= 1
-                    i1 += 1
-                if path[i0] == path[i1]:
-                    raise AssertionError("erase: wire %s ends at point %s" % (wid, v))
-            passes.append((wid, i0, i1, inner))
+                left.append(now)
+        if not left or left[0][1] != 0 or left[-1][1] != len(path) - 1:
+            raise AssertionError("erase: wire %s ends at point %s" % (wid, v))
+        i0, inner = 0, []
+        for e, i in left[1:]:
+            if e == back:
+                inner.append(back)
+                # where it crosses the line, counted from line[0]: on the near half, or beyond all of that half
+                near = key(v, line[0])
+                across.append((sk.on(line[0], v).index((wid, i)) if path[i] == near
+                               else len(sk.cross.get(near, ())) + sk.on(v, line[1]).index((wid, i)), len(passes)))
+                continue
+            if inner or i != i0 + 1:
+                passes.append((wid, i0, i, inner))
+            i0, inner = i, []
     orders = {}
     if line:
         seq = [(n, 0) for _, n in sorted(across)]
