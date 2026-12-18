@@ -31,6 +31,15 @@ def test_places_come_in_the_order_of_their_exact_detours():
         assert list(via._by_detour(GRID, source, targets)) == whole
 
 
+def test_the_order_is_the_same_when_only_a_few_places_are_sorted_at_a_time(monkeypatch):
+    values = np.array([random.Random(2).choice(range(50)) / 7.0 for _ in range(1000)])        # (many equal ones)
+    assert [values[i] for i in via._ascending(values, 7)] == sorted(values.tolist())
+    assert sorted(via._ascending(values, 7)) == list(range(1000))
+    few = via._ascending
+    monkeypatch.setattr(via, "_ascending", lambda values: few(values, 7))
+    test_places_come_in_the_order_of_their_exact_detours()
+
+
 def test_the_detours_in_arrays_are_the_exact_ones_to_within_rough():
     """Inside a shape, on its sides and corners, and far from it."""
     far = [(x + 400.0, y - 300.0) for x, y in GRID]
@@ -87,3 +96,20 @@ def test_the_places_are_the_ones_the_plain_rule_picks():
             if len(want) < via.SITE_COUNT and all(math.dist(p, q) >= apart for q in want) and kernel.via_legal(p, via_type, net):
                 want.append(p)
         assert got == want and len(got) > 10
+
+
+def test_a_via_s_obstacle_is_the_one_the_whole_board_gives():
+    """`via.obstacles` asks a board without its parts (nothing of them is in a via's obstacle, and they are most of the
+    work): the obstacle is the one the whole board's kernel makes."""
+    from pcbweave.geometry import Kernel
+    from pcbweave.topo import board as topo_board
+    b = board([track("A", "F.Cu", (4, 5), (16, 9))], {}, A1=(4, 5, "A"), A2=(16, 9, "A"), B1=(4, 15, "B"), B2=(16, 12, "B"))
+    names = [l["name"] for l in b["layers"] if l["role"] == "signal"]
+    new = drilled("A", (0.0, 0.0))
+    whole = Kernel(dict(b, tracks=[], vias=[new]), copper="all")
+    got = via.obstacles(b, [new], names)[0]
+    assert set(got) == set(names) and b["parts"]
+    for name in names:
+        want = next(ob for ob in topo_board.obstacles(whole, name) if ob.key[0] == "via")
+        assert (got[name].polygon, got[name].net, got[name].core, got[name].grow, got[name].kind) == (want.polygon, want.net, want.core, want.grow, want.kind)
+        assert got[name].clearance == want.clearance + topo_board.SURPLUS

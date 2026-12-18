@@ -38,6 +38,8 @@ SITE_COUNT = 64                 # sites offered to one search (chosen: a site co
                                 # nearest are tried first and `barred` moves on)
 ROUGH = 1e-9                    # mm: more than a detour reckoned in arrays can differ from `_gap`'s (rounding of
                                 # coordinates of some hundred mm: about 1e-13)
+NEAREST = 4096                  # grid points put in order at a time (chosen: several times what a search for SITE_COUNT
+                                # sites looks at on the benchmark's boards, and far fewer than a grid's points)
 SURELY = 1e-5                   # mm: a via this much too near copper is too near for the kernel as well (which rounds a
                                 # margin to 1e-6 mm and lets GEOM_EPS pass)
 
@@ -45,6 +47,20 @@ SURELY = 1e-5                   # mm: a via this much too near copper is too nea
 def _gap(at, items):
     """From a point to the nearest copper of `items`."""
     return min(max(0.0, core_distance("point", at, it.core_kind, it.core) - it.radius) for it in items)
+
+
+def _ascending(values, first=NEAREST):
+    """The indices of `values` from the least value up (equal ones in any order), one at a time. Only as many as are
+    asked for are put in order: the `first` least, then twice as many of the rest, and so on."""
+    left = np.arange(len(values))
+    while len(left):
+        if first < len(left):
+            split = np.argpartition(values[left], first)
+            head, left = left[split[:first]], left[split[first:]]
+        else:
+            head, left = left, left[:0]
+        yield from head[np.argsort(values[head])].tolist()
+        first *= 2
 
 
 def _by_detour(grid, source, targets, rough=None, no=lambda i: False):
@@ -56,14 +72,13 @@ def _by_detour(grid, source, targets, rough=None, no=lambda i: False):
     if rough is None:
         px, py = np.array([p[0] for p in grid]), np.array([p[1] for p in grid])
         rough = sum(np.minimum.reduce([_gaps(px, py, it) for it in items]) for items in (source, targets))
-    order = np.argsort(rough)
-    ready, n = [], 0
+    order = _ascending(rough)
+    ready, i = [], next(order, None)
     while True:
-        while n < len(order) and (not ready or rough[order[n]] - ROUGH <= ready[0][0]):
-            i = order[n]
+        while i is not None and (not ready or rough[i] - ROUGH <= ready[0][0]):
             if not no(i):
                 heapq.heappush(ready, (_gap(grid[i], source) + _gap(grid[i], targets), grid[i]))
-            n += 1
+            i = next(order, None)
         if not ready:
             return
         yield heapq.heappop(ready)[1]
@@ -139,10 +154,13 @@ class Ground:
         radius = self.kernel.board.via_geometry(via_type)[0]
         apart = 2.0 * radius + R.clearance(net)
         no = self.shut(via_type, net).copy()
+        rows = no.reshape(len(self.ys), len(self.xs))       # (the same points, row by row)
 
         def take(at):                   # (a point surely too near a place taken is not looked at again)
             out.append(at)
-            np.logical_or(no, np.hypot(self.px - at[0], self.py - at[1]) < apart - SURELY, out=no)
+            i0, i1 = np.searchsorted(self.xs, (at[0] - apart, at[0] + apart))       # (no other point can be that near)
+            j0, j1 = np.searchsorted(self.ys, (at[1] - apart, at[1] + apart))
+            rows[j0:j1, i0:i1] |= np.hypot(self.xs[i0:i1] - at[0], (self.ys[j0:j1] - at[1])[:, None]) < apart - SURELY
         out = []
         for p in barred:
             take(tuple(p))
@@ -160,7 +178,8 @@ def obstacles(snapshot, vias, names, pad_clearance=None):
     """[{layer name: the via as that layer's obstacle}] for new vias (as the snapshot's), as `board.problem`
     would make them were they the snapshot's next vias."""
     n0 = len(snapshot["vias"])
-    kernel = Kernel(dict(snapshot, tracks=[], vias=list(vias)), copper="all", pad_clearance=pad_clearance)
+    # (a via's obstacle is its own copper, hole and class: the board's parts and keep-outs are left out of the asking)
+    kernel = Kernel(dict(snapshot, tracks=[], vias=list(vias), parts={}, keepouts=[]), copper="all", pad_clearance=pad_clearance)
     out = [{} for _ in vias]
     for name in names:
         for ob in board.obstacles(kernel, name):

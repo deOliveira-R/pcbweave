@@ -142,6 +142,21 @@ part-routed board with locked copper. A saving that changes one wire is a change
   the copper near each via site is found anew in every search (a fifth of the run), vias' sides are never remembered
   by `Drawn`, and a refused trial reads the whole weave back.
 
+- **The negotiation compiled** (`core/`, docs/BOARD_MODEL.md section 8): the same copper on all 120 runs. The twenty
+  boards in six orders take 27 minutes of processor time with the core on a laptop, about 270 s an order, where one
+  order took the 4807 s above with the Python router on a cloud machine; a hard placement of one board 9069 s against 255 s; f-91w about an hour against one or two minutes.
+- **What is left is the setup, which is still Python.** With the core, the setup (the layers' meshes, and where each
+  connection may drill) was 664 s of the 1605 s of those 120 runs, and 29 s of 48 s on a part-routed board with locked
+  copper, where the descent is 7.5 s and the negotiation under a second. Three savings in it that change no answer:
+  marking the grid points too near a place just taken looked at the whole grid for each of the 64 places of each
+  connection, and now looks at the points within reach; the grid's points were all sorted by their detour, and now only
+  the nearest are, more when they run out; a via's shape on each layer was asked of the whole board's kernel once for
+  every net, and is now asked of a board without its parts. The 120 runs: 1605 s to 901 s (setup 664 s to
+  214 s); that board 48 s to 31 s. What remains of the setup there: the kernel's verdict on each grid point
+  (a third), the layers' meshes (a third), both plain Python and neither with one function that carries it.
+- **Several cores for one board would gain little yet**: on that board 166 of 545 trials of the descent are kept, so
+  trying eight at once saves about 4 s of 48. The setup comes first.
+
 - **In all**: the twenty boards in one order, old and new side by side on one kind of cloud machine: 6711 s of processor
   time before these savings, 4807 s after (1.4 times; 2.0 times without f-91w). The copper is the same.
 
@@ -171,6 +186,21 @@ dearer its best way gets when every side that the ideals of other nets contest i
   the moves do). Moves that do much harm are foretold, but the gains are not: the best-foretold move of each board
   promised 13 to 53 and gave from 14 worse to 9 better. The second charge with drawn ideals promises less and ranks
   the same moves no better.
+- **Between whole placements of one board it does choose, and counting crossings does it as well.** A rule written
+  before any routing: per board, placements from the project's placer and the designer's own, priced (the second charge
+  on drawn ideals), routed in six orders, ranked by the median cost. Eighteen boards, 270 placements, 1620 routings (f-91w
+  was not in the test, and one board was left out because its placements could not be made in 64 GB). *Wide* sets (8 placements
+  over the whole range of the price, with the designer's), 17 boards whose ranking the orders agree on, mean rank
+  correlation with the measured cost: price 0.94, drawn ideal alone 0.94, the placer's airwire length 0.91, its airwire
+  crossings 0.88. Any measure of length does well there. *Matched* sets (10 placements whose drawn ideals lie within 5%,
+  spread over the conflict part: the test), 11 boards: crossings 0.64, price 0.61, airwire length 0.50, drawn ideal
+  0.47. The price reached 0.6 on 8 of the 11, and the third of the placements it calls best measured cheaper than the
+  third it calls worst, beyond the noise of the orders, on 9 of the 11. It was asked to beat all three others in the
+  mean and did not beat the crossings. So: conflict is what tells placements of equal length apart, and the count of
+  crossing airwires, which costs nothing, tells it as well as the price, which costs a search for every connection.
+  The price's own use is what the count cannot give: millimetres (its slope against the cost beyond the drawn ideal is
+  0.5 to 1.2 on most boards). On the five through-hole boards the conflict part is 0 for every placement, as above, and
+  they have no matched set.
 - **Why, net by net on seven of those moves**: where regret fell, 158 was promised and 20 came. The first charge takes
   from every wire of a conflict, also from one that already lies at its ideal in the routed board.
 
