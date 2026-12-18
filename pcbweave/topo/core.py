@@ -29,7 +29,7 @@ NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sy
 # in the package where it was installed, in the source tree where it was built (`setup.py`; `cargo build --release`)
 PLACES = (pathlib.Path(__file__).resolve().parent / NAME, pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME)
 NONE = 2 ** 32 - 1              # the core's "no such point"
-PROTOCOL = 3                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
+PROTOCOL = 4                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
 FNV = (0xcbf29ce484222325, 0x100000001b3, 2 ** 64)      # FNV-1a, 64 bits: its offset basis, its prime, its size (as `core/build.rs`)
 _Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
 _lib = None
@@ -215,33 +215,56 @@ class Weave(weave.Weave):
         self.rips, self.rounds, self.work = state["rips"], state["rounds"], state["work"]
 
     def _take_layer(self, sk, s):
+        """The fields of a layer that the core tells: those that changed since it last told them. The others stand."""
+        if not s:
+            return
         L, M, net, conn = sk.layer, sk.mesh, self._nets.__getitem__, self._order.__getitem__
-        M.points = [tuple(p) for p in s["points"]]
-        M._spoke = {v: u for v, u in enumerate(s["spoke"]) if u != NONE}
-        M.constrained = {tuple(e) for e in s["forced"]}
-        M.side, L.solid = {}, {}
-        for t, solid in s["tris"]:
-            t = a, b, c = tuple(t)
-            M.side[(a, b)] = M.side[(b, c)] = M.side[(c, a)] = M._last = t
-            if solid is not None:
-                L.solid[t] = solid
-        L.xy = [tuple(p) for p in s["xy"]]
-        L.owners = [[k for k, _, _ in own] for own in s["own"]]
-        L.roots = [[r and tuple(r) for _, r, _ in own] for own in s["own"]]
-        L.proud = [[p for _, _, p in own] for own in s["own"]]
-        del L.obstacles[L.first:]
-        for k, (poly, n, cl, core, grow, gone) in enumerate(s["planted"]):
-            L.obstacles.append(Obstacle(poly, net(n), cl, GONE if gone else COPPER, ("planted", k), core, grow))
-        L.ends = {k: [tuple(e) for e in es] for k, es in s["ends"]}
-        sk.cross = {tuple(e): [tuple(x) for x in xs] for e, xs in s["cross"]}
-        sk.wires = {i: Wire(i, net(n), conn(c), width, cl, [tuple(e) for e in path]) for i, n, c, width, cl, path in s["wires"]}
-        sk.outs = {tuple(e): {i: (net(n), half) for i, n, half in on} for e, on in s["outs"]}
-        sk._next, sk.present, sk.stamp = s["next"], s["present"], next(_stamps)
-        sk.names = {v: via_name(at) for v, at in s["names"]}
-        sk.history = {_named(*x[:4]): x[4] for x in s["history"]}
-        sk.blocked = {(net(n), _named("side", a, b, None)[1]): v for n, a, b, v in s["blocked"]}
-        sk.rip_history = {conn(c): n for c, n in s["rips"]}
-        sk.cuts = {tuple(e): (a, b) for e, a, b in s["cuts"]}
+        if "points" in s:
+            M.points = [tuple(p) for p in s["points"]]
+        if "spoke" in s:
+            M._spoke = {v: u for v, u in enumerate(s["spoke"]) if u != NONE}
+        if "forced" in s:
+            M.constrained = {tuple(e) for e in s["forced"]}
+        if "tris" in s:
+            M.side, L.solid = {}, {}
+            for t, solid in s["tris"]:
+                t = a, b, c = tuple(t)
+                M.side[(a, b)] = M.side[(b, c)] = M.side[(c, a)] = M._last = t
+                if solid is not None:
+                    L.solid[t] = solid
+        if "xy" in s:
+            L.xy = [tuple(p) for p in s["xy"]]
+        if "own" in s:
+            L.owners = [[k for k, _, _ in own] for own in s["own"]]
+            L.roots = [[r and tuple(r) for _, r, _ in own] for own in s["own"]]
+            L.proud = [[p for _, _, p in own] for own in s["own"]]
+        if "planted" in s:
+            del L.obstacles[L.first:]
+            for k, (poly, n, cl, core, grow, gone) in enumerate(s["planted"]):
+                L.obstacles.append(Obstacle(poly, net(n), cl, GONE if gone else COPPER, ("planted", k), core, grow))
+        if "ends" in s:
+            L.ends = {k: [tuple(e) for e in es] for k, es in s["ends"]}
+        if "cross" in s:
+            sk.cross = {tuple(e): [tuple(x) for x in xs] for e, xs in s["cross"]}
+        if "wires" in s:
+            sk.wires = {i: Wire(i, net(n), conn(c), width, cl, [tuple(e) for e in path]) for i, n, c, width, cl, path in s["wires"]}
+        if "outs" in s:
+            sk.outs = {tuple(e): {i: (net(n), half) for i, n, half in on} for e, on in s["outs"]}
+        if "next" in s:
+            sk._next = s["next"]
+        if "present" in s:
+            sk.present = s["present"]
+        if "names" in s:
+            sk.names = {v: via_name(at) for v, at in s["names"]}
+        if "history" in s:
+            sk.history = {_named(*x[:4]): x[4] for x in s["history"]}
+        if "blocked" in s:
+            sk.blocked = {(net(n), _named("side", a, b, None)[1]): v for n, a, b, v in s["blocked"]}
+        if "rips" in s:
+            sk.rip_history = {conn(c): n for c, n in s["rips"]}
+        if "cuts" in s:
+            sk.cuts = {tuple(e): (a, b) for e, a, b in s["cuts"]}
+        sk.stamp = next(_stamps)
 
     # ------------------------------------------------------------------------------------------ what a Weave does
 

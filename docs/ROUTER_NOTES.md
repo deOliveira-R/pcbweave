@@ -160,6 +160,15 @@ part-routed board with locked copper. A saving that changes one wire is a change
   214 s to 100 s; that board 31 s to 23 s (its setup 17 s to 5 s). Python still makes the board's items and hands
   them over, and what is left of that board's time is the descent (7 s), the setup (5 s) and writing the state back
   into Python after each call (3 s).
+- **Writing the board back was as dear as the descent.** After every call that may change the board the core wrote
+  all of it for Python, which read all of it: on that board 11 of 13 such calls changed nothing, and the writing and
+  reading were about 7 s of a run of 16 s (timed on a quiet machine, where the 23 s above is 16 s). The core now
+  tells, of each layer, only the fields whose text changed since it last told them: that board 16 s to 11 s, the same
+  copper there and on the 120 runs. On the benchmark it is a few percent, less than the clock's own spread between
+  two runs of the 120.
+- **Where a descent's time goes** (one board of the benchmark, sampled): three fifths in drawing the layers, a
+  quarter in the searches. A trial draws every layer it changed whole: each wire's line is remembered by its inputs,
+  but the passes that hold every wire off every wall and off the other wires' arcs go over the whole layer again.
 - **The order of the sides where a wire may end is part of the result.** It is the order in which Python's mesh came
   by its sides. Sorting those sides changed the copper of 7 of the 120 runs, so the core keeps Python's order. What
   the mesh's building did leave to chance (the order of a set of triangles) is now an order of its own, with the same

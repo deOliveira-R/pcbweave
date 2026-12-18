@@ -211,6 +211,8 @@ with the kernel's rule for a via); the board's items are still made in Python.
   also between macOS on arm64 (the core) and Linux on x86-64 (the Python).
 - **The border** is a plain C library with JSON across it (`core/src/ffi.rs`, called with `ctypes`): it does not depend on the
   version of Python, and numbers come back exactly. `PCBWEAVE_CORE=off` chooses the Python router.
+  After a call that changes the board Python's copy is brought up to date. Of each layer the core tells only the fields
+  whose text differs from what it last told: nothing has to say which move changes which field.
 - **Building it**: installing the package builds it on the machine (`setup.py`); after a change of it, `cargo build --release` in
   `core/`. A library in the source tree carries a hash of the sources it was built from (`core/build.rs`), and one that
   is older than the sources beside it is refused, as is any library that speaks another border than the package

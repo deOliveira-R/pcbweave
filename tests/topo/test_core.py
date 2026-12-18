@@ -248,3 +248,16 @@ def test_a_layer_far_from_the_origin_is_built_the_same(monkeypatch):
     monkeypatch.setenv(core.SWITCH, core.OFF)
     want = _built(Layer(obstacles(), outline, [[(200.0, 200.0), (210.0, 200.0), (210.0, 210.0)]], 0.3))
     assert got == want and len(want["ends"]) == len(spots)
+
+
+def test_the_core_tells_only_what_changed_since_it_last_told():
+    """A board that stands is told as layers without a field; a change is told once, and only the fields it touched."""
+    held = []
+    route(crowded(*EASY), order=1, watch=lambda w, m: held.append(w))
+    w = held[-1]
+    w._take(w._call("state"))
+    assert all(layer == {} for layer in w._call("state")["layers"])
+    w._call("take_out", name=w._number[next(c for c in w.wires if c not in w.planted)])
+    told = w._call("state")["layers"]
+    assert any("wires" in layer for layer in told) and not any("points" in layer for layer in told)     # no via went: the mesh stands
+    assert all(layer == {} for layer in w._call("state")["layers"])

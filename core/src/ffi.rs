@@ -65,9 +65,22 @@ fn layer(l: &Layer) -> Value {
         "rips": l.rips.iter().collect::<Vec<_>>(), "present": l.present, "cuts": l.cuts,
     })
 }
+/// The board for Python. Of a layer only the fields that changed since they were last told: Python keeps the others
+/// (most calls change little, and a whole board is some MB of text to write and to read).
 fn state(w: &Weave) -> Value {
+    let mut told = w.told.borrow_mut();
+    let layers: Vec<Value> = w.b.layers.iter().zip(told.iter_mut()).map(|(l, told)| {
+        let Value::Object(mut fields) = layer(l) else { unreachable!() };
+        fields.retain(|k, v| {
+            let now = v.to_string();
+            if told.get(k) == Some(&now) { return false }
+            told.insert(k.clone(), now);
+            true
+        });
+        Value::Object(fields)
+    }).collect();
     json!({
-        "layers": w.b.layers.iter().map(layer).collect::<Vec<_>>(), "wires": w.b.wires,
+        "layers": layers, "wires": w.b.wires,
         "planted": w.b.planted.iter().map(|vs| vs.iter().map(|v| json!([v.at, v.radius, v.planted.iter().map(|p| json!([p.k, p.centre, p.corners])).collect::<Vec<_>>()])).collect::<Vec<_>>()).collect::<Vec<_>>(),
         "dear": w.dear.iter().map(|((x, y), v)| json!([f64::from_bits(*x), f64::from_bits(*y), v])).collect::<Vec<_>>(),
         "news": w.news, "rips": w.rips, "rounds": w.rounds, "work": w.work,
@@ -78,7 +91,7 @@ fn state(w: &Weave) -> Value {
 struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] names: Option<Vec<i32>>, #[serde(default)] widths: Vec<f64>, #[serde(default)] watch: bool }
 pub type Log = extern "C" fn(*const c_char);
 /// What is said across the border: raised with every change of it, here and in `topo/core.py` (`PROTOCOL`).
-pub const PROTOCOL: u32 = 3;
+pub const PROTOCOL: u32 = 4;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;

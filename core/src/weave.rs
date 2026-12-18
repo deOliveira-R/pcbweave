@@ -51,6 +51,8 @@ pub struct Weave {
     kept: Option<Board>, memo: Vec<Memo>, drawings: Vec<VecDeque<(u64, Drawing)>>, pub log: Box<dyn Fn(&Weave, &str)>,
     /// work done, for tests that count it: searches, states taken from their heaps, boards copied
     pub work: [u64; 3],
+    /// each layer's fields as they were last told across the border (`ffi::state` tells only those that changed)
+    pub told: std::cell::RefCell<Vec<FxHashMap<String, String>>>,
 }
 fn spot(p: P) -> (u64, u64) { ((p.0 + 0.0).to_bits(), (p.1 + 0.0).to_bits()) }
 
@@ -62,7 +64,7 @@ impl Weave {
         Weave {
             b: Board { layers, wires, planted: vec![vec![]; nc], at_via: vec![FxHashMap::default(); nl], soft: vec![FxHashMap::default(); nl] },
             conns, dear: FxHashMap::default(), news: BTreeSet::new(), rips: 0, rounds: 0, kept: None, memo: (0..nl).map(|_| Memo::default()).collect(),
-            drawings: (0..nl).map(|_| VecDeque::new()).collect(), log: Box::new(|_, _| ()), work: [0; 3],
+            drawings: (0..nl).map(|_| VecDeque::new()).collect(), log: Box::new(|_, _| ()), work: [0; 3], told: std::cell::RefCell::new(vec![FxHashMap::default(); nl]),
         }
     }
     fn say(&self, m: String) { (self.log)(self, &m) }
