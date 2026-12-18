@@ -77,6 +77,8 @@ fn state(w: &Weave) -> Value {
 #[derive(Deserialize)]
 struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] names: Option<Vec<i32>>, #[serde(default)] widths: Vec<f64>, #[serde(default)] watch: bool }
 pub type Log = extern "C" fn(*const c_char);
+/// What is said across the border: raised with every change of it, here and in `topo/core.py` (`PROTOCOL`).
+pub const PROTOCOL: u32 = 1;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;
@@ -136,3 +138,9 @@ pub unsafe extern "C" fn weave_bytes_free(p: *mut u8, n: usize) { drop(unsafe { 
 /// `w` came from `weave_new` and is not used again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn weave_free(w: *mut Weave) { drop(unsafe { Box::from_raw(w) }) }
+/// The border this library speaks (`PROTOCOL`).
+#[unsafe(no_mangle)]
+pub extern "C" fn weave_protocol() -> u32 { PROTOCOL }
+/// The hash of the sources this library was built from (`build.rs`).
+#[unsafe(no_mangle)]
+pub extern "C" fn weave_sources() -> u64 { env!("PCBWEAVE_CORE_SOURCES").parse().unwrap() }

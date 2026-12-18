@@ -27,35 +27,65 @@ NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sy
 # in the package where it was installed, in the source tree where it was built (`setup.py`; `cargo build --release`)
 PLACES = (pathlib.Path(__file__).resolve().parent / NAME, pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME)
 NONE = 2 ** 32 - 1              # the core's "no such point"
+PROTOCOL = 1                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
+FNV = (0xcbf29ce484222325, 0x100000001b3, 2 ** 64)      # FNV-1a, 64 bits: its offset basis, its prime, its size (as `core/build.rs`)
 _Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
 _lib = None
 
 
+class CoreError(RuntimeError):
+    """The core stopped: what Python would have raised there, or a fault of its own."""
+
+
+def _sources(folder):
+    """The hash of the core's sources in `folder`, as `core/build.rs` stamps it into the library built from them."""
+    h, prime, size = FNV
+    for path in [folder / n for n in ("build.rs", "Cargo.toml", "Cargo.lock")] + sorted(folder.glob("src/*.rs")):
+        for b in path.relative_to(folder).as_posix().encode() + path.read_bytes():
+            h = (h ^ b) * prime % size
+    return h
+
+
+def _load(where, sources=None):
+    """The library at `where`, if it speaks this border and was built from the sources in the folder `sources`, where
+    one is given. One that is not is refused, loudly: with the Python router in its place nobody would see that the
+    core was not run."""
+    lib = ctypes.CDLL(where)
+    try:
+        lib.weave_protocol.restype, lib.weave_sources.restype = ctypes.c_uint32, ctypes.c_uint64
+        spoken = lib.weave_protocol()
+    except AttributeError:          # (a library from before the border had a number)
+        spoken = 0
+    if spoken != PROTOCOL:
+        raise CoreError(f"core: {where} speaks border {spoken}, this package {PROTOCOL}: build the core again (cargo build --release in core/)")
+    if sources and lib.weave_sources() != _sources(sources):
+        raise CoreError(f"core: {where} is not built from the sources beside it: cargo build --release in core/")
+    lib.weave_new.restype = ctypes.c_void_p
+    lib.weave_new.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
+    lib.weave_call.restype = ctypes.c_void_p
+    lib.weave_call.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, _Log, ctypes.POINTER(ctypes.c_size_t)]
+    lib.weave_bytes_free.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+    lib.weave_free.argtypes = [ctypes.c_void_p]
+    return lib
+
+
 def _library():
     global _lib
-    where = os.environ.get(SWITCH) or next((str(p) for p in PLACES if p.exists()), "")
+    named = os.environ.get(SWITCH)
+    where = named or next((str(p) for p in PLACES if p.exists()), "")
     if where == OFF:
         return None
     if _lib is None:
         if not os.path.exists(where):
             return None
-        _lib = ctypes.CDLL(where)
-        _lib.weave_new.restype = ctypes.c_void_p
-        _lib.weave_new.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
-        _lib.weave_call.restype = ctypes.c_void_p
-        _lib.weave_call.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, _Log, ctypes.POINTER(ctypes.c_size_t)]
-        _lib.weave_bytes_free.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
-        _lib.weave_free.argtypes = [ctypes.c_void_p]
+        # (a library that was named is taken as it is; the one in the source tree has its sources beside it)
+        _lib = _load(where, None if named or where != str(PLACES[1]) else PLACES[1].parents[2])
     return _lib
 
 
 def there():
     """Is there a compiled core to use?"""
     return _library() is not None
-
-
-class CoreError(RuntimeError):
-    """The core stopped: what Python would have raised there, or a fault of its own."""
 
 
 class _Names(dict):

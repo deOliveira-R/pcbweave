@@ -172,7 +172,8 @@ order one core would take them.
 
 - **Whole runs side by side** (orders, boards): as today, one core each. Always the best use when there are many runs.
 - **Trials of the descent.** A trial is take out, search, draw, compare, and most are refused: 674 of 758 on the slowest
-  board. So the next N trials are tried at once, each on its own copy of the board. The first in order that is kept is
+  board when this was written. (With the core the descent is a small part of a run and more trials are kept: ROUTER_NOTES,
+  "Where the time goes". To be measured again before it is built.) So the next N trials are tried at once, each on its own copy of the board. The first in order that is kept is
   kept; what was tried after it on the old board is thrown away and tried again. The copper is that of one core.
 - **Searches of the negotiation.** Each changes the board for the next, so they are tried ahead in the same way: a search
   notes the triangles and prices it read, and its result stands if none of them has changed when its turn comes. What this
@@ -209,7 +210,9 @@ Python sets the board up, hands it over once, and draws the result.
 - **The border** is a plain C library with JSON across it (`core/src/ffi.rs`, called with `ctypes`): it does not depend on the
   version of Python, and numbers come back exactly. `PCBWEAVE_CORE=off` chooses the Python router.
 - **Building it**: installing the package builds it on the machine (`setup.py`); after a change of it, `cargo build --release` in
-  `core/`. Ready-built files for each kind of machine would need a service that builds them, and few machines use it yet.
+  `core/`. A library in the source tree carries a hash of the sources it was built from (`core/build.rs`), and one that
+  is older than the sources beside it is refused, as is any library that speaks another border than the package
+  (`PROTOCOL`): the Python router in its place would hide that the core was not run. Ready-built files for each kind of machine would need a service that builds them, and few machines use it yet.
 - KiCad's own Python (3.9) imports some modules of this package. None of them may load the core.
 
 ## 9. Open questions

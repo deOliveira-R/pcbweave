@@ -1,2 +1,2 @@
 graft core/src
-include core/Cargo.toml core/Cargo.lock
+include core/Cargo.toml core/Cargo.lock core/build.rs
