@@ -127,7 +127,7 @@ def planarize(points, segments):
             u, v = seg_list[k]
             segs.discard((u, v))
             a = pts[u]
-            chain = [u] + sorted(on, key=lambda i: (pts[i][0] - a[0]) ** 2 + (pts[i][1] - a[1]) ** 2) + [v]
+            chain = [u] + sorted(on, key=lambda i: ((pts[i][0] - a[0]) ** 2 + (pts[i][1] - a[1]) ** 2, i)) + [v]
             for p, q in zip(chain, chain[1:]):
                 if p != q:
                     segs.add((min(p, q), max(p, q)))
@@ -218,6 +218,7 @@ class Mesh:
                 if nb is not None and nb not in hole and in_circle(P[nb[0]], P[nb[1]], P[nb[2]], p) > 0:
                     hole.add(nb)
                     stack.append(nb)
+        hole = sorted(hole)             # (an order that is the mesh's own: what is joined first is remembered, `_spoke`)
         rim = [(t[k], t[(k + 1) % 3]) for t in hole for k in range(3)
                if self.side.get((t[(k + 1) % 3], t[k])) not in hole]
         for t in hole:

@@ -4,9 +4,10 @@ import random
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from pcbweave.geometry.primitives import points_core
-from pcbweave.topo import via
+from pcbweave.topo import core, via
 from tests.geometry.conftest import track
 from tests.geometry.conftest import via as drilled
 from tests.topo.test_complete import board
@@ -80,11 +81,16 @@ def test_a_place_ruled_out_in_arrays_is_one_the_kernel_refuses():
     assert near and near <= shut <= {p for p, v in said.items() if not v.legal}
 
 
-def test_the_places_are_the_ones_the_plain_rule_picks():
+@pytest.mark.parametrize("compiled", [True, False])
+def test_the_places_are_the_ones_the_plain_rule_picks(compiled, monkeypatch):
     """What is worked out once for many connections (`via.Ground`) changes no answer: the points of the grid by their
     exact detour, each taken when the kernel allows it and it stands clear of those taken before."""
     b = board([track("A", "F.Cu", (4, 5), (16, 9)), track("B", "F.Cu", (4, 15), (16, 12))], {},
               A1=(4, 5, "A"), A2=(16, 9, "A"), B1=(4, 15, "B"), B2=(16, 12, "B"), A3=(10, 14, "A"))
+    if not compiled:
+        monkeypatch.setenv(core.SWITCH, core.OFF)
+    elif not core.there():
+        pytest.skip("the compiled core is not built")
     ground = via.Ground(b)
     kernel, R = ground.kernel, ground.kernel.rules
     pads = {net: [it for it in kernel.board.copper if it.net == net and it.kind == "pad"] for net in "AB"}

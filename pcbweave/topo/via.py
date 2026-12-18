@@ -29,7 +29,7 @@ from ..geometry import Kernel
 from ..geometry.items import VIA
 from ..geometry.primitives import core_distance, points_core
 from ..snapshot import r6, via_span
-from . import board, remesh, replay
+from . import board, core, remesh, replay
 from .sketch import search
 
 SITE_STEP = 0.25                # mm: pitch of the grid sites lie on (chosen: half the smallest via's diameter)
@@ -104,6 +104,7 @@ class Ground:
         self.px, self.py = np.tile(self.xs, len(self.ys)), np.repeat(self.ys, len(self.xs))
         self._shut, self._legal = {}, {}
         self._far = (None, {})          # (a net, {id of an item of it: every point's distance from it})
+        self._core = None               # (`core.Ground`, when there is a compiled core)
 
     def shut(self, via_type, net):
         """For each grid point: does a via of `net` there certainly break its clearance to copper of another net? All
@@ -153,6 +154,10 @@ class Ground:
         via_type = R.classes[R.net_class(net)]["via_type"]
         radius = self.kernel.board.via_geometry(via_type)[0]
         apart = 2.0 * radius + R.clearance(net)
+        if core.there():                # (the same places, found by the compiled core)
+            if self._core is None:
+                self._core = core.Ground(self.kernel, self.xs.tolist(), self.ys.tolist())
+            return via_type, self._core.sites(via_type, net, apart, source, targets, barred, others, SITE_COUNT)
         no = self.shut(via_type, net).copy()
         rows = no.reshape(len(self.ys), len(self.xs))       # (the same points, row by row)
 

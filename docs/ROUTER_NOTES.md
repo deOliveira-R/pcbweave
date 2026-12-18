@@ -152,10 +152,20 @@ part-routed board with locked copper. A saving that changes one wire is a change
   connection, and now looks at the points within reach; the grid's points were all sorted by their detour, and now only
   the nearest are, more when they run out; a via's shape on each layer was asked of the whole board's kernel once for
   every net, and is now asked of a board without its parts. The 120 runs: 1605 s to 901 s (setup 664 s to
-  214 s); that board 48 s to 31 s. What remains of the setup there: the kernel's verdict on each grid point
-  (a third), the layers' meshes (a third), both plain Python and neither with one function that carries it.
+  214 s); that board 48 s to 31 s.
+- **Then the two heaviest parts of the setup went into the core**: where a via may stand (the grid's points by their
+  detour, and the kernel's rule for a via, with its arithmetic in its order) and the building of a layer (the mesh, the
+  owners of its points, the solid triangles, the sides where wires end). Each gives what Python gives, compared whole
+  on the twenty boards and that board: every site and verdict, every field of every layer. The setup of the 120 runs:
+  214 s to 100 s; that board 31 s to 23 s (its setup 17 s to 5 s). Python still makes the board's items and hands
+  them over, and what is left of that board's time is the descent (7 s), the setup (5 s) and writing the state back
+  into Python after each call (3 s).
+- **The order of the sides where a wire may end is part of the result.** It is the order in which Python's mesh came
+  by its sides. Sorting those sides changed the copper of 7 of the 120 runs, so the core keeps Python's order. What
+  the mesh's building did leave to chance (the order of a set of triangles) is now an order of its own, with the same
+  copper on all 120.
 - **Several cores for one board would gain little yet**: on that board 166 of 545 trials of the descent are kept, so
-  trying eight at once saves about 4 s of 48. The setup comes first.
+  trying eight at once saves about 4 s. The setup came first.
 
 - **In all**: the twenty boards in one order, old and new side by side on one kind of cloud machine: 6711 s of processor
   time before these savings, 4807 s after (1.4 times; 2.0 times without f-91w). The copper is the same.

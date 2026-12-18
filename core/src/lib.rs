@@ -4,4 +4,6 @@ pub mod remesh;
 pub mod search;
 pub mod draw;
 pub mod weave;
+pub mod ground;
+pub mod lay;
 pub mod ffi;

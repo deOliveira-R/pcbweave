@@ -201,7 +201,9 @@ Two moves made at once on one shared board are left out on purpose: the result w
 The whole negotiation is in the core: mesh, layers, wires, vias, search, drawing, checks, negotiation, descent and closing.
 It was moved at once and not in steps, because a profile showed the search and the drawing sharing the time in proportions
 that change from board to board, and because a state that lives on both sides has to be handed over at every step.
-Python sets the board up, hands it over once, and draws the result.
+Python sets the board up, hands it over once, and draws the result. Of the setup, the core also builds each layer
+(`core/src/lay.rs`, as `Layer.__init__`) and finds where a via may stand (`core/src/ground.rs`, as `via.Ground.sites`
+with the kernel's rule for a via); the board's items are still made in Python.
 
 - **The Python router stays as the reference.** It is what the core must do, and what runs where the core is not built.
   `tests/topo/test_core.py` routes small crowded boards with both and compares the whole state after every step. On the

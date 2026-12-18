@@ -41,7 +41,7 @@ impl Ob {
     pub fn lines(c: &[P]) -> Vec<(P, P)> {
         match c.len() { 1 => vec![(c[0], c[0])], 2 => vec![(c[0], c[1])], n => (0..n).map(|k| (c[k], c[(k + 1) % n])).collect() }
     }
-    fn root(&self, x: P) -> Option<P> {
+    pub fn root(&self, x: P) -> Option<P> {
         if self.core.is_empty() || self.grow <= 0.0 || (self.core.len() > 2 && inside(&self.core, x)) { return None }
         let mut best: Option<(f64, P)> = None;
         for (a, b) in Self::lines(&self.core) {

@@ -156,3 +156,95 @@ def test_a_core_that_speaks_another_border_is_refused(monkeypatch):
     monkeypatch.setattr(core, "PROTOCOL", core.PROTOCOL + 1)
     with pytest.raises(core.CoreError, match="speaks border"):
         core.there()
+
+
+# ------------------------------------------------------------------------------------------------ where a via may stand
+
+@pytest.mark.parametrize("name", ["board1_placed", "board2_placed"])
+def test_the_core_s_verdict_on_a_via_is_the_kernel_s(name):
+    """On real boards (pads with openings, holes, keep-outs, paste, the edge): every net's via at places over the whole
+    board, and near every kind of copper."""
+    import json
+    import random
+    from pathlib import Path
+    from pcbweave.topo import via
+    snap = json.loads((Path(__file__).resolve().parents[2] / "fixtures" / name / "snapshot.json").read_text())
+    ground = via.Ground(snap)
+    asked = core.Ground(ground.kernel, ground.xs.tolist(), ground.ys.tolist())
+    R, rng, seen = ground.kernel.rules, random.Random(3), set()
+    for net in rng.sample(sorted(snap["nets"]), 12):
+        via_type = R.classes[R.net_class(net)]["via_type"]
+        points = rng.sample(ground.grid, 400) + [(x + rng.uniform(-1, 1), y + rng.uniform(-1, 1)) for x, y in rng.sample(ground.grid, 100)]
+        want = [ground.kernel.via_legal(p, via_type, net) for p in points]
+        assert asked.legal(points, via_type, net) == want
+        seen |= set(want)
+    assert seen == {True, False}
+
+
+def test_the_core_s_places_for_a_via_are_python_s(monkeypatch):
+    import json
+    from pathlib import Path
+    from pcbweave.topo import replay, via
+    snap = json.loads((Path(__file__).resolve().parents[2] / "fixtures" / "board1_placed" / "snapshot.json").read_text())
+    _, found, _ = replay.parts(snap, None)
+    nets = [net for net, ps in sorted(found.items()) if len(ps) >= 2][:6]
+    asks = [(net, found[net][0], [it for p in found[net][1:] for it in p], barred, others)
+            for net in nets for barred, others in (((), ()), ([(60.0, 60.0)], found[net][1]))]
+    got = {}
+    for switch in (None, core.OFF):
+        if switch:
+            monkeypatch.setenv(core.SWITCH, switch)
+        ground = via.Ground(snap)
+        got[switch] = [ground.sites(net, source, targets, barred, others) for net, source, targets, barred, others in asks]
+        assert (ground._core is None) == bool(switch)
+    assert got[None] == got[core.OFF] and all(len(at) > 10 for _, at in got[None])
+
+
+# ------------------------------------------------------------------------------------------------------ a layer is built
+
+def _built(L):
+    m = L.mesh
+    return {"points": m.points, "n": m.n, "sides": list(m.side.items()), "forced": sorted(m.constrained), "spoke": list(m._spoke.items()),
+            "last": m._last, "xy": L.xy, "owners": L.owners, "roots": L.roots, "proud": L.proud, "solid": list(L.solid.items()),
+            "ends": list(L.ends.items())}
+
+
+def _layers(snap, monkeypatch):
+    """Every signal layer of a board, built by the core and by Python."""
+    from pcbweave.geometry import Kernel
+    from pcbweave.topo import board as topo_board
+    out = []
+    for switch in (None, core.OFF):
+        if switch:
+            monkeypatch.setenv(core.SWITCH, switch)
+        out.append({name: _built(L) for name, L in topo_board.build(Kernel(snap), surplus=topo_board.SURPLUS).items()})
+    return out
+
+
+@pytest.mark.parametrize("name", ["board1_placed", "board2_placed"])
+def test_the_core_builds_a_layer_as_python_does(name, monkeypatch):
+    """The mesh, the owners of its points, the solid triangles and the sides where wires end, each in Python's own
+    order (the order of the sides is the order in which a wire's ends are tried)."""
+    import json
+    from pathlib import Path
+    snap = json.loads((Path(__file__).resolve().parents[2] / "fixtures" / name / "snapshot.json").read_text())
+    got, want = _layers(snap, monkeypatch)
+    assert got.keys() == want.keys() and len(got) >= 2
+    for layer in want:
+        for field in want[layer]:
+            assert got[layer][field] == want[layer][field], (layer, field)
+
+
+def test_a_layer_far_from_the_origin_is_built_the_same(monkeypatch):
+    """The mesh's helper corners lie twenty board sizes out, and the test of a point in a circle multiplies four such
+    lengths: on a board of half a metre the product does not fit 128 bits."""
+    from pcbweave.topo.board import polygon
+    from pcbweave.topo.layer import Layer, Obstacle
+    far, rng = 500.0, random.Random(5)
+    spots = [(rng.uniform(5, far - 5), rng.uniform(5, far - 5)) for _ in range(60)] + [(3.0 + i, 3.0) for i in range(0, 40, 2)]
+    obstacles = lambda: [Obstacle(polygon("point", at, 0.4), "N%d" % k, 0.2, core=[at], grow=0.4) for k, at in enumerate(spots)]
+    outline = [(0.0, 0.0), (far, 0.0), (far, far), (0.0, far)]
+    got = _built(Layer(obstacles(), outline, [[(200.0, 200.0), (210.0, 200.0), (210.0, 210.0)]], 0.3))
+    monkeypatch.setenv(core.SWITCH, core.OFF)
+    want = _built(Layer(obstacles(), outline, [[(200.0, 200.0), (210.0, 200.0), (210.0, 210.0)]], 0.3))
+    assert got == want and len(want["ends"]) == len(spots)

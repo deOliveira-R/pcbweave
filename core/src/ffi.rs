@@ -78,7 +78,7 @@ fn state(w: &Weave) -> Value {
 struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] names: Option<Vec<i32>>, #[serde(default)] widths: Vec<f64>, #[serde(default)] watch: bool }
 pub type Log = extern "C" fn(*const c_char);
 /// What is said across the border: raised with every change of it, here and in `topo/core.py` (`PROTOCOL`).
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 3;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;
@@ -144,3 +144,42 @@ pub extern "C" fn weave_protocol() -> u32 { PROTOCOL }
 /// The hash of the sources this library was built from (`build.rs`).
 #[unsafe(no_mangle)]
 pub extern "C" fn weave_sources() -> u64 { env!("PCBWEAVE_CORE_SOURCES").parse().unwrap() }
+
+#[derive(Deserialize)]
+struct GroundCall { #[serde(default)] sites: Option<crate::ground::Ask>, #[serde(default)] legal: Option<(crate::ground::Via, Vec<P>)> }
+/// # Safety
+/// `p` points to `n` bytes of JSON.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ground_new(p: *const u8, n: usize) -> *mut crate::ground::Ground {
+    match serde_json::from_slice(unsafe { std::slice::from_raw_parts(p, n) }) {
+        Ok(r) => Box::into_raw(Box::new(crate::ground::Ground::new(r))), Err(e) => { eprintln!("ground_new: {e}"); std::ptr::null_mut() } }
+}
+/// # Safety
+/// `g` came from `ground_new`; `p` points to `n` bytes of JSON; the bytes returned go back to `weave_bytes_free`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ground_call(g: *mut crate::ground::Ground, p: *const u8, n: usize, out: *mut usize) -> *mut u8 {
+    let c: GroundCall = match serde_json::from_slice(unsafe { std::slice::from_raw_parts(p, n) }) { Ok(c) => c, Err(e) => return give(json!({"error": e.to_string()}), out) };
+    let g = unsafe { &mut *g };
+    let done = catch_unwind(AssertUnwindSafe(|| match (c.sites, c.legal) {
+        (Some(a), _) => json!(g.sites(&a)),
+        (_, Some((via, at))) => json!(at.iter().map(|p| g.legal(*p, &via)).collect::<Vec<_>>()),
+        _ => panic!("no call"),
+    }));
+    match done { Ok(v) => give(json!({"ok": v}), out), Err(e) => give(json!({"error": caught(e)}), out) }
+}
+/// # Safety
+/// `g` came from `ground_new` and is not used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ground_free(g: *mut crate::ground::Ground) { drop(unsafe { Box::from_raw(g) }) }
+
+#[derive(Deserialize)]
+struct RawBuild { obs: Vec<RawOb>, rims: Vec<Vec<P>> }
+/// A layer built from its obstacles (`lay::build`). The bytes returned go back to `weave_bytes_free`.
+/// # Safety
+/// `p` points to `n` bytes of JSON.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn layer_build(p: *const u8, n: usize, out: *mut usize) -> *mut u8 {
+    let raw: RawBuild = match serde_json::from_slice(unsafe { std::slice::from_raw_parts(p, n) }) { Ok(r) => r, Err(e) => return give(json!({"error": e.to_string()}), out) };
+    let obs: Vec<Ob> = raw.obs.into_iter().map(Ob::from).collect();
+    match catch_unwind(AssertUnwindSafe(|| crate::lay::build(&obs, &raw.rims))) { Ok(v) => give(json!({"ok": v}), out), Err(e) => give(json!({"error": caught(e)}), out) }
+}
