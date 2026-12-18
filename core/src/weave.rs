@@ -49,7 +49,7 @@ pub type Over = Vec<(Place, f64)>;
 pub struct Weave {
     pub b: Board, pub conns: Vec<Conn>, pub dear: FxHashMap<(u64, u64), f64>, pub news: BTreeSet<i32>, pub rips: usize, pub rounds: usize,
     kept: Option<Board>, memo: Vec<Memo>, drawings: Vec<VecDeque<(u64, Drawing)>>, pub log: Box<dyn Fn(&Weave, &str)>,
-    /// work done, for tests that count it: searches, states taken from their heaps, boards copied
+    /// work done, for tests that count it: searches, states taken from their heaps, boards copied (`work()` adds the drawing's)
     pub work: [u64; 3],
     /// each layer's fields as they were last told across the border (`ffi::state` tells only those that changed)
     pub told: std::cell::RefCell<Vec<FxHashMap<String, String>>>,
@@ -67,6 +67,7 @@ impl Weave {
             drawings: (0..nl).map(|_| VecDeque::new()).collect(), log: Box::new(|_, _| ()), work: [0; 3], told: std::cell::RefCell::new(vec![FxHashMap::default(); nl]),
         }
     }
+    pub fn work(&self) -> Vec<u64> { self.work.iter().copied().chain((0..2).map(|i| self.memo.iter().map(|m| m.work[i]).sum())).collect() }
     fn say(&self, m: String) { (self.log)(self, &m) }
     pub fn is_in(&self, c: i32) -> bool { !self.b.wires[c as usize].is_empty() }
     pub fn out(&self) -> Vec<i32> { (0..self.conns.len() as i32).filter(|c| !self.is_in(*c)).collect() }

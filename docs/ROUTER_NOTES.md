@@ -169,6 +169,12 @@ part-routed board with locked copper. A saving that changes one wire is a change
 - **Where a descent's time goes** (one board of the benchmark, sampled): three fifths in drawing the layers, a
   quarter in the searches. A trial draws every layer it changed whole: each wire's line is remembered by its inputs,
   but the passes that hold every wire off every wall and off the other wires' arcs go over the whole layer again.
+  Counted on four boards, 90 to 97% of the lines of a drawing are the lines of the drawing before, and holding them
+  off the walls was a third of the drawing. So what a line meets among the walls that stand through the routing
+  (pads, tracks that were there, the outline) is now remembered with the line, and planted copper, which comes and
+  goes, is asked only about the pieces of a line near it. The descent's time on those boards: 13 to 34% less, with
+  the same copper on the 120 runs. Still done whole for every drawing: where the wires stand on each side they
+  cross, and the arcs of each wire against the lines of the others.
 - **The order of the sides where a wire may end is part of the result.** It is the order in which Python's mesh came
   by its sides. Sorting those sides changed the copper of 7 of the 120 runs, so the core keeps Python's order. What
   the mesh's building did leave to chance (the order of a set of triangles) is now an order of its own, with the same

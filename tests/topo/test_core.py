@@ -261,3 +261,13 @@ def test_the_core_tells_only_what_changed_since_it_last_told():
     told = w._call("state")["layers"]
     assert any("wires" in layer for layer in told) and not any("points" in layer for layer in told)     # no via went: the mesh stands
     assert all(layer == {} for layer in w._call("state")["layers"])
+
+
+def test_a_line_is_held_against_the_standing_walls_once():
+    """A descent draws each layer many times, and most lines of a drawing were lines of the one before: the walls that
+    stand through the routing are asked about a line when it is first pulled, not in every drawing it is part of."""
+    held = []
+    route(crowded(*CLOSED_SIDES), order=1, watch=lambda w, m: held.append(w))
+    searches, _, copies, pulled, asked = held[-1].work
+    assert copies > 20              # a descent with many trials, each of them a drawing of the layers it changed
+    assert asked <= pulled          # (a line is asked about again only if what may stand near it has changed)

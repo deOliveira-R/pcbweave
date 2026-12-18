@@ -19,6 +19,9 @@ const SWEEP_SLOP: f64 = 30.0 * (PI / 180.0);
 const PASSES: usize = 12;
 const KEPT_LINES: usize = 20_000;
 const CHANGES: usize = 6;
+/// Added to how far a wall may be from a line and still be asked about: far more than the rounding of the sums that
+/// say how near is too near, and nothing beside a clearance.
+const BOX_SLACK: f64 = 1e-3;
 
 type Cell = (i64, i64);
 fn cells(a: P, b: P, reach: f64) -> impl Iterator<Item = Cell> {
@@ -29,19 +32,24 @@ fn cells(a: P, b: P, reach: f64) -> impl Iterator<Item = Cell> {
 }
 
 /// cell -> the walls there: (obstacle, the wall's number, its ends, how far the copper stands round it).
-struct Walls { obs: Vec<Arc<Ob>>, at: FxHashMap<Cell, Vec<(u32, u32, P, P, f64)>> }
+/// `boxes`: round each obstacle's walls and what its copper stands round them.
+struct Walls { obs: Vec<Arc<Ob>>, at: FxHashMap<Cell, Vec<(u32, u32, P, P, f64)>>, boxes: Vec<Box4> }
+type Box4 = (f64, f64, f64, f64);
 impl Walls {
     fn new<'a>(obs: impl Iterator<Item = &'a Arc<Ob>>) -> Self {
-        let mut w = Walls { obs: vec![], at: FxHashMap::default() };
+        let mut w = Walls { obs: vec![], at: FxHashMap::default(), boxes: vec![] };
         let mut n = 0;
         for ob in obs {
             let k = w.obs.len() as u32;
             w.obs.push(ob.clone());
             let (sides, grow) = if !ob.core.is_empty() && ob.grow > 0.0 { (Ob::lines(&ob.core), ob.grow) } else { (ring(&ob.poly), 0.0) };
+            let mut round = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
             for (a, b) in sides {
                 for c in cells(a, b, grow) { w.at.entry(c).or_default().push((k, n, a, b, grow)) }
+                round = (min(round.0, min(a.0, b.0) - grow), min(round.1, min(a.1, b.1) - grow), max(round.2, max(a.0, b.0) + grow), max(round.3, max(a.1, b.1) + grow));
                 n += 1;
             }
+            w.boxes.push(round);
         }
         w
     }
@@ -62,7 +70,42 @@ struct Pulled { line: Vec<P>, arcs: Vec<Arc_>, marks: Vec<f64>, outside: Vec<P> 
 
 /// What drawing one layer has worked out so far (`draw.Drawn`): the same question has the same answer.
 #[derive(Default)]
-pub struct Memo { pulls: FxHashMap<Vec<u64>, Arc<Pulled>>, fixed: Option<Arc<(Walls, Walls, f64)>> }
+pub struct Memo { pulls: FxHashMap<Vec<u64>, Arc<Pulled>>, fixed: Option<Arc<(Walls, Walls, f64)>>, near: FxHashMap<(usize, i32, u64, u64, u64), (Arc<Pulled>, Vec<Hit>)>,
+    /// work done, for tests that count it: lines pulled, lines held against the walls that stand
+    pub work: [u64; 2] }
+/// A wall that a piece of a line comes too near: (the piece, which of the piece's cells, which walls, where to bend round, how far off).
+type Hit = (u32, u32, u8, P, f64);
+
+/// The walls of `groups` (each with its number) that the line of a wire comes too near, in the order they are met:
+/// piece by piece, cell by cell, group by group. few: the groups have few obstacles, so a piece is first held against
+/// the box of each: one that is too near a wall is within `reach` of the box, and the others need no look at their cells.
+fn near(groups: &[(u8, &Walls)], line: &[P], net: i32, width: f64, clearance: f64, reach: f64, few: bool) -> Vec<Hit> {
+    let mut out = vec![];
+    let mut seen: FxHashSet<(u8, u32)> = FxHashSet::default();
+    let far = reach + BOX_SLACK;
+    let within = |b: &Box4, lo: P, hi: P| b.0 <= hi.0 + far && lo.0 - far <= b.2 && b.1 <= hi.1 + far && lo.1 - far <= b.3;
+    let boxes: Vec<Box4> = if few {
+        let (lo, hi) = line.iter().fold(((f64::INFINITY, f64::INFINITY), (f64::NEG_INFINITY, f64::NEG_INFINITY)), |(lo, hi), p| ((min(lo.0, p.0), min(lo.1, p.1)), (max(hi.0, p.0), max(hi.1, p.1))));
+        groups.iter().flat_map(|(_, ws)| ws.boxes.iter()).filter(|b| within(b, lo, hi)).copied().collect()
+    } else { vec![] };
+    if few && boxes.is_empty() { return out }
+    for (k, p) in line.windows(2).enumerate() {
+        seen.clear();
+        if few && !boxes.iter().any(|b| within(b, (min(p[0].0, p[1].0), min(p[0].1, p[1].1)), (max(p[0].0, p[1].0), max(p[0].1, p[1].1)))) { continue }
+        for (ci, cell) in cells(p[0], p[1], reach).enumerate() {
+            for (g, ws) in groups {
+                for (o, n, a, z, grow) in ws.at.get(&cell).into_iter().flatten() {
+                    let ob = &ws.obs[*o as usize];
+                    if ob.same(net) || !seen.insert((*g, *n)) { continue }
+                    let need = grow + width / 2.0 + if ob.copper { max(clearance, ob.cl) } else { ob.cl };
+                    let (gap, at) = nearest_on(p[0], p[1], *a, *z);
+                    if gap < need + FIT { out.push((k as u32, ci as u32, *g, (round6(at.0), round6(at.1)), need)) }
+                }
+            }
+        }
+    }
+    out
+}
 pub type Lines = Vec<Option<Arc<Vec<P>>>>;
 
 fn unit(a: P, b: P) -> (P, f64) {
@@ -513,7 +556,7 @@ pub fn draw(l: &Layer, memo: &mut Memo) -> Lines {
     let mut pulled: Vec<Option<Arc<Pulled>>> = vec![None; nw];
     let widest = l.wires.iter().flatten().map(|w| w.width / 2.0 + w.clearance).fold(0.0, max);
     for _ in 0..PASSES {
-        if memo.pulls.len() >= KEPT_LINES { memo.pulls.clear() }
+        if memo.pulls.len() >= KEPT_LINES { memo.pulls.clear(); memo.near.clear() }
         pulled = lay(l, memo, &joins, &es, &apart, &pushed);
         let got = |w: u32| pulled[w as usize].as_ref().unwrap();
         let mut new: FxHashMap<(u32, u32), f64> = FxHashMap::default();
@@ -557,24 +600,22 @@ pub fn draw(l: &Layer, memo: &mut Memo) -> Lines {
                 }
             }
         }
-        let mut seen: FxHashSet<(u8, u32)> = FxHashSet::default();
+        // The walls that stand through the whole routing are asked once for each line: most lines of a drawing were
+        // lines of the one before. Planted copper comes and goes, and is asked every time.
         for (b, pb) in pulled.iter().enumerate() {
             let Some(pb) = pb else { continue };
             let w = l.w((b as u32, 0));
             let reach = w.width / 2.0 + max(most, w.clearance);
-            for (k, p) in pb.line.windows(2).enumerate() {
-                seen.clear();
-                for cell in cells(p[0], p[1], reach) {
-                    for (g, ws) in [&walls.0, &planted, &walls.1].into_iter().enumerate() {
-                        for (o, n, a, z, grow) in ws.at.get(&cell).into_iter().flatten() {
-                            let ob = &ws.obs[*o as usize];
-                            if ob.same(w.net) || !seen.insert((g as u8, *n)) { continue }
-                            let need = grow + w.width / 2.0 + if ob.copper { max(w.clearance, ob.cl) } else { ob.cl };
-                            let (gap, at) = nearest_on(p[0], p[1], *a, *z);
-                            if gap < need + FIT { changed |= push(&mut pushed[b], &pb.marks[k..], p[0], p[1], (round6(at.0), round6(at.1)), need, false) }
-                        }
-                    }
-                }
+            let key = (Arc::as_ptr(pb) as usize, w.net, w.width.to_bits(), w.clearance.to_bits(), reach.to_bits());
+            if !memo.near.contains_key(&key) { memo.work[1] += 1 }
+            let stood = &memo.near.entry(key).or_insert_with(|| (pb.clone(), near(&[(0, &walls.0), (2, &walls.1)], &pb.line, w.net, w.width, w.clearance, reach, false))).1;
+            let came = near(&[(1, &planted)], &pb.line, w.net, w.width, w.clearance, reach, true);
+            let (mut i, mut j) = (0, 0);
+            while i < stood.len() || j < came.len() {
+                let first = j == came.len() || i < stood.len() && (stood[i].0, stood[i].1, stood[i].2) < (came[j].0, came[j].1, came[j].2);
+                let (k, _, _, at, need) = if first { i += 1; stood[i - 1] } else { j += 1; came[j - 1] };
+                let k = k as usize;
+                changed |= push(&mut pushed[b], &pb.marks[k..], pb.line[k], pb.line[k + 1], at, need, false);
             }
         }
         if !changed { break }
@@ -635,6 +676,7 @@ fn lay(l: &Layer, memo: &mut Memo, joins: &[Option<Join>], es: &[u32], apart: &F
         }
         for p in &pushed[wid] { f(&[p.first, p.last, p.c.0, p.c.1, p.r, p.hand]) }
         let got = memo.pulls.get(&ask).cloned().unwrap_or_else(|| {
+            memo.work[0] += 1;
             let p = Arc::new(pull(l, w.width, &sides, tees, shapes, &pushed[wid]));
             memo.pulls.insert(ask, p.clone());
             p

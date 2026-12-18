@@ -83,7 +83,7 @@ fn state(w: &Weave) -> Value {
         "layers": layers, "wires": w.b.wires,
         "planted": w.b.planted.iter().map(|vs| vs.iter().map(|v| json!([v.at, v.radius, v.planted.iter().map(|p| json!([p.k, p.centre, p.corners])).collect::<Vec<_>>()])).collect::<Vec<_>>()).collect::<Vec<_>>(),
         "dear": w.dear.iter().map(|((x, y), v)| json!([f64::from_bits(*x), f64::from_bits(*y), v])).collect::<Vec<_>>(),
-        "news": w.news, "rips": w.rips, "rounds": w.rounds, "work": w.work,
+        "news": w.news, "rips": w.rips, "rounds": w.rounds, "work": w.work(),
     })
 }
 
@@ -91,7 +91,7 @@ fn state(w: &Weave) -> Value {
 struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] names: Option<Vec<i32>>, #[serde(default)] widths: Vec<f64>, #[serde(default)] watch: bool }
 pub type Log = extern "C" fn(*const c_char);
 /// What is said across the border: raised with every change of it, here and in `topo/core.py` (`PROTOCOL`).
-pub const PROTOCOL: u32 = 4;
+pub const PROTOCOL: u32 = 5;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;
