@@ -175,6 +175,13 @@ part-routed board with locked copper. A saving that changes one wire is a change
   goes, is asked only about the pieces of a line near it. The descent's time on those boards: 13 to 34% less, with
   the same copper on the 120 runs. Still done whole for every drawing: where the wires stand on each side they
   cross, and the arcs of each wire against the lines of the others.
+- **What several cores would save on one board, reckoned before building it.** The trials of a descent were logged
+  in their order with the time of each and whether it was kept, on four boards of the benchmark and that board, and
+  played again as docs/BOARD_MODEL.md section 6 would run them: the next N at once, up to the first that is kept.
+  With nothing counted for copying boards or for what each worker has to work out again, the descent would take
+  1.3 to 1.6 times less with 2 cores, 1.7 to 2.4 with 4, 2.1 to 3.3 with 8 (kept: 43 to 166 of 304 to 554 trials).
+  On that board the descent is 3 to 4 s of 10 s, so 4 cores save about 1.4 s there at best; on a benchmark board
+  routed alone, up to half of its descent. Runs side by side already use every core. Not built.
 - **The order of the sides where a wire may end is part of the result.** It is the order in which Python's mesh came
   by its sides. Sorting those sides changed the copper of 7 of the 120 runs, so the core keeps Python's order. What
   the mesh's building did leave to chance (the order of a set of triangles) is now an order of its own, with the same

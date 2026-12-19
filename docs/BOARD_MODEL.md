@@ -172,8 +172,8 @@ order one core would take them.
 
 - **Whole runs side by side** (orders, boards): as today, one core each. Always the best use when there are many runs.
 - **Trials of the descent.** A trial is take out, search, draw, compare, and most are refused: 674 of 758 on the slowest
-  board when this was written. (With the core the descent is a small part of a run and more trials are kept: ROUTER_NOTES,
-  "Where the time goes". To be measured again before it is built.) So the next N trials are tried at once, each on its own copy of the board. The first in order that is kept is
+  board when this was written. (Measured again with the core, more trials are kept and the gain is 1.7 to 2.4 times on the
+  descent with 4 cores at best: ROUTER_NOTES, "Where the time goes".) So the next N trials are tried at once, each on its own copy of the board. The first in order that is kept is
   kept; what was tried after it on the old board is thrown away and tried again. The copper is that of one core.
 - **Searches of the negotiation.** Each changes the board for the next, so they are tried ahead in the same way: a search
   notes the triangles and prices it read, and its result stands if none of them has changed when its turn comes. What this
