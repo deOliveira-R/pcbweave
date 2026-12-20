@@ -239,6 +239,26 @@ dearer its best way gets when every side that the ideals of other nets contest i
   The price's own use is what the count cannot give: millimetres (its slope against the cost beyond the drawn ideal is
   0.5 to 1.2 on most boards). On the five through-hole boards the conflict part is 0 for every placement, as above, and
   they have no matched set.
+- **Length with a charge for each crossing ranks placements better than either, on the same results** (looked at
+  after the fact, so a lead and not a test). Airwire length + 2 mm for each pair of crossing airwires: 0.72 on the
+  matched sets and 0.94 on the wide ones; the charge chosen on ten boards and tried on the eleventh, 0.72, and 2 mm
+  chosen every time. It beats the price on 7 of the 11 (mean difference 0.11, its spread over boards 0.21). Both
+  parts are the placer's own numbers and need no routing; the placer reports the crossings and does not minimise
+  them. Adding the charge to the price gains nothing (0.60 tried the same way).
+- **Choosing among placements the placer already made by that charge: cheaper wherever the difference can be
+  seen, which is on few boards.** Said before routing: of each board's 32 full placements the best three by length
+  and the best three by length + 2 mm a crossing, six orders each, the charged picks to be cheaper on two thirds of
+  the boards where the picks differ. They were on 8 of 13: neither that nor its refutation (half or fewer). The count
+  could not decide: the two sets differ by 8 to 36% in crossings, but that is 0 to 32 mm of predicted gain, under the
+  noise of the orders on most boards. On the five boards where the routed difference is over twice its noise the
+  charged picks are cheaper on all five (17 to 45 mm, 2 to 11%). The test that is left is the placer with the charge
+  in what it minimises.
+- **A descent in which every wire may push its neighbours recovers 0.4%.** The descent's move lets only a wire with
+  vias push. With every wire put in anew pushing whoever is in its way, the pushed put in again, and the remembered
+  prices forgotten first (with them 13 moves of 10,601 are kept: the prices forbid the push), 99 of 1,306 moves that
+  pushed anyone are kept on the 114 runs and the sum of the median costs falls from 17132 to 17069. So the spread over
+  orders is not two wires the wrong way round each other. It does mend single bad runs: the spread of the two widest
+  boards falls from 17% to 7% and from 11% to 8%.
 - **Why, net by net on seven of those moves**: where regret fell, 158 was promised and 20 came. The first charge takes
   from every wire of a conflict, also from one that already lies at its ideal in the routed board.
 
@@ -290,9 +310,20 @@ of the variants is in the library.
   eighteen boards unchanged in every run. It is no better than no remembered prices and costs the same: 5 wires a
   run narrowed along their whole length, up to 17, and one order whole before is not. Narrowing only whom it would
   push: 18 of 30, the pocket back in 8. Not adopted.
-- **What that leaves**: narrow one candidate at a time and keep a narrowing only when it lets the left-out connection
-  in; or let a wire be narrow only where it has to be (a neck, which is what the pocket needs: `/INT1` is too wide
-  for 0.9 mm of its 8 mm). The second is a base definition (a wire has one width today) and also answers 15 below.
+- **Where a narrowed wire has to be narrow: at its ends.** 116 wires end below their class's width in the 30
+  baseline runs. Made as wide as their class where they lie, 25 break nothing; of the other 91, every place then too
+  full and every piece then drawn short is within 2.5 mm of an end of the wire's line (a pad or a via) for 81, within
+  5 mm for 87, and further for 4 (two display segment nets and a power net). The shortfalls are small, 0.02 mm in the
+  middle case. `/INT1`: all 14 within 5 mm. (By the room of the sides alone it would fit at 97% of its crossings;
+  an earlier note here said "0.9 mm of its 8 mm" unmeasured.) Judged piece by piece on the drawn copper two thirds
+  of the narrow track cannot be widened, but there every neighbour stands at the least distance, so that says only
+  that widening afterwards gains little.
+- **Asked again at their class's width on the finished board**, nobody pushed, 30 of those 116 go in legally (25
+  of them ground wires), and 117 of the 267 the yield rule leaves narrow.
+- **What that leaves**: a wire that is as wide as its class except near the copper it ends on (a neck of at most
+  `finish.widths.NECK_MAX_LENGTH`, which the finishing checks already allow), with the yield rule to say who gets
+  one; and a step back up the ladder for what fits wider on the finished board. A width at every crossing is needed
+  by 4 wires of 116 here.
 
 ## Open, in the order it was meant to be done
 
