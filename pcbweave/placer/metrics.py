@@ -5,25 +5,18 @@ import math
 import random
 from collections import defaultdict
 
+from .airwires import airwires as net_airwires, crossings_among
 from .board import separated_gap
-from .geometry import mst_edges
 
 
 def airwires(b):
-    """Every net's MST edges as segments ((x0, y0), (x1, y1), net index)."""
-    segs = []
-    for n, (_, _, pins) in enumerate(b.nets):
-        pts = [b.padpos[i][q] for i, q in pins]
-        for a, c in mst_edges(pts):
-            if pts[a] != pts[c]:
-                segs.append((pts[a], pts[c], n))
-    return segs
+    """Every net's airwires as segments ((x0, y0), (x1, y1), net index)."""
+    return [(p, q, n) for n in range(len(b.nets)) for _, p, q in net_airwires(b.net_points(n))]
 
 
 def crossings(b):
-    """Pairs of airwires of different nets that cross: each is a place where one of them must change layer (counted
-    as the energy counts them: `terms.Crossings`)."""
-    return b.cross.counted(b)
+    """Pairs of airwires of different nets that cross: each is a place where one of them must change layer."""
+    return crossings_among([net_airwires(b.net_points(n)) for n in range(len(b.nets))])[0]
 
 
 def silhouette(b, level):

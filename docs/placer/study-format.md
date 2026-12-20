@@ -49,7 +49,8 @@ All recipe keys:
 - `bands`, `separation`;
 - `accept0`, `window`;
 - `temps`, `per_part`, `t_end_ratio`, `lam`;
-- `net_weight_island`.
+- `net_weight_island`;
+- `crossings`.
 
 An unknown key is an error.
 

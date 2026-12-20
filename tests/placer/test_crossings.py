@@ -20,6 +20,18 @@ def test_segments_that_cross_and_segments_that_only_touch():
     assert not segments_cross((0, 0), (1, 0), (2, 1), (2, -1))         # apart
 
 
+def test_switching_the_charge_on_or_off_leaves_the_count_right_and_scoring_adds_no_work_to_it():
+    b = Board(two_group_problem())
+    random_start(b, seed=2)
+    assert metrics.crossings(b) > 0 and b.cross.count == 0 and b.cross.compared == 0
+    b.set_crossings(1.0)                                               # no refresh asked of the caller
+    work = b.cross.compared
+    assert b.cross.count == metrics.crossings(b) and b.cross.compared == work > 0
+    assert len(metrics.airwires(b)) == sum(len(a) for a in b.cross.nets)
+    b.set_crossings(0.0)
+    assert b.cross.total(b) == 0.0 and b.cross.count == 0 and b.cross.nets == []
+
+
 def test_the_count_kept_move_by_move_is_the_count_made_from_nothing():
     b = Board(two_group_problem())
     b.set_crossings(1.0)
@@ -51,12 +63,12 @@ def test_a_move_compares_only_the_airwires_of_the_moved_part_s_nets():
     b.set_crossings(1.0)
     random_start(b, seed=1)
     i = min(b.movable, key=lambda j: len(b.nets_of[j]))
-    mine = sum(len(b.cross.segs[n]) for n in b.nets_of[i])
-    every = sum(len(s) for s in b.cross.segs)
-    b.cross.tests = 0
+    mine = sum(len(b.cross.nets[n]) for n in b.nets_of[i])
+    every = sum(len(s) for s in b.cross.nets)
+    b.cross.compared = 0
     b.delta({i: (b.x[i] + 1.0, b.y[i], b.rot[i])})
     # the old airwires and the new ones of those nets, each against every airwire at most
-    assert 0 < b.cross.tests <= 2 * (mine + len(b.nets_of[i])) * every < every * every
+    assert 0 < b.cross.compared <= 2 * (mine + len(b.nets_of[i])) * every < every * every
 
 
 def test_a_placer_not_asked_for_the_charge_does_no_work_for_it_and_one_asked_has_fewer_crossings():
@@ -67,6 +79,6 @@ def test_a_placer_not_asked_for_the_charge_does_no_work_for_it_and_one_asked_has
     b = Board(prob)
     random_start(b, seed=0)
     anneal(b, seed=0, **FAST)
-    assert b.cross.tests == 0
+    assert b.cross.compared == 0
     charged = [run(prob, dict(start="random", crossings=1.0, **FAST), seed=k) for k in range(4)]
     assert sum(r["score"]["crossings"] for r in charged) < sum(r["score"]["crossings"] for r in plain)

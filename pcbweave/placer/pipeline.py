@@ -63,12 +63,9 @@ def run(prob, rec, seed=0):
         onto_ground(b)
     else:
         raise ValueError(f"start: {rec['start']!r}")
-    if rec["crossings"]:
-        b.set_crossings(rec["crossings"])
-        b.refresh()
+    b.set_crossings(rec["crossings"])
     if rec["bands"]:
         b.set_bands(rec["bands"], rec["level"])
-        b.refresh()
     trace = []
     anneal(b, seed=seed, accept0=rec["accept0"], temps=rec["temps"], per_part=rec["per_part"], trace=trace,
            window0=rec["window"], t_end_ratio=rec["t_end_ratio"], lam=tuple(rec["lam"]))

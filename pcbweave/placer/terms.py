@@ -5,7 +5,10 @@
 - delta(b, moves, ctx, dE): add the energy change of `moves` ({part: (x, y, rot)}) to dE; returns (dE, cache);
 - commit(b, cache): accept the move.
 
-ctx holds what several terms share: the moved parts' new pad positions ("pads") and boxes ("boxes").
+ctx holds what several terms share: the moved parts' new pad positions ("pads") and boxes ("boxes"), and the nets
+with a pad on a moved part ("nets"). A net's pads as points, here or with moved parts' pads: `Board.net_points`.
+A term that can be switched off has a `weight`, 0 = off, set through the Board (`set_bands`, `set_crossings`,
+`set_separation`), which leaves the term's cache up to date; a term that is off does no work in `delta`.
 The legality penalties (overlap, forbidden ground, reserved sites) are not weighted terms: the Board keeps them, under
 the rising weight lam. Reservations (below) computes the reserved-site part of them, with the same move-by-move
 protocol, in mm^2 (the Board multiplies by lam).
@@ -15,7 +18,8 @@ from __future__ import annotations
 import bisect
 import math
 
-from .geometry import box_gap, disc_box_area, mst_edges, mst_length, overlap, segments_cross
+from .airwires import airwires, crossing_pairs, crossings_among
+from .geometry import box_gap, disc_box_area, mst_length, overlap
 
 
 class Wirelength:
@@ -26,11 +30,7 @@ class Wirelength:
         self.length = []
 
     def net_length(self, b, n, override=None):
-        pts = []
-        for i, q in b.nets[n][2]:
-            pp = override.get(i) if override else None
-            pts.append((pp or b.padpos[i])[q])
-        return mst_length(pts)
+        return mst_length(b.net_points(n, override))
 
     def refresh(self, b):
         self.length = [self.net_length(b, n) for n in range(len(b.nets))]
@@ -41,11 +41,8 @@ class Wirelength:
         return sum(w * l for (_, w, _), l in zip(b.nets, self.length))
 
     def delta(self, b, moves, ctx, dE):
-        nets = set()
-        for i in moves:
-            nets.update(b.nets_of[i])
         new = {}
-        for n in nets:
+        for n in ctx["nets"]:
             l = self.net_length(b, n, ctx["pads"])
             new[n] = l
             dE += b.nets[n][1] * (l - self.length[n])
@@ -63,54 +60,21 @@ CROSSING_CHARGE = 2.0
 
 
 class Crossings:
-    """Pairs of airwires of two nets that cross: each is a place where one of the two wires must change layer or go
-    round. An airwire is an edge of its net's minimum spanning tree (as `Wirelength`). Weight 0 (the default): the
-    term is off and does no work."""
+    """Pairs of airwires of two nets that cross (`airwires`): each pays weight x CROSSING_CHARGE. Weight 0 (the
+    default): the term is off and does no work."""
     name = "crossings"
 
     def __init__(self, b):
         self.weight = 0.0
-        self.segs = []          # per net: [(box, p, q)], its airwires
+        self.nets = []          # per net, its airwires
         self.count = 0          # crossing pairs on the board
-        self.tests = 0          # pairs of airwires compared (the work done, for the tests)
-
-    def net_segments(self, b, n, override=None):
-        pts = []
-        for i, q in b.nets[n][2]:
-            pp = override.get(i) if override else None
-            pts.append((pp or b.padpos[i])[q])
-        out = []
-        for a, c in mst_edges(pts):
-            p, q = pts[a], pts[c]
-            if p != q:
-                out.append(((min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])), p, q))
-        return out
-
-    def pairs(self, mine, others):
-        """Crossing pairs between the airwires `mine` and the airwires of each list of `others`."""
-        count = 0
-        for ba, pa, qa in mine:
-            for segs in others:
-                for bc, pc, qc in segs:
-                    self.tests += 1
-                    if ba[2] < bc[0] or bc[2] < ba[0] or ba[3] < bc[1] or bc[3] < ba[1]:
-                        continue
-                    if segments_cross(pa, qa, pc, qc):
-                        count += 1
-        return count
-
-    def among(self, segs):
-        """Crossing pairs among the nets whose airwires `segs` lists, one list a net."""
-        return sum(self.pairs(segs[k], segs[k + 1:]) for k in range(len(segs)))
-
-    def counted(self, b):
-        """The board's crossing pairs, counted from nothing."""
-        return self.among([self.net_segments(b, n) for n in range(len(b.nets))])
+        self.compared = 0       # pairs of airwires compared since the board was made (the work done, for the tests)
 
     def refresh(self, b):
+        self.nets, self.count = [], 0
         if self.weight:
-            self.segs = [self.net_segments(b, n) for n in range(len(b.nets))]
-            self.count = self.among(self.segs)
+            self.nets = [airwires(b.net_points(n)) for n in range(len(b.nets))]
+            self.count = self._work(crossings_among(self.nets))
 
     def total(self, b):
         return self.weight * CROSSING_CHARGE * self.count
@@ -118,23 +82,28 @@ class Crossings:
     def delta(self, b, moves, ctx, dE):
         if not self.weight:
             return dE, None
-        nets = set()
-        for i in moves:
-            nets.update(b.nets_of[i])
-        nets = sorted(nets)
-        rest = [s for n, s in enumerate(self.segs) if n not in nets]
-        old = [self.segs[n] for n in nets]
-        new = [self.net_segments(b, n, ctx["pads"]) for n in nets]
-        change = (self.among(new) + sum(self.pairs(s, rest) for s in new)
-                  - self.among(old) - sum(self.pairs(s, rest) for s in old))
+        nets = sorted(ctx["nets"])
+        rest = [s for n, s in enumerate(self.nets) if n not in ctx["nets"]]
+        old = [self.nets[n] for n in nets]
+        new = [airwires(b.net_points(n, ctx["pads"])) for n in nets]
+        change = self._crossings(new, rest) - self._crossings(old, rest)
         return dE + self.weight * CROSSING_CHARGE * change, (nets, new, change)
 
     def commit(self, b, cache):
         if cache:
             nets, new, change = cache
             for n, s in zip(nets, new):
-                self.segs[n] = s
+                self.nets[n] = s
             self.count += change
+
+    def _crossings(self, nets, rest):
+        """Crossing pairs that the nets `nets` have among themselves and with the nets `rest`."""
+        return self._work(crossings_among(nets)) + sum(self._work(crossing_pairs(s, rest)) for s in nets)
+
+    def _work(self, counted):
+        count, compared = counted
+        self.compared += compared
+        return count
 
 
 class Springs:
@@ -307,7 +276,7 @@ class WirePrices:
         self.cost = []
 
     def net_cost(self, b, n, override=None):
-        pts = [((override.get(i) if override else None) or b.padpos[i])[q] for i, q in b.nets[n][2]]
+        pts = b.net_points(n, override)
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
         c = self.grid.cell
         w, h = max(max(xs) - min(xs), c), max(max(ys) - min(ys), c)
@@ -324,7 +293,7 @@ class WirePrices:
         new = {}
         if not self.weight:
             return dE, new
-        for n in {n for i in moves for n in b.nets_of[i]}:
+        for n in ctx["nets"]:
             c = self.net_cost(b, n, ctx["pads"])
             new[n] = c
             dE += self.weight * (c - self.cost[n])

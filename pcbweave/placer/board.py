@@ -2,6 +2,7 @@
 
 Energy (all lengths in mm):
   E =   wirelength   sum over nets of weight x MST length of its pads (plane nets: 0)
+      + crossings    weight x a charge for each pair of airwires of two nets that cross (off unless set)
       + springs      sum over springs of weight x distance (a part held at the pin it serves)
       + bands        weight x half-perimeter of each group's box (off unless set)
       + separation   weight x intrusion of dirty-fragile pairs (off unless set)
@@ -96,7 +97,8 @@ class Board:
         self.prices = Prices(self)
         self.wire_prices = WirePrices(self)
         self.cross = Crossings(self)
-        self.terms = [self.wl, self.spr, self.bands, self.sep, self.prices, self.wire_prices, self.cross]   # summed in this order
+        # summed in this order
+        self.terms = [self.wl, self.spr, self.bands, self.sep, self.prices, self.wire_prices, self.cross]
         self.res = Reservations(self)
         levels = self.rules["group_levels"]
         self.bands.configure(self, 0.0, levels[0] if levels else "")
@@ -115,6 +117,7 @@ class Board:
     def set_crossings(self, weight):
         """The weight of the charge on crossing airwires (`terms.Crossings`; 0 = off, 1 = the measured charge)."""
         self.cross.weight = weight
+        self.cross.refresh(self)
 
     def set_separation(self, weight):
         self.sep.configure(self, weight, self.rules["separation"])
@@ -187,6 +190,12 @@ class Board:
         self.out = [0.0 if self.fixed[i] else self.ground_cost(i) for i in range(len(self.P))]
         self.res.refresh(self)
 
+    def net_points(self, n, pads=None):
+        """The pads of net n as points; pads: {part: its pads' positions} for parts tried somewhere else."""
+        if not pads:
+            return [self.padpos[i][q] for i, q in self.nets[n][2]]
+        return [(pads.get(i) or self.padpos[i])[q] for i, q in self.nets[n][2]]
+
     def net_length(self, n, override=None):
         return self.wl.net_length(self, n, override)
 
@@ -230,7 +239,10 @@ class Board:
         lam = self.lam
         newpads = {i: self.pads(i, *m) for i, m in moves.items()}
         newgrow = {i: self.grown(i, *m) for i, m in moves.items()}
-        ctx = {"pads": newpads, "boxes": {i: self.box(i, *m) for i, m in moves.items()}}
+        nets = set()
+        for i in moves:
+            nets.update(self.nets_of[i])
+        ctx = {"pads": newpads, "boxes": {i: self.box(i, *m) for i, m in moves.items()}, "nets": nets}
         dE = 0.0
         caches = []
         for t in self.terms:

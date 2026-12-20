@@ -116,6 +116,17 @@ def mst_edges(pts):
     return edges
 
 
+SIDE_EPS = 1e-9     # mm^2: a point this near a line (twice the triangle's area) is on it (floating point)
+
+
+def segments_cross(p, q, r, s):
+    """Whether the segments pq and rs cross at a point inside both (one that only touches the other does not)."""
+    def side(a, b, c):
+        v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        return (v > SIDE_EPS) - (v < -SIDE_EPS)
+    return side(p, q, r) * side(p, q, s) < 0 and side(r, s, p) * side(r, s, q) < 0
+
+
 def point_in_poly(x, y, poly):
     inside = False
     n = len(poly)
@@ -154,14 +165,3 @@ def hole_corridors(holes, outline, radius, between, to_edge):
         if d <= to_edge:
             caps.append([x, y, round(qx, 4), round(qy, 4), radius])
     return caps
-
-
-SIDE_EPS = 1e-9     # mm^2: a point this near a line (twice the triangle's area) is on it (floating point)
-
-
-def segments_cross(p, q, r, s):
-    """Whether the segments pq and rs cross at a point inside both (one that only touches the other does not)."""
-    def side(a, b, c):
-        v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-        return (v > SIDE_EPS) - (v < -SIDE_EPS)
-    return side(p, q, r) * side(p, q, s) < 0 and side(r, s, p) * side(r, s, q) < 0
