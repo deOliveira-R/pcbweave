@@ -331,18 +331,25 @@ of the variants is in the library.
   track for track in six orders; MOD-MPU9150 on 40 orders: 22 runs the same, 7 cheaper, 11 dearer (8 of them by
   under 1 mm), median 227.3 both, mean 222.8 against 224.0. The reference router and the core draw the same copper
   on nine runs of these two boards where both operations act.
-- **What is left**: a wire that is as wide as its class except near the pad it ends on (a neck of at most
-  `finish.widths.NECK_MAX_LENGTH`, which the finishing checks already allow). On f-91w it would give back little:
-  72% of the narrow track already lies within 2.5 mm of a pad of its net, 90% within 5 mm, because the wires are
-  short. Its worth is on boards with long wires, not measured, and for a wide net narrowed whole to let another by (the
-  supply net above). A width at every crossing is needed by 4 wires of 116.
+- **A neck, measured and not built**: a wire as wide as its class except within a reach of the pad it ends on (at
+  most `finish.widths.NECK_MAX_LENGTH`, which the finishing checks already allow). On the flow above, 90 orders of
+  f-91w and 40 of MOD-MPU9150 (the two boards with narrow wires): a wire still narrow, made wide where it lies,
+  fails within 1 mm of the copper it ends on in 56% and 63% of the cases, within 2.5 mm in 79% and 78%, within
+  5 mm in 97% and 90%. So the mechanism is there. The prize is not: of the narrow track (53 and 31 mm a run) 67%
+  and 72% lies within 2.5 mm of a pad of its net already, 95% and 91% within 5 mm, because the wires are short and
+  the pads many. A reach of 2.5 mm would give back a third at most, and only for the four wires in five it holds;
+  a reach of 5 mm next to nothing. The supply net is no exception (4 mm a run narrow, 60% of it within 2.5 mm of a
+  pad of its own; 16 of its 27 narrow wires fail within 2.5 mm). Against that stands a width at every crossing in
+  the room sums, the drawing, the checks and the copper, in both routers. Its worth is on a board with long narrow
+  wires, and the benchmark has none.
 
 ## Open, in the order it was meant to be done
 
 1. **The degeneration check for tees**: a permanent measurement that a board routed with tees is no worse than
    without, over several orders.
-2. **A neck**: a wire is narrow along its whole length; near the pad it ends on would do (the section on prices and
-   widths, with what it would give back).
+2. **A neck**, when a board with long narrow wires asks for it: a wire is narrow along its whole length, and near the
+   pad it ends on would do. Measured on the benchmark: a third of the narrow track at most (the section on prices
+   and widths).
 3. **A harder public benchmark set.**
 4. **A saved state of a run** as a library tool (the negotiation's whole state written at a named step, loaded and
    probed in seconds). The diagnoses above were made with throw-away scripts of this kind; only the trace and the
