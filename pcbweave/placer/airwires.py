@@ -6,7 +6,7 @@ from __future__ import annotations
 from .geometry import mst_edges, segments_cross
 
 
-def airwires(pts):
+def net_airwires(pts):
     """The airwires of a net with pads at `pts`: [(box, p, q)], box = (x0, y0, x1, y1) round the segment p-q. Pads
     on one spot have no airwire between them."""
     out = []

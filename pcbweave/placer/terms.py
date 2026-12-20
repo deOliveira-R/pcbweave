@@ -18,7 +18,7 @@ from __future__ import annotations
 import bisect
 import math
 
-from .airwires import airwires, crossing_pairs, crossings_among
+from .airwires import crossing_pairs, crossings_among, net_airwires
 from .geometry import box_gap, disc_box_area, mst_length, overlap
 
 
@@ -60,7 +60,7 @@ CROSSING_CHARGE = 2.0
 
 
 class Crossings:
-    """Pairs of airwires of two nets that cross (`airwires`): each pays weight x CROSSING_CHARGE. Weight 0 (the
+    """Pairs of airwires of two nets that cross (`airwires.py`): each pays weight x CROSSING_CHARGE. Weight 0 (the
     default): the term is off and does no work."""
     name = "crossings"
 
@@ -73,7 +73,7 @@ class Crossings:
     def refresh(self, b):
         self.nets, self.count = [], 0
         if self.weight:
-            self.nets = [airwires(b.net_points(n)) for n in range(len(b.nets))]
+            self.nets = [net_airwires(b.net_points(n)) for n in range(len(b.nets))]
             self.count = self._work(crossings_among(self.nets))
 
     def total(self, b):
@@ -85,7 +85,7 @@ class Crossings:
         nets = sorted(ctx["nets"])
         rest = [s for n, s in enumerate(self.nets) if n not in ctx["nets"]]
         old = [self.nets[n] for n in nets]
-        new = [airwires(b.net_points(n, ctx["pads"])) for n in nets]
+        new = [net_airwires(b.net_points(n, ctx["pads"])) for n in nets]
         change = self._crossings(new, rest) - self._crossings(old, rest)
         return dE + self.weight * CROSSING_CHARGE * change, (nets, new, change)
 

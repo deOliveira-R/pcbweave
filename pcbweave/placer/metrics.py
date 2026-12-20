@@ -5,7 +5,7 @@ import math
 import random
 from collections import defaultdict
 
-from .airwires import airwires as net_airwires, crossings_among
+from .airwires import crossings_among, net_airwires
 from .board import separated_gap
 
 

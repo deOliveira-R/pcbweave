@@ -66,6 +66,7 @@ your own pre-routing aids, Freerouting, measure).
 | **Stage** | a function on a board: spring guess, spreading, annealing, legalisation | `springs.py`, `anneal.py`, `legalize.py` |
 | **Recipe** | one run's settings: start, temperatures, which terms are on | `pipeline.py` |
 | **Study** | recipes (conditions) × seeds, with parameter sweeps, from a TOML file | `study.py`, [docs/study-format.md](../../docs/placer/study-format.md) |
+| **Airwire** | an edge of a net's minimum spanning tree over its pads; two of different nets that cross are a crossing | `airwires.py` |
 | **Metrics** | weighted airwire length, airwire crossings, group cohesion, separation, netlist clustering | `metrics.py` |
 
 ## The energy
@@ -80,6 +81,7 @@ All lengths in mm:
 | Separation | weight × (range − gap) for each dirty–fragile pair closer than the range | noisy circuits away from sensitive ones |
 | Prices | price weight × the congestion prices under each courtyard (optional `prices` grid per face) | stay off crowded regions |
 | Wire prices | wire price weight × the prices along each net's expected wire: its half perimeter × the mean price over its box (RUDY's estimate; optional `prices.wires` grid) | route around crowded regions |
+| Crossings | weight × 2 mm for each pair of airwires of two nets that cross (off unless the recipe's `crossings` is set; measured, not shown to route cheaper in general: [notes](../../docs/ROUTER_NOTES.md)) | wires that need not change layer |
 | Penalties | λ × (courtyard overlap + courtyard area on forbidden ground + on reserved sites) | legality; λ rises while annealing; reserved sites are optional discs per face, fixed or carried by a part, and boxes a part carries |
 
 Plane nets (e.g. GND on an inner plane) carry no airwire. A part with copper on both faces (exposed-pad vias, through-hole pins) has its other-face copper checked against that face's fixed parts.

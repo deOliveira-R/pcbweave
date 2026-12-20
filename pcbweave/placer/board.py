@@ -2,13 +2,13 @@
 
 Energy (all lengths in mm):
   E =   wirelength   sum over nets of weight x MST length of its pads (plane nets: 0)
-      + crossings    weight x a charge for each pair of airwires of two nets that cross (off unless set)
       + springs      sum over springs of weight x distance (a part held at the pin it serves)
       + bands        weight x half-perimeter of each group's box (off unless set)
       + separation   weight x intrusion of dirty-fragile pairs (off unless set)
       + prices       price_weight x the congestion prices under each free part's courtyard (off without `prices`)
       + wire prices  wire_price_weight x the congestion prices along each net's expected wire (off without
                      `prices.wires`)
+      + crossings    weight x a charge for each pair of airwires of two nets that cross (off unless set)
       + lam x (overlap between parts' courtyards, each grown by gap/2
                + courtyard area on forbidden ground
                + courtyard area on reserved sites)
