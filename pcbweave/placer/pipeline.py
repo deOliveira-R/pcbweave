@@ -12,6 +12,8 @@ Recipe keys (defaults in RECIPE):
   window      the first shift reach in mm (default a quarter of the board; a cool start wants ~2)
   temps, per_part, t_end_ratio, lam   the annealing schedule (see anneal.anneal)
   net_weight_island   the energy's airwire weight for nets inside one group (1 = off)
+  crossings   weight of the charge on crossing airwires in the annealing energy (0 = off, 1 = the measured charge:
+              terms.CROSSING_CHARGE mm of airwire a crossing)
 """
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ from .problem import net_weights
 from .springs import solve_springs, spread, spring_list
 
 RECIPE: dict = dict(start="springs", island=1.0, level=None, bands=0.0, separation=0.0, accept0=0.2, window=None,
-              temps=100, per_part=30, t_end_ratio=1e-3, lam=(1.0, 200.0), net_weight_island=1.0)
+              temps=100, per_part=30, t_end_ratio=1e-3, lam=(1.0, 200.0), net_weight_island=1.0, crossings=0.0)
 
 
 def recipe(**kw):
@@ -61,6 +63,9 @@ def run(prob, rec, seed=0):
         onto_ground(b)
     else:
         raise ValueError(f"start: {rec['start']!r}")
+    if rec["crossings"]:
+        b.set_crossings(rec["crossings"])
+        b.refresh()
     if rec["bands"]:
         b.set_bands(rec["bands"], rec["level"])
         b.refresh()

@@ -20,7 +20,7 @@ from __future__ import annotations
 from .geometry import box_gap, overlap
 from .ground import Ground
 from .problem import pad_labels
-from .terms import Bands, Prices, Reservations, Separation, Springs, WirePrices, Wirelength
+from .terms import Bands, Crossings, Prices, Reservations, Separation, Springs, WirePrices, Wirelength
 
 
 class Board:
@@ -95,7 +95,8 @@ class Board:
         self.sep = Separation(self)
         self.prices = Prices(self)
         self.wire_prices = WirePrices(self)
-        self.terms = [self.wl, self.spr, self.bands, self.sep, self.prices, self.wire_prices]   # summed in this order
+        self.cross = Crossings(self)
+        self.terms = [self.wl, self.spr, self.bands, self.sep, self.prices, self.wire_prices, self.cross]   # summed in this order
         self.res = Reservations(self)
         levels = self.rules["group_levels"]
         self.bands.configure(self, 0.0, levels[0] if levels else "")
@@ -110,6 +111,10 @@ class Board:
         levels = self.rules["group_levels"]
         self.bands.configure(self, weight, level or (levels[0] if levels else ""))
         self.bands.refresh(self)
+
+    def set_crossings(self, weight):
+        """The weight of the charge on crossing airwires (`terms.Crossings`; 0 = off, 1 = the measured charge)."""
+        self.cross.weight = weight
 
     def set_separation(self, weight):
         self.sep.configure(self, weight, self.rules["separation"])

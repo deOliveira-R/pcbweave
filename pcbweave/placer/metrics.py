@@ -20,31 +20,10 @@ def airwires(b):
     return segs
 
 
-def _cross(p, q, r, s):
-    def orient(a, b, c):
-        v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-        return (v > 1e-9) - (v < -1e-9)
-    return orient(p, q, r) * orient(p, q, s) < 0 and orient(r, s, p) * orient(r, s, q) < 0
-
-
 def crossings(b):
-    """Pairs of airwires of different nets that cross: each is a place where one of them must change layer."""
-    segs = airwires(b)
-    boxes = [(min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])) for p, q, _ in segs]
-    count = 0
-    for a in range(len(segs)):
-        pa, qa, na = segs[a]
-        ba = boxes[a]
-        for c in range(a + 1, len(segs)):
-            pc, qc, nc = segs[c]
-            if na == nc:
-                continue
-            bc = boxes[c]
-            if ba[2] < bc[0] or bc[2] < ba[0] or ba[3] < bc[1] or bc[3] < ba[1]:
-                continue
-            if _cross(pa, qa, pc, qc):
-                count += 1
-    return count
+    """Pairs of airwires of different nets that cross: each is a place where one of them must change layer (counted
+    as the energy counts them: `terms.Crossings`)."""
+    return b.cross.counted(b)
 
 
 def silhouette(b, level):

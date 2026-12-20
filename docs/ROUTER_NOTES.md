@@ -253,6 +253,26 @@ dearer its best way gets when every side that the ideals of other nets contest i
   noise of the orders on most boards. On the five boards where the routed difference is over twice its noise the
   charged picks are cheaper on all five (17 to 45 mm, 2 to 11%). The test that is left is the placer with the charge
   in what it minimises.
+- **The placer with that charge in what it minimises: not decided, and the reason is the annealer.** The energy can
+  now charge `terms.CROSSING_CHARGE` (2 mm) for each pair of crossing airwires (`crossings` in the recipe; off unless
+  asked, and then the placer places as before). The rule was written before routing: 19 boards, seeds 0-15 with and
+  without, every legal placement routed in three orders (1,743 routings), a board deciding if the difference of the
+  means over seeds is beyond twice its error; cheaper on two thirds of at least five deciding boards. Four decided:
+  cheaper on Brushless_ESC (23%), fancyboard (9%) and ottawa-badges (9%), dearer on data-manager (12%). Fewer than
+  five, so not decided. What was seen of the mechanism: crossings fall on every board (10 to 62%) and length rises
+  1 to 9% on most; the gain foretold from them (0.8 mm a mm of airwire, 2 mm a crossing, fitted on earlier routings)
+  has the sign of the measured one on 16 of 19; vias fall on 13; and length + 2 mm a crossing still ranks the
+  routed cost among the charged placements (Spearman 0.5 to 0.99 on 18 boards, as among the plain ones), so the count
+  is not gamed. Fewer placements end not whole (Brushless_ESC 1 against 4, mavbridge 1 against 5). Why it does not
+  decide: at its own objective the annealer's spread over seeds is 5 to 22% of the value, more than the charge moves
+  it on 12 boards, and on data-manager the charged run ends 11% *worse at its own objective*. A hotter start was
+  the guess (the starting temperature is set from the uphill moves, which the charge makes larger: 25 to 65% hotter)
+  and running at the plain temperature did not settle it (better on two boards, far worse on the largest). On the
+  large boards the annealed placement is also much longer than the spring start it began from (1,811 to about 2,800
+  mm on the 102-part board). The best three of 32 plain placements picked by the same charge route cheaper than the
+  mean charged placement on 17 of 19 boards: with this annealer, choosing among seeds gains more than steering one.
+  What is open is therefore the annealer (its spread, and what it loses from its start on large boards), before
+  its objective.
 - **A descent in which every wire may push its neighbours recovers 0.4%.** The descent's move lets only a wire with
   vias push. With every wire put in anew pushing whoever is in its way, the pushed put in again, and the remembered
   prices forgotten first (with them 13 moves of 10,601 are kept: the prices forbid the push), 99 of 1,306 moves that
