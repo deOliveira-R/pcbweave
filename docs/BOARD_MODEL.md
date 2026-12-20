@@ -86,6 +86,25 @@ made-up boards, and on the benchmark.
    push was kept for the first piece that came too near and not for the next (*mended*: 123 places fell to 12). On the
    second, 18 of 80 are cuts between two points further apart than the router looks, and 54 are not explained.
    With the mendings the 120 runs have 466 short places at a known cut and 1,374, in 39 of the runs, at none.
+   *How many are cuts not asked* is bounded, not settled. At each of those places the fullest straight cut between two
+   coppers was sought (their nearest points, corners or the middle of a wall, within 3 mm, crossing no other copper,
+   the drawn wires across it counted). With every drawn wire counted, 916 of the 1,374 are at a cut too full: a
+   ceiling, since a wire that ends on one of the cut's own coppers need not cross it and the routability theorem does
+   not count it. With every wire of the two coppers' nets left out (more than the theorem leaves out, so a floor; the
+   five boards that have 1,276 of the places): 296 at a cut too full, 239 of them from a corner to a wall (the sketch
+   asks that only inside one triangle; whether these are inside one was not checked) and 51 between two mesh points
+   where the sketch counts fewer wires than are drawn across. About 560 are at a cut that is too full only with the
+   wires of its own coppers' nets counted, about 250 have room in every cut either way, 164 have no wire across any
+   cut. The 560 suggest wires drawn out of their own copper on a side with no room, where the sketch names no side
+   (law 1); that is a guess until it is measured (does the short wire end on one of the cut's coppers, and how far
+   from that end is the short place). The other 410 are not explained.
+   What the sources state (Gao and others 1988, Dai, Kong and Sato 1991 and Dai, Dayan and Staepelaere 1991 read; Leiserson
+   and Maley 1985 and Maley 1990 only as others quote them): a layer can be routed if and only if every straight cut
+   between two features that see each other has room, a cut ending on a corner or inside a wall; crossings at a cut's
+   own ends do not count. No source says the sides of a triangulation are enough: the rubber-band router calls them a
+   good approximation, and Yu and Dai 1997 show the cuts that must be asked are in general not planar. The proofs are
+   for wires of one width and features that are points; unequal widths are asserted, not proved, and a terminal is
+   required to be as wide as its wire, which a fine pad is not.
 4. **Legal copper has room.** If D is legal, `follow(D)` is short on no cut. *Not true today* for every board: it held on
    264 layers of one project's boards, and 11 of 171 layers of another set are refused, for pieces drawn short or 2 to
    5 places too full (ROUTER_NOTES, open item 11). The 11, looked at one by one:

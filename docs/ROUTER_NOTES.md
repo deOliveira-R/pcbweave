@@ -197,6 +197,12 @@ part-routed board with locked copper. A saving that changes one wire is a change
 Measured at e2c0bf8. The *ideal* of a connection is its way sought alone on the empty board; its *regret* is how much
 dearer its best way gets when every side that the ideals of other nets contest is closed to it.
 
+- **Exact ties in the search are a fifth of the spread.** Nineteen boards, the order fixed, and only which of two
+  heap entries of exactly the same cost is taken first reshuffled, six shuffles: the spread of the cost is 0.8% in
+  the middle case against 3.7% over six orders, and the medians are the same. Six boards do not change at all; on
+  four the shuffles spread as much as the orders; on the two widest (17% and 11%) hardly at all. A defined tie-break would not shrink the
+  spread over orders, and nothing says which side of a tie is the good one. The order of a wire's end sides was not
+  shuffled. The best of six orders is 1.6% cheaper than the middle one over the nineteen boards.
 - **Which connection goes first is not the lever.** Nineteen boards in six seeds and f-91w in thirty, with the
   connections taken by most regret first, least regret first (the control) and shortest ideal first, against the plain
   shuffles. Sums of the nineteen median costs: 17125, 17169, 17133 against 17132. f-91w whole in 6, 6 and 8 of 30
@@ -245,9 +251,7 @@ dearer its best way gets when every side that the ideals of other nets contest i
   show only a large change (about 8).
 - **So there is room for all of it at the widths the ladder allows**: each whole board has 1 to 3 connections at
   0.15 mm. An earlier note here called it a real shortage in one pocket (two connections, one slot); the whole boards
-  refute that. Whether there is room with every connection at its class's width is not known. What fails in the other
-  orders is the negotiation: they narrow connections too and still leave one or two out. "No way found" is often
-  price and not geometry: the cost ceiling and the rip price are both unbounded memories.
+  refute that. What fails in the other orders is mostly a width, see the next section.
 - An experiment that widened a quarrel to its walls reached 83. Its own finding: a way that pushes a wire out still
   pays for that wire's room, so walls are never pushed at the dear price. That is a base-definition fix to try
   first.
@@ -255,12 +259,47 @@ dearer its best way gets when every side that the ideals of other nets contest i
   connections cycle for rounds (the trace shows states met again).
 - Closing puts the left-out connection in on a saved end state, and puts 0 of 1 in from bare. Not explained.
 
+## Prices and widths on the hard board (December 2026)
+
+Ninety orders of `kitspace_f-91w`, and the twenty boards in six. Experiments in throw-away copies of the core; none
+of the variants is in the library.
+
+- **Falling prices change nothing where nothing quarrels.** A remembered price that falls (by a step or by half) each
+  round its place is not too full: eighteen boards identical in cost, rips and searches in all six orders. On f-91w,
+  30 orders: 14, 14 and 9 whole against 11, within the noise.
+- **Offering a place again to those who wanted it, when its price falls, is worse**: 7 and 1 of 30 whole, with 1.5 and
+  2 times the rips. The former contenders start the quarrel again.
+- **With no remembered price at all** f-91w is whole in 61 of 90 against 34 (left out 43 against 93, 1.8 times the
+  rounds); the nineteen others lose 0.3% in the sum of median costs.
+- **Why, in the main pocket: a width.** Two thirds of what is left out is in one pocket: a chip with pads 0.4 mm apart,
+  whose two pad rows leave a channel 0.9 mm wide. `/INT1` at its class's 0.2 mm in that channel shuts out `/SCL` and
+  a 1.5 mm stub that have no other way (164 evictions of each other in 29 traced chains). In 180 runs none is whole
+  with `/INT1` at 0.2 mm. Without remembered prices more connections are left out when a settling ends, so more are
+  narrowed (4 a run in the middle case against 1), `/INT1` among them in 86 of 90 runs against 49. (Of the runs with
+  `/INT1` at 0.15 mm, 69% are whole with remembered prices and 71% without: observed, not an intervention.)
+- **Shown by intervention** (30 orders): `/INT1` started at 0.15 mm, what is left out in the pocket goes from 19 to 2
+  (whole 16 against 11, within the noise); `/SCL` started narrow instead, 8 whole. The other third (display segment
+  nets) is not diagnosed, and there no remembered price does something more: with `/INT1` narrow in both, 14 left out
+  against 23. Whole runs also have `/MAG_PWR` on a long way through vias in 90 of 95; why is not known.
+- **Not tested**: a price that falls to what the dearest contender would pay; the rip memory by itself; why 6 of 29
+  traced chains end with everything in (the run had stopped before).
+- **The narrowing rule narrows the wrong connection.** Only what is left out is narrowed, and that is the one shut
+  out, not the one in its way. The negotiation cannot mend it: a connection's width is not its to change.
+- **A rule that narrows whom the left-out connection would push or crowd** (asked with every memory forgotten: asked
+  on the board as negotiated, the prices answer "nobody") finds `/INT1` by itself: 57 of 90 whole, left out 41,
+  eighteen boards unchanged in every run. It is no better than no remembered prices and costs the same: 5 wires a
+  run narrowed along their whole length, up to 17, and one order whole before is not. Narrowing only whom it would
+  push: 18 of 30, the pocket back in 8. Not adopted.
+- **What that leaves**: narrow one candidate at a time and keep a narrowing only when it lets the left-out connection
+  in; or let a wire be narrow only where it has to be (a neck, which is what the pocket needs: `/INT1` is too wide
+  for 0.9 mm of its 8 mm). The second is a base definition (a wire has one width today) and also answers 15 below.
+
 ## Open, in the order it was meant to be done
 
 1. **The degeneration check for tees**: a permanent measurement that a board routed with tees is no worse than
    without, over several orders.
-2. **The price experiment**: do damped, two-way prices (a price falls when its place is no longer too full) shrink
-   the spread over orders? Criteria as ranges, six orders.
+2. **Whom to narrow, and where**: a wire in the way of a connection that is left out is never narrowed, and a wire
+   is narrow along its whole length (the section on prices and widths).
 3. **A harder public benchmark set.**
 4. **A saved state of a run** as a library tool (the negotiation's whole state written at a named step, loaded and
    probed in seconds). The diagnoses above were made with throw-away scripts of this kind; only the trace and the
@@ -268,9 +307,12 @@ dearer its best way gets when every side that the ideals of other nets contest i
 5. **A floating hub for stars** (the star's middle is the net's largest part until the board description names
    one); a branch that ends on a via of its own net; a declared chain order.
 6. **The descent cannot move a trunk with its branches.**
-7. **Connections that cycle** in the negotiation: what exact object should replace the remembered prices?
-8. **The lower bound** (above), and the source of the routability condition the cuts rest on, to be checked against
-   the literature.
+7. **Connections that cycle** in the negotiation: what exact object should replace the remembered prices? On f-91w
+   most cycling is the pocket above, a width and not a price; the display segment nets are the case left to trace.
+8. **The lower bound** (above). The routability condition was checked against its sources (BOARD_MODEL, law 3):
+   cuts too full that are not asked are between a fifth and two thirds of the short places no known cut explains,
+   and the difference is wires of the cut's own coppers. To measure next: whether those are wires leaving their own
+   copper on a side with no room.
 9. **Keep the router's copper**: `route` draws every unlocked track anew; `complete` keeps what stays legal. Which
    of the two finishes a campaign by default is undecided.
 10. **Portability**: the KiCad paths are macOS defaults with environment overrides; the technology folder is chosen
