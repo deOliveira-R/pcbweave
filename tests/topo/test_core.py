@@ -7,6 +7,7 @@ import pytest
 from pcbweave.geometry.items import Rules
 from pcbweave.schemas.technology import TREE_CHAIN, TREE_STAR
 from pcbweave.topo import core
+from pcbweave.topo.board import SURPLUS
 from pcbweave.topo.route import route
 from tests.topo.test_complete import board
 
@@ -28,6 +29,8 @@ EASY = (0, 9, 3, 2.0, 3.0, 17.0)            # one round, vias
 CLOSED_SIDES = (1, 16, 3, 2.0, 3.0, 17.0)   # cuts that are short and sides that are closed
 MANY_ROUNDS = (3, 6, 4, 1.0, 6.0, 11.0)     # several rounds with prices that rise, and short cuts
 NO_ROOM = (0, 20, 2, 1.0, 7.0, 13.0)        # connections that stay open
+IN_THE_WAY = (11, 12, 2, 1.0, 7.0, 11.0)    # a connection left out with another in its way, and one made wider again
+ENDS_NARROW = (1, 14, 2, 1.0, 7.0, 12.0)    # a connection that goes in only below its class's width
 
 
 def seen(w):
@@ -79,7 +82,7 @@ def most(steps, what):
     return max(sum(len(layer[what]) for layer in state["layers"]) for _, state in steps)
 
 
-@pytest.mark.parametrize("which", [EASY, CLOSED_SIDES, MANY_ROUNDS, NO_ROOM])
+@pytest.mark.parametrize("which", [EASY, CLOSED_SIDES, MANY_ROUNDS, NO_ROOM, IN_THE_WAY])
 def test_a_board_is_routed_the_same_step_by_step(which, monkeypatch):
     steps, done = same(crowded(*which), which[0], monkeypatch)
     # (the boards are what they are named for: a change of the router that makes them easy needs others here)
@@ -87,7 +90,11 @@ def test_a_board_is_routed_the_same_step_by_step(which, monkeypatch):
         assert most(steps, "cuts") and most(steps, "blocked")
     if which is MANY_ROUNDS:
         assert most(steps, "cuts") and most(steps, "history") and sum("round" in m for m, _ in steps) > 5
-    assert bool(done["open"]) == (which is NO_ROOM)
+    assert bool(done["open"]) == (which in (NO_ROOM, IN_THE_WAY))
+    if which is IN_THE_WAY:
+        said = []
+        route(crowded(*which), order=which[0], log=said.append)
+        assert any("and 1 in their way" in m for m in said) and any("made wider again" in m for m in said)
 
 
 @pytest.mark.parametrize("which", [CLOSED_SIDES, MANY_ROUNDS])
@@ -271,3 +278,34 @@ def test_a_line_is_held_against_the_standing_walls_once():
     searches, _, copies, pulled, asked = held[-1].work
     assert copies > 20              # a descent with many trials, each of them a drawing of the layers it changed
     assert asked <= pulled          # (a line is asked about again only if what may stand near it has changed)
+
+
+def test_a_connection_that_stays_narrow_is_named_in_the_notes():
+    done = route(crowded(*ENDS_NARROW), order=ENDS_NARROW[0])
+    lines = [n for notes in done["notes"].values() for n in notes if ": in at " in n]
+    narrow = {t["net"] for t in done["added"] if t["width"] < 0.2 - 1e-9}
+    assert narrow and {n.split("/")[0] for n in lines if "below its class's 0.20 mm" in n} == narrow
+
+
+TOO_WIDE = 3.0      # mm: a track no board of these tests has room for
+
+
+@pytest.mark.parametrize("switch", [core.OFF, None])
+def test_asking_who_is_in_the_way_and_a_widening_that_fails_leave_the_board_as_it_was(switch, monkeypatch):
+    if switch:
+        monkeypatch.setenv(core.SWITCH, switch)
+    else:
+        monkeypatch.delenv(core.SWITCH, raising=False)
+    held = []
+    route(crowded(*IN_THE_WAY), order=IN_THE_WAY[0], watch=lambda w, m: held.append(w))
+    w = held[-1]
+    before, legal = seen(w), w.legal(SURPLUS)
+    out = [c for c in w.connections if c not in w.wires]
+    assert out and any(w.in_the_way(c) for c in out)
+    assert seen(w) == before
+    for c in sorted(w.wires, key=w.rank):
+        was = w.connections[c]
+        w.connections[c] = (was[0], TOO_WIDE) + was[2:]
+        assert not w.widen(c, SURPLUS)
+        w.connections[c] = was
+    assert seen(w) == before and legal and w.legal(SURPLUS)

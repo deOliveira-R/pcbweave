@@ -312,25 +312,37 @@ of the variants is in the library.
   push: 18 of 30, the pocket back in 8. Not adopted.
 - **Where a narrowed wire has to be narrow: at its ends.** 116 wires end below their class's width in the 30
   baseline runs. Made as wide as their class where they lie, 25 break nothing; of the other 91, every place then too
-  full and every piece then drawn short is within 2.5 mm of an end of the wire's line (a pad or a via) for 81, within
-  5 mm for 87, and further for 4 (two display segment nets and a power net). The shortfalls are small, 0.02 mm in the
+  full and every piece then drawn short is within 2.5 mm of the copper the connection ends on (its pads) for 81, within
+  5 mm for 86, and further for 5 (display segment nets and a power net). The shortfalls are small, 0.02 mm in the
   middle case. `/INT1`: all 14 within 5 mm. (By the room of the sides alone it would fit at 97% of its crossings;
   an earlier note here said "0.9 mm of its 8 mm" unmeasured.) Judged piece by piece on the drawn copper two thirds
   of the narrow track cannot be widened, but there every neighbour stands at the least distance, so that says only
   that widening afterwards gains little.
 - **Asked again at their class's width on the finished board**, nobody pushed, 30 of those 116 go in legally (25
   of them ground wires), and 117 of the 267 the yield rule leaves narrow.
-- **What that leaves**: a wire that is as wide as its class except near the copper it ends on (a neck of at most
-  `finish.widths.NECK_MAX_LENGTH`, which the finishing checks already allow), with the yield rule to say who gets
-  one; and a step back up the ladder for what fits wider on the finished board. A width at every crossing is needed
-  by 4 wires of 116 here.
+- **Now in the router** (`route`, `Weave.in_the_way`, `Weave.widen`): whoever is in the way of a connection that is
+  left out is narrowed and sought again with it, and at the end every connection that is narrower than it started is
+  made wider where it lies, as wide as the board stays legal. f-91w on 90 orders: whole in 53 against 34 (26 orders
+  became whole, 7 stopped being so), left out 46 against 93, at worst 3 against 4. The cost: connections below their
+  class's width 5 a run against 4 in the median (9 without the widening), narrow track 46 mm a run against 32, and
+  5% more searches (800,708 against 772,104). By class: the 0.3 mm nets have 2.5 narrow connections a run against
+  3.1, but the supply net is narrow in 22 runs against 5 (4 to 40 mm of it); the 0.2 mm nets have 3.2 against 1.3.
+  A connection that ends below its class's width is named so in the notes of `route`. Eighteen boards the same
+  track for track in six orders; MOD-MPU9150 on 40 orders: 22 runs the same, 7 cheaper, 11 dearer (8 of them by
+  under 1 mm), median 227.3 both, mean 222.8 against 224.0. The reference router and the core draw the same copper
+  on nine runs of these two boards where both operations act.
+- **What is left**: a wire that is as wide as its class except near the pad it ends on (a neck of at most
+  `finish.widths.NECK_MAX_LENGTH`, which the finishing checks already allow). On f-91w it would give back little:
+  72% of the narrow track already lies within 2.5 mm of a pad of its net, 90% within 5 mm, because the wires are
+  short. Its worth is on boards with long wires, not measured, and for a wide net narrowed whole to let another by (the
+  supply net above). A width at every crossing is needed by 4 wires of 116.
 
 ## Open, in the order it was meant to be done
 
 1. **The degeneration check for tees**: a permanent measurement that a board routed with tees is no worse than
    without, over several orders.
-2. **Whom to narrow, and where**: a wire in the way of a connection that is left out is never narrowed, and a wire
-   is narrow along its whole length (the section on prices and widths).
+2. **A neck**: a wire is narrow along its whole length; near the pad it ends on would do (the section on prices and
+   widths, with what it would give back).
 3. **A harder public benchmark set.**
 4. **A saved state of a run** as a library tool (the negotiation's whole state written at a named step, loaded and
    probed in seconds). The diagnoses above were made with throw-away scripts of this kind; only the trace and the

@@ -465,6 +465,30 @@ impl Weave {
     pub fn bad(&mut self, slack: f64) -> Vec<Short> { let lines = self.lines(); self.shorts(&lines, slack) }
     pub fn over(&mut self) -> Vec<Over> { self.overfull() }
 
+    /// `Weave.in_the_way`.
+    pub fn in_the_way(&mut self, name: i32) -> Vec<i32> {
+        let (b, dear, rips, news) = (self.b.clone(), std::mem::take(&mut self.dear), self.rips, self.news.clone());
+        for l in &mut self.b.layers { l.present = PRESENT; l.history.clear(); l.rips.clear(); l.blocked.clear() }
+        let mut who: BTreeSet<i32> = self.place(name, true, true).into_iter().collect();
+        if self.is_in(name) {
+            let over = self.overfull();
+            for (li, o) in over.iter().enumerate() { for (p, _) in o { who.extend(self.takers(li, *p)) } }
+        }
+        who.remove(&name);
+        (self.b, self.dear, self.rips, self.news, self.kept) = (b, dear, rips, news, None);
+        who.into_iter().collect()
+    }
+    /// `Weave.widen`.
+    pub fn widen(&mut self, name: i32, slack: f64) -> bool {
+        let width = self.conns[name as usize].width;
+        let was: Vec<(usize, u32, f64)> = self.b.wires[name as usize].iter().map(|(li, wid)| (*li, *wid, self.b.layers[*li].wire(*wid).width)).collect();
+        for (li, wid, _) in &was { self.b.layers[*li].widen(*wid, width) }
+        self.kept = None;
+        if self.legal(slack) { return true }
+        for (li, wid, w) in &was { self.b.layers[*li].widen(*wid, *w) }
+        false
+    }
+
     pub fn close(&mut self, slack: f64) -> Vec<i32> {
         for l in &mut self.b.layers { l.present = PRESENT_MAX; l.rips.clear() }
         let mut got = vec![];

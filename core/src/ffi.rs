@@ -91,7 +91,7 @@ fn state(w: &Weave) -> Value {
 struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] names: Option<Vec<i32>>, #[serde(default)] widths: Vec<f64>, #[serde(default)] watch: bool }
 pub type Log = extern "C" fn(*const c_char);
 /// What is said across the border: raised with every change of it, here and in `topo/core.py` (`PROTOCOL`).
-pub const PROTOCOL: u32 = 5;
+pub const PROTOCOL: u32 = 6;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;
@@ -110,6 +110,8 @@ fn call(w: &mut Weave, c: Call, log: Log) -> Value {
         "legal" => json!(w.legal(c.slack)),
         "descend" => json!(w.descend(c.slack, c.names.as_deref())),
         "close" => json!(w.close(c.slack)),
+        "in_the_way" => json!(w.in_the_way(c.name)),
+        "widen" => json!(w.widen(c.name, c.slack)),
         "lines" => json!(w.lines()),
         x => panic!("no call {x}"),
     }

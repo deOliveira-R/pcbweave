@@ -561,6 +561,35 @@ class Weave:
             self.log("closing: %d of %d connections that were out put in" % (len(got), len(got) + len(self.out())))
         return got
 
+    def in_the_way(self, name):
+        """Whose room a connection that is out wants: it is put in through whatever is in its way, on the board as
+        it stands with the negotiation's prices forgotten (with them the answer is "nobody": they forbid every
+        push). Returns the connections it pushed out and the takers of the places then too full; the board and the
+        prices are left as they were."""
+        before, rips, news, dear = self._keep(), self.rips, set(self.news), self.dear
+        self.dear = {}
+        for sk in self.sketches:
+            sk.present, sk.history, sk.rip_history, sk.blocked = PRESENT, {}, {}, {}
+        who = set(self.place(name))
+        if name in self.wires:
+            who |= {c for li, sk in enumerate(self.sketches) for pl in sk.overfull() for c in self._takers(li, pl)}
+        self._restore(before)
+        self.rips, self.news, self.dear, self._board = rips, news, dear, None
+        return sorted(who - {name}, key=self.rank)
+
+    def widen(self, name, slack=0.0):
+        """Make a connection that is in as wide as `connections` now says, where it lies. It stays so if the board
+        is then legal; if not, its wires are as wide as they were. Returns whether it stays."""
+        was = [(li, wid, self.sketches[li].wires[wid].width) for li, wid in self.wires[name]]
+        for li, wid, _ in was:
+            self.sketches[li].widen(wid, self.connections[name][1])
+        self._board = None
+        if self.legal(slack):
+            return True
+        for li, wid, width in was:
+            self.sketches[li].widen(wid, width)
+        return False
+
     def settle(self, slack=0.0, rounds=DRAW_ROUNDS):
         """`negotiate`, then draw every layer and test the drawings, until they are legal copper or `rounds`
         pass: every connection drawn within BLOCK_REACH of a place where a drawing falls short pays BLOCK mm more

@@ -652,6 +652,7 @@ class Sketch:
         w.width = width
         for e in (w.path[0], w.path[-1]):
             self.outs[e][wid] = (w.net, width / 2.0)
+        self.stamp = next(_stamps)
 
     def _before(self, t, a, x, last):
         """Is crossing x before crossing `last` on side a of t, counted from corner a?"""

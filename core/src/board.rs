@@ -394,6 +394,15 @@ impl Layer {
 
     // ------------------------------------------------------------------------------------------ the order of wires
 
+    /// `Sketch.widen`.
+    pub fn widen(&mut self, wid: u32, width: f64) {
+        let w = Arc::make_mut(self.wires[wid as usize].as_mut().unwrap());
+        w.width = width;
+        for e in [w.path[0], *w.path.last().unwrap()] {
+            for o in self.outs.get_mut(&e).into_iter().flatten() { if o.0 == wid { o.2 = width / 2.0 } }
+        }
+        self.stamp = new_stamp();
+    }
     #[inline]
     pub fn wire(&self, w: u32) -> &Wire { self.wires[w as usize].as_ref().unwrap() }
     #[inline]

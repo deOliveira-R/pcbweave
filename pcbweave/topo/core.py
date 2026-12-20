@@ -29,7 +29,7 @@ NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sy
 # in the package where it was installed, in the source tree where it was built (`setup.py`; `cargo build --release`)
 PLACES = (pathlib.Path(__file__).resolve().parent / NAME, pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME)
 NONE = 2 ** 32 - 1              # the core's "no such point"
-PROTOCOL = 5                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
+PROTOCOL = 6                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
 FNV = (0xcbf29ce484222325, 0x100000001b3, 2 ** 64)      # FNV-1a, 64 bits: its offset basis, its prime, its size (as `core/build.rs`)
 _Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
 _lib = None
@@ -294,6 +294,12 @@ class Weave(weave.Weave):
 
     def close(self, slack=0.0):
         return [self._order[i] for i in self._change("close", slack=slack)]
+
+    def in_the_way(self, name):
+        return [self._order[i] for i in self._call("in_the_way", name=self._number[name])]
+
+    def widen(self, name, slack=0.0):
+        return self._change("widen", name=self._number[name], slack=slack)
 
 
 # ------------------------------------------------------------------------------------------------- where a via may stand

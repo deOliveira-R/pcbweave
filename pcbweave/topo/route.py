@@ -17,8 +17,10 @@ are.
 3. `Weave.settle`. A connection that is still short in a drawing, or stands in a place too full, when the
    negotiation ends is taken out: what is left is legal to the sketch. Whatever is then not in (an open
    connection, or a wire of the router's that came out) is sought again one step of the technology's width ladder
-   narrower at a time, down to the board's least track width. Then `Weave.descend`: the energy (mm of wire, and
-   VIA_COST a via) made smaller move by move.
+   narrower at a time, down to the board's least track width, and with it whoever is in its way
+   (`Weave.in_the_way`). Then `Weave.descend`: the energy (mm of wire, and VIA_COST a via) made smaller move by
+   move. Then every connection that is narrower than it started is made as wide again, where it lies, as the board
+   stays legal (`Weave.widen`); one that stays below its class's width is named so in the notes.
 4. The copper: every wire as the sketch draws it (the router's tracks are all drawn anew), the planted vias as
    vias of the board.
 """
@@ -158,6 +160,7 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
         if fits < width:
             conns[c] = (net, fits, clearance, src, dst)
             notes.setdefault(opens[c], []).append("%s: sought at %.2f mm (no wider wire leaves its copper)" % (c, fits))
+    widest = {c: conns[c][1] for c in opens}        # (as wide as each connection starts: what it gets back if it fits)
     if log and any(conns[c][1] < R.track_width(opens[c]) for c in opens):
         log("%d connections start narrower than their class: no wider wire leaves their copper"
             % sum(conns[c][1] < R.track_width(opens[c]) for c in opens))
@@ -221,10 +224,18 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
         thin = [c for c in out if conns[c][1] > width]
         if not thin and width > least:
             continue
-        for c in thin:
+        # and with it whoever is in its way: the one that is left out is the one shut out, and a narrower wire of
+        # its own does not open a way that another connection's wide wire shuts (measured: ROUTER_NOTES, prices and
+        # widths). They are taken out and sought again as narrow; `widen` below gives back what fits wider.
+        give = [c for c in sorted({c for name in out for c in w.in_the_way(name)}, key=w.rank)
+                if c in opens and c not in out and conns[c][1] > width]
+        for c in give:
+            w.take_out(c)
+        for c in thin + give:
             conns[c] = (conns[c][0], width) + conns[c][2:]
         if log:
-            log("%d connections sought again, %d of them at %.2f mm" % (len(out), len(thin), width))
+            log("%d connections sought again, %d of them at %.2f mm, and %d in their way"
+                % (len(out), len(thin), width, len(give)))
         settle()
     if w.legal(board.SURPLUS):          # (with what was not legal taken out, where anything was)
         w.descend(board.SURPLUS, news=w.news)   # (a router's wire with nothing new near it stays as it is)
@@ -235,6 +246,20 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
             if not closed:
                 break
             w.descend(board.SURPLUS, news=closed)
+    # a connection that ended narrower than it started is made wider where it lies, as wide as the board then
+    # stays legal: it was narrowed to find a way, or to let another in, and the room it lacked may be there now
+    if w.legal(board.SURPLUS):
+        back = 0
+        for c in sorted((c for c in opens if c in w.wires and conns[c][1] < widest[c]), key=w.rank):
+            was = conns[c]
+            for width in width_ladder(widest[c], was[1]):
+                conns[c] = (was[0], width) + was[2:]
+                if w.widen(c, board.SURPLUS):
+                    back += 1
+                    break
+                conns[c] = was
+        if log and back:
+            log("%d connections made wider again where they lie" % back)
     tracks = [t for t in snapshot["tracks"] if t["locked"]]
     for name, sk in zip(names, sketches):
         for wid, line in draw(sk)[0].items():
@@ -246,7 +271,8 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
     for c, net in opens.items():
         if c in w.wires:
             closed[net] = closed.get(net, 0) + 1
-            notes.setdefault(net, []).append("%s: in at %.2f mm, %s" % (c, conns[c][1], ", ".join(
+            below = " (below its class's %.2f mm)" % R.track_width(net) if conns[c][1] < R.track_width(net) else ""
+            notes.setdefault(net, []).append("%s: in at %.2f mm%s, %s" % (c, conns[c][1], below, ", ".join(
                 ["%s" % names[li] for li, _ in w.wires[c]] + ["via (%.2f, %.2f)" % p for p in w.vias.get(c, [])])))
         else:
             notes.setdefault(net, []).append("%s: no way found" % c)
