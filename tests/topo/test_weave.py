@@ -1,4 +1,5 @@
 """All the connections of a small board negotiated together through two layers."""
+import math
 import random
 
 import pytest
@@ -8,7 +9,7 @@ from pcbweave.topo import remesh
 from pcbweave.topo.check import shortfalls
 from pcbweave.topo.draw import draw
 from pcbweave.topo.layer import Layer, Obstacle
-from pcbweave.topo.sketch import CENTRE, Sketch, key
+from pcbweave.topo.sketch import CENTRE, Sketch, key, search
 from pcbweave.topo.sketch import VIA as A_VIA
 from pcbweave.topo.weave import Drill, Weave
 
@@ -270,6 +271,29 @@ def test_a_via_gives_way_to_a_wire_that_has_no_other_way():
     assert not failed and not over and vias == {"X": [FAR, UP]}
     assert len(said) > 1                        # (it took a round: the via was in the gap first)
     legal(sketches)
+
+
+@pytest.mark.parametrize("seed", [14, 25, 28, 71, 76, 82, 98])
+def test_a_via_never_shuts_a_wire_in(seed):
+    # A has a way on the board without vias; with other nets' vias at random places it still has one, through a via at
+    # the price of taking it out or past it where there is no room for both. (Beside a via there was "no room even
+    # alone", as between two coppers that stay: no price bought a way out of a pad with a via at its door)
+    rng = random.Random(seed)
+    spots = [(x + 0.5 + 0.1 * rng.random(), y + 0.5 + 0.1 * rng.random()) for x in range(9) for y in range(9)]
+    rng.shuffle(spots)
+    pads = spots[:34]
+    sk = Sketch(Layer([pad(*s, "A" if i < 2 else "P%d" % i) for i, s in enumerate(pads)], BOARD, edge_clearance=C))
+    ask = ([sk], "A", W, C, [(0, 0)], [(0, 1)])
+    assert search(*ask) is not None
+    stand, soft = [], {}
+    for _ in range(300):
+        p = (0.6 + 8.8 * rng.random(), 0.6 + 8.8 * rng.random())
+        if all(max(abs(p[0] - x), abs(p[1] - y)) > 0.3 + VIA + C for x, y in pads) \
+                and all(math.dist(p, q) > 2 * VIA + C for q in stand):
+            stand.append(p)
+            planted = remesh.plant(sk, via(p, "V%d" % len(stand)), (CENTRE, 0))
+            soft[planted[0]] = "V%d" % len(stand)
+    assert search(*ask, soft=[soft]) is not None
 
 
 WIDER = 0.3                  # mm more of a gap: a via and a wire beside it still do not fit, by less than a wire

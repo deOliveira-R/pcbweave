@@ -708,6 +708,8 @@ impl Layer {
         }
         out
     }
+    /// Is a place between these points one between copper that does not move (`sketch._search`'s `fixed`)?
+    pub fn fixed(&self, points: &[u32]) -> bool { self.names.is_empty() || !points.iter().any(|p| self.names.contains_key(p)) }
     /// The wires that take room at a place (`Sketch.at`).
     pub fn at(&self, p: Place) -> Vec<u32> {
         match p {

@@ -861,6 +861,11 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
         # still grow dearer than any other way there is, a rip of a wire often ripped among them)
         return sk.present * math.ceil(short / pitch - ROOM_EPS) * (1.0 + sk.history.get(sk.named(place), 0.0))
 
+    def fixed(sk, points):
+        """Is a place between these mesh points one between copper that does not move? Where a way has no room even
+        alone there, no price buys any. A planted via moves: the place is too full, and its connection a taker."""
+        return not any(p in sk.names for p in points)
+
     def regions(li, t):
         bands = bands_of(li, t)
         return [(c, k) for c in range(3) for k in range(len(bands[c]))] + [(CENTRE, 0)]
@@ -950,7 +955,7 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
             if came is None or hands[came] == hands[e]:
                 continue
             short = min(sk.cut_short(u, v, ws[:k] + [probe] + ws[k:]) for k in range(len(ws) + 1))
-            if short > ROOM_EPS and sk.cut_short(u, v, [probe]) > ROOM_EPS:
+            if short > ROOM_EPS and fixed(sk, (u, v)) and sk.cut_short(u, v, [probe]) > ROOM_EPS:
                 return None
             total += price(sk, ("cut", (u, v)), short)
         return total
@@ -1123,7 +1128,7 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
                 c = {(0, 1): 1, (1, 2): 2, (0, 2): 0}[(min(entry, x), max(entry, x))]
                 kband = region[1] if region[0] == c else len(bands[c])
                 short = 0.0 if key(t[(c + 1) % 3], t[(c + 2) % 3]) not in M.constrained else sk.corner_short(t, c, bands[c][:kband] + [probe] + bands[c][kband:])
-                if short > ROOM_EPS and sk.corner_short(t, c, [probe], exits=False) > ROOM_EPS:
+                if short > ROOM_EPS and fixed(sk, t) and sk.corner_short(t, c, [probe], exits=False) > ROOM_EPS:
                     continue                                # (no room for it even alone, between the copper that
                                                             # does not move: no price buys that)
                 cost += price(sk, ("corner", t, c), short)
@@ -1150,7 +1155,7 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
                 else:
                     before = crossed(state, li, e) if (li, e) in watch else []
                     short = sk.side_short(e, _both(sk.cross.get(e, ()), probe, before + [stored]))
-                    if short > ROOM_EPS and sk.side_short(e, [probe]) > ROOM_EPS:
+                    if short > ROOM_EPS and fixed(sk, e) and sk.side_short(e, [probe]) > ROOM_EPS:
                         continue                            # (as at a corner: not a place too full, no place)
                     cost += price(sk, ("side", e), short)
                 if L.is_free(t2) and not inside and not (must_drill and not drilled_yet):

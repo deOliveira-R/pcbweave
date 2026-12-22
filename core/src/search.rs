@@ -215,7 +215,8 @@ impl<'a> Run<'a> {
                 ws.insert(k, self.probe);
                 short = short.min(sk.cut_short(cut.uv.0, cut.uv.1, &ws));
             }
-            if short > ROOM_EPS && sk.cut_short(cut.uv.0, cut.uv.1, &[self.probe]) > ROOM_EPS { return None }
+            let ends = if let Far::Point(v) = cut.uv.1 { [cut.uv.0, v] } else { [cut.uv.0; 2] };
+            if short > ROOM_EPS && sk.fixed(&ends) && sk.cut_short(cut.uv.0, cut.uv.1, &[self.probe]) > ROOM_EPS { return None }
             total += sk.price(self.pitch, short, || sk.cut_name(cut.uv.0, cut.uv.1));
         }
         Some(total)
@@ -376,7 +377,7 @@ fn once(p: &Ask, watch: &FxHashSet<(usize, u32)>, pops: &mut u64) -> Option<Foun
                             short = sk.corner_short(t, c, &ws, true, None);
                             r.scratch = ws;
                         }
-                        if short > ROOM_EPS && sk.corner_short(t, c, &[probe], false, None) > ROOM_EPS { continue }
+                        if short > ROOM_EPS && sk.fixed(&sk.tris[t as usize]) && sk.corner_short(t, c, &[probe], false, None) > ROOM_EPS { continue }
                         cost += sk.price(r.pitch, short, || sk.corner_name(t, c));
                     }
                     if !inside && r.cuts_in[li].contains_key(&t) { match r.cut_price(li, s, &[], t, e) { Some(m) => cost += m, None => continue } }
@@ -401,7 +402,8 @@ fn once(p: &Ask, watch: &FxHashSet<(usize, u32)>, pops: &mut u64) -> Option<Foun
                             let ws = r.both(li, e, &mut slots);
                             let short = sk.side_short(e, &ws);
                             r.scratch = ws;
-                            if short > ROOM_EPS && sk.side_short(e, &[probe]) > ROOM_EPS { continue }
+                            let (a, b) = sk.edges[e as usize];
+                            if short > ROOM_EPS && sk.fixed(&[a, b]) && sk.side_short(e, &[probe]) > ROOM_EPS { continue }
                             cost += sk.price(r.pitch, short, || sk.side_name(e));
                         }
                         if open2 && !inside && !r.trunks[li].is_empty() {
