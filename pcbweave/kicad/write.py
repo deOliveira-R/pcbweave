@@ -48,6 +48,8 @@ VIA_KIND = {"through": pcbnew.VIATYPE_THROUGH, "blind": pcbnew.VIATYPE_BLIND, "b
 
 
 def nm(v):
+    """mm to KiCad's unit, rounded. (pcbnew.FromMM cuts instead: 0.19999999999999998, which is how a project file
+    may write 0.2, becomes 199999, and KiCad then finds the track thinner than the board allows.)"""
     return int(round(v * NM_PER_MM))
 
 

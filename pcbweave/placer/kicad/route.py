@@ -16,7 +16,8 @@ import sys
 
 import pcbnew
 
-MM = pcbnew.FromMM
+from pcbweave.kicad.write import pt
+
 FREEROUTING_JAR = pathlib.Path.home() / ".kicad-mcp" / "freerouting.jar"
 JAVA_IMAGE = "eclipse-temurin:25-jre"
 
@@ -44,7 +45,7 @@ def apply_placement(path, placement, aids=None):
         if placement and ref in placement:
             x, y, rot = placement[ref]
             f.SetOrientationDegrees(rot)
-            f.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+            f.SetPosition(pt((x, y)))
     if aids:
         aids(b)
     pcbnew.ZONE_FILLER(b).Fill(b.Zones())

@@ -14,7 +14,7 @@ if __package__ in (None, ""):
 
 import pcbnew  # noqa: E402
 
-from pcbweave.kicad.write import copy_project  # noqa: E402
+from pcbweave.kicad.write import copy_project, nm, pt  # noqa: E402
 
 src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 with open(sys.argv[3]) as f:
@@ -23,23 +23,22 @@ if dst.exists():
     sys.exit("%s exists" % dst)
 copy_project(src, dst)
 board = pcbnew.LoadBoard(str(src))
-point = lambda p: pcbnew.VECTOR2I(pcbnew.FromMM(p[0]), pcbnew.FromMM(p[1]))
 for t in doc["tracks"]:
     track = pcbnew.PCB_TRACK(board)
-    track.SetStart(point(t["start"]))
-    track.SetEnd(point(t["end"]))
-    track.SetWidth(pcbnew.FromMM(t["width"]))
+    track.SetStart(pt(t["start"]))
+    track.SetEnd(pt(t["end"]))
+    track.SetWidth(nm(t["width"]))
     track.SetLayer(board.GetLayerID(t["layer"]))
     track.SetNet(board.FindNet(t["net"]))
     board.Add(track)
 for v in doc["vias"]:
     via = pcbnew.PCB_VIA(board)
-    via.SetPosition(point(v["at"]))
+    via.SetPosition(pt(v["at"]))
     if hasattr(pcbnew.PCB_VIA, "GetFrontWidth"):         # KiCad 9 and later: a width per layer
-        via.SetWidth(pcbnew.F_Cu, pcbnew.FromMM(v["diameter"]))
+        via.SetWidth(pcbnew.F_Cu, nm(v["diameter"]))
     else:
-        via.SetWidth(pcbnew.FromMM(v["diameter"]))
-    via.SetDrill(pcbnew.FromMM(v["drill"]))
+        via.SetWidth(nm(v["diameter"]))
+    via.SetDrill(nm(v["drill"]))
     via.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
     via.SetNet(board.FindNet(v["net"]))
     board.Add(via)
