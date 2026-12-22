@@ -30,6 +30,7 @@ CLOSED_SIDES = (1, 16, 3, 2.0, 3.0, 17.0)   # cuts that are short and sides that
 MANY_ROUNDS = (3, 6, 4, 1.0, 6.0, 11.0)     # several rounds with prices that rise, and short cuts
 NO_ROOM = (0, 20, 2, 1.0, 7.0, 13.0)        # connections that stay open
 IN_THE_WAY = (11, 12, 2, 1.0, 7.0, 11.0)    # a connection left out with another in its way, and one made wider again
+WALLS = (6, 10, 3, 1.3, 1.5, 9.0)           # cuts from a pad to the inside of a wall
 ENDS_NARROW = (1, 14, 2, 1.0, 7.0, 12.0)    # a connection that goes in only below its class's width
 
 
@@ -82,12 +83,14 @@ def most(steps, what):
     return max(sum(len(layer[what]) for layer in state["layers"]) for _, state in steps)
 
 
-@pytest.mark.parametrize("which", [EASY, CLOSED_SIDES, MANY_ROUNDS, NO_ROOM, IN_THE_WAY])
+@pytest.mark.parametrize("which", [EASY, CLOSED_SIDES, MANY_ROUNDS, NO_ROOM, IN_THE_WAY, WALLS])
 def test_a_board_is_routed_the_same_step_by_step(which, monkeypatch):
     steps, done = same(crowded(*which), which[0], monkeypatch)
     # (the boards are what they are named for: a change of the router that makes them easy needs others here)
     if which is CLOSED_SIDES:
         assert most(steps, "cuts") and most(steps, "blocked")
+    if which is WALLS:
+        assert any(isinstance(far, tuple) for _, state in steps for layer in state["layers"] for _, far in layer["cuts"])
     if which is MANY_ROUNDS:
         assert most(steps, "cuts") and most(steps, "history") and sum("round" in m for m, _ in steps) > 5
     assert bool(done["open"]) == (which in (NO_ROOM, IN_THE_WAY))

@@ -1,6 +1,6 @@
 //! `Sketch.search`: the cheapest way to join copper to copper through the layers (what it does and why is told at
 //! `_search` in topo/sketch.py).
-use crate::board::{Bands, Between, CENTRE, E, Layer, NONE, Named, Name, ROOM_EPS, Region, W, X, beside, need, pair, shared, site_name};
+use crate::board::{Bands, Between, CENTRE, Far, Layer, NONE, Named, Name, ROOM_EPS, Region, W, X, beside, need, pair, shared, site_name};
 use crate::num::{P, Sum, dist, hypot, max};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::BinaryHeap;
@@ -72,7 +72,7 @@ impl PartialOrd for Item { fn partial_cmp(&self, o: &Self) -> Option<std::cmp::O
 impl Ord for Item { fn cmp(&self, o: &Self) -> std::cmp::Ordering { o.0.total_cmp(&self.0).then(o.1.cmp(&self.1)) } }
 
 type Beyond = Vec<(u32, Between)>;
-struct Cut { uv: E, hands: FxHashMap<u32, u8>, ws: Vec<W> }
+struct Cut { uv: (u32, Far), hands: FxHashMap<u32, u8>, ws: Vec<W> }
 struct Run<'a> {
     p: &'a Ask<'a>, probe: W, pitch: f64, goal: Vec<Vec<bool>>, bands: Vec<Vec<Option<Rc<Bands>>>>,
     beyond: FxHashMap<(usize, u32), Rc<Beyond>>, squeezes: FxHashMap<(usize, u32, (u8, u32)), f64>, stood: FxHashMap<(usize, u32), ((u8, u32), f64)>,
@@ -195,13 +195,14 @@ impl<'a> Run<'a> {
         let ahead = hypot((b.0 - pt.0).max(0.0).max(pt.0 - b.2), (b.1 - pt.1).max(0.0).max(pt.1 - b.3));
         self.heap.push(Item(cost + ahead, self.n, i, cost));
     }
-    fn cut_price(&self, li: usize, state: u32, t: u32, e: u32) -> Option<f64> {
+    fn cut_price(&self, li: usize, state: u32, gone: &[u32], t: u32, e: u32) -> Option<f64> {
         let sk = &self.p.layers[li];
         let mut total = 0.0;
         for c in self.cuts_in[li].get(&t).map_or(&[][..], |v| v) {
             let cut = &self.cuts[li][*c];
             let Some(out) = cut.hands.get(&e) else { continue };
-            let (mut s, mut came) = (state, None);
+            let mut came = gone.iter().rev().find_map(|g| cut.hands.get(g));
+            let mut s = if came.is_none() { state } else { NONE };
             while s != NONE && let St::In { li: l, t, entry: Some(x), .. } = self.recs[s as usize].st && l == li {
                 came = cut.hands.get(&sk.te[t as usize][x as usize]);
                 if came.is_some() { break }
@@ -219,10 +220,10 @@ impl<'a> Run<'a> {
         }
         Some(total)
     }
-    fn joined(&self, li: usize, e: u32, stored: u32, t2: u32) -> Vec<(Vec<u32>, f64)> {
+    fn joined(&self, li: usize, state: u32, e: u32, stored: u32, t2: u32) -> Vec<(Vec<u32>, f64)> {
         let sk = &self.p.layers[li];
         let (ws, mut out) = (&sk.cross[e as usize], vec![]);
-        for at in [stored as i64 - 1, stored as i64] {
+        'at: for at in [stored as i64 - 1, stored as i64] {
             if at < 0 || at >= ws.len() as i64 { continue }
             let (wid, idx) = ws[at as usize];
             let Some((first, last)) = self.trunks[li].get(&wid) else { continue };
@@ -232,8 +233,15 @@ impl<'a> Run<'a> {
             } else if *first && idx > 0 && s2.contains(&path[idx - 1]) {
                 (path[..idx].iter().rev().copied().collect(), (0..idx as u32).rev().collect())
             } else { continue };
-            let mut more = 0.0;
-            for (e2, i2) in tail[..tail.len() - 1].iter().zip(&ids) {
+            let (mut more, mut gone) = (0.0, vec![e]);
+            for (e2, i2) in tail.iter().zip(&ids) {
+                if !self.cuts_in[li].is_empty() {
+                    let t = sk.triangle(gone[gone.len() - 1], *e2).unwrap();
+                    let Some(past) = self.cut_price(li, state, &gone, t, *e2) else { continue 'at };
+                    more += past;
+                }
+                gone.push(*e2);
+                if *e2 == tail[tail.len() - 1] { continue }
                 let on = &sk.cross[*e2 as usize];
                 let k = on.iter().position(|x| *x == (wid, *i2)).unwrap();
                 let mut v: Vec<W> = on.iter().map(|x| sk.w(*x)).collect();
@@ -371,7 +379,7 @@ fn once(p: &Ask, watch: &FxHashSet<(usize, u32)>, pops: &mut u64) -> Option<Foun
                         if short > ROOM_EPS && sk.corner_short(t, c, &[probe], false, None) > ROOM_EPS { continue }
                         cost += sk.price(r.pitch, short, || sk.corner_name(t, c));
                     }
-                    if !inside && r.cuts_in[li].contains_key(&t) { match r.cut_price(li, s, t, e) { Some(m) => cost += m, None => continue } }
+                    if !inside && r.cuts_in[li].contains_key(&t) { match r.cut_price(li, s, &[], t, e) { Some(m) => cost += m, None => continue } }
                     if ends_here {
                         cost += r.exit_price(li, e, stored);
                     } else {
@@ -397,7 +405,7 @@ fn once(p: &Ask, watch: &FxHashSet<(usize, u32)>, pops: &mut u64) -> Option<Foun
                             cost += sk.price(r.pitch, short, || sk.side_name(e));
                         }
                         if open2 && !inside && !r.trunks[li].is_empty() {
-                            for (tail, more) in r.joined(li, e, stored, t2) {
+                            for (tail, more) in r.joined(li, s, e, stored, t2) {
                                 let id = r.tails.iter().position(|y| *y == tail).unwrap_or_else(|| { r.tails.push(tail); r.tails.len() - 1 }) as u32;
                                 r.reach(St::End { li, e, stored, tail: id }, cost + more, s, Some((e, stored)), push, pt);
                             }

@@ -298,8 +298,10 @@ class Weave:
         return out
 
     def _cuts(self, li, at):
-        """The straight cuts too full near a place where a drawing fell short: between two mesh points of different
-        coppers, both within CUT_REACH of the place, that no mesh side joins (`Sketch.strip`)."""
+        """The straight cuts too full near a place where a drawing fell short (`Sketch.cuts`): between two mesh points
+        of different coppers, both within CUT_REACH of the place; where there is none, from such a point to the
+        inside of a wall that comes as near (a wall of copper that stays: a planted via's sides are short, and its
+        points say as much)."""
         sk = self.sketches[li]
         M, L = sk.mesh, sk.layer
         seen, front = set(), list(M.locate(remesh._nm(at)))
@@ -310,8 +312,12 @@ class Weave:
             seen.add(i)
             front += M.around(i)
         pts = sorted(i for i in seen if L.owners[i])
-        return [(u, v) for k, u in enumerate(pts) for v in pts[k + 1:]
-                if not set(L.owners[u]) & set(L.owners[v]) and sk.cut_short(u, v) > ROOM_EPS]
+        full = lambda u, v, *ends: not set(L.owners[u]) & set.intersection(*(set(L.owners[x]) for x in ends)) \
+            and sk.cut_short(u, v) > ROOM_EPS
+        walls = lambda: sorted(e for e in M.constrained if not (e[0] in sk.names or e[1] in sk.names)
+                               and point_segment(at, L.xy[e[0]], L.xy[e[1]]) <= CUT_REACH)
+        return [(u, v) for k, u in enumerate(pts) for v in pts[k + 1:] if full(u, v, v)] \
+            or [(u, e) for e in walls() for u in pts if full(u, e, *e)]
 
     def negotiate(self, rounds=MAX_ROUNDS):
         """Rounds of putting in what is out and taking out what is too full, until every connection is in and no

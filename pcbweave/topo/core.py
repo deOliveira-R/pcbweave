@@ -29,7 +29,7 @@ NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sy
 # in the package where it was installed, in the source tree where it was built (`setup.py`; `cargo build --release`)
 PLACES = (pathlib.Path(__file__).resolve().parent / NAME, pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME)
 NONE = 2 ** 32 - 1              # the core's "no such point"
-PROTOCOL = 6                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
+PROTOCOL = 7                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
 FNV = (0xcbf29ce484222325, 0x100000001b3, 2 ** 64)      # FNV-1a, 64 bits: its offset basis, its prime, its size (as `core/build.rs`)
 _Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
 _lib = None
@@ -123,7 +123,7 @@ def _layer(sk, nets, conns):
 
 
 def _point(n):
-    return n if isinstance(n, int) else VIA if n == "any" else via_name(n)
+    return n if isinstance(n, int) else VIA if n == "any" else tuple(n["wall"]) if isinstance(n, dict) else via_name(n)
 
 
 def _pair(*names):
@@ -138,8 +138,14 @@ def _named(kind, a, b, c):
     return (kind, (a, b) if kind == "side" and isinstance(a, int) and isinstance(b, int) else _pair(a, b))
 
 
+def _cut(at):
+    """A straight cut (`Sketch.cuts`): its far end is a point, or a wall as a pair of points."""
+    u, v = at
+    return u, v if isinstance(v, int) else tuple(v)
+
+
 def _places(over):
-    return {(kind, tuple(at)) if c is None else (kind, tuple(at), c): mm for kind, at, c, mm in over}
+    return {(kind, _cut(at) if kind == "cut" else tuple(at)) if c is None else (kind, tuple(at), c): mm for kind, at, c, mm in over}
 
 
 class Weave(weave.Weave):
@@ -263,7 +269,7 @@ class Weave(weave.Weave):
         if "rips" in s:
             sk.rip_history = {conn(c): n for c, n in s["rips"]}
         if "cuts" in s:
-            sk.cuts = {tuple(e): (a, b) for e, a, b in s["cuts"]}
+            sk.cuts = {_cut(e): (a, b) for e, a, b in s["cuts"]}
         sk.stamp = next(_stamps)
 
     # ------------------------------------------------------------------------------------------ what a Weave does

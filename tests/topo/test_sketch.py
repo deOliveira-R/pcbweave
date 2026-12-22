@@ -1,10 +1,11 @@
 """The sketch on small made-up layers whose answers are known."""
+import math
 import random
 
 import pytest
 
 from pcbweave.topo.layer import Layer, Obstacle
-from pcbweave.topo.sketch import Sketch, Wire, route_all
+from pcbweave.topo.sketch import ROOM_EPS, Sketch, Wire, route_all, search
 
 W, C = 0.2, 0.2              # track width and clearance of every test net (mm)
 BOARD = [(0, 0), (10, 0), (10, 10), (0, 10)]
@@ -179,6 +180,59 @@ def test_the_wires_across_a_straight_cut_no_mesh_side_joins_are_the_wires_drawn_
     assert nets in (["A", "B", "C"], ["C", "B", "A"])
     fat = Wire(-1, "F", None, L.length(u, v), C, [])
     assert sk.cut_short(u, v, [fat]) == pytest.approx(2 * C)
+
+
+def walls(sk):
+    """The straight cuts from a mesh point to the inside of a wall, past what one triangle has."""
+    L = sk.layer
+    return [(u, e) for e in sorted(sk.mesh.constrained) for u in range(sk.mesh.n)
+            if L.owners[u] and not set(L.owners[u]) & set(L.owners[e[0]]) & set(L.owners[e[1]]) and sk.strip(u, e) is not None]
+
+
+def test_the_wires_across_a_cut_to_a_wall_are_the_wires_drawn_across_it():
+    # A runs along the board's lower edge, past pads that stand between it and the edge or over it: the edge is one
+    # long side with no mesh point on it, so what passes between a pad and the edge crosses long sides, which have
+    # room, and only the cut to the edge says how much there is
+    from pcbweave.topo.draw import draw
+    obs = [pad(0.6, 1, "A"), pad(9.4, 1, "A"), pad(1, 3, "B"), pad(9, 3, "B"), pad(2.5, 1.4, "X"), pad(4.1, 1.5, "Y"), pad(6.2, 1.3, "Z")]
+    sk = Sketch(Layer(obs, BOARD, edge_clearance=C))
+    failed, over = route_all(sk, {n: (n, W, C, [i], [i + 1]) for n, i in (("A", 0), ("B", 2))})
+    assert not failed and not over
+    L, lines, cuts = sk.layer, draw(sk)[0], walls(sk)
+    counts = set()
+    for u, e in cuts:
+        # (a wire may leave its own copper by another side than the sketch names: the board model's first law)
+        others = {wid: line for wid, line in lines.items() if not L.is_own(u, sk.wires[wid].net) and not L.is_own(e[0], sk.wires[wid].net)}
+        crossed = [x[0] for x in sk.across(u, e) if x[0] in others]
+        assert len(crossed) == sum(_passes(L.xy[u], sk._far(u, e), line) for line in others.values())
+        counts.add(len(crossed))
+    assert counts == {0, 1}
+    # as a place: the room is the way from the point to the wall, less what each asks to be kept from it
+    u, e = next(c for c in cuts if len(sk.across(*c)) == 1 and L.owners[c[1][0]] == [-1])
+    sk.cut(u, e)
+    assert sk.live_cuts() == [(u, e)] and not sk.overfull() and len(sk.at(("cut", (u, e)))) == 1
+    fat = Wire(-1, "F", None, math.dist(L.xy[u], sk._far(u, e)), C, [])
+    assert sk.cut_short(u, e, [fat]) == pytest.approx(2 * C)
+
+
+@pytest.mark.parametrize("seed", [28, 47, 101, 110, 125, 194, 224])
+def test_a_way_that_joins_a_wire_of_its_net_pays_for_the_cuts_it_passes_from_there_on(seed):
+    # a way comes into a cut's strip, joins there a wire of its net that starts inside the strip, and goes on with it
+    # past the cut: neither the way before nor that wire crosses the cut, the two together do (the seeds: boards
+    # where such a way was the cheapest, through a gap it did not fit)
+    rng = random.Random(seed)
+    spots = [(1 + i * 1.0 + 0.07 * rng.random(), y) for i in range(9) for y in (rng.choice((0.45, 0.7)), 1.6, 2.7, 4.2)]
+    rng.shuffle(spots)
+    sk = Sketch(Layer([pad(*s, n) for s, n in zip(spots, "AAABBCCDEFGHIJKLMN")], [(0, 0), (10, 0), (10, 6), (0, 6)], edge_clearance=C))
+    failed, _ = route_all(sk, {"trunk": ("A", W, C, [0], [1]), "B": ("B", W, C, [3], [4])})
+    assert not failed
+    for u, e in walls(sk):
+        sk.cut(u, e)
+    found = search([sk], "A", W, C, [(0, 2)], [(0, 0), (0, 1)], rip=False)
+    if found is not None:
+        steps = found[0][0][1]
+        wid = sk.add("A", "branch", W, C, [e for e, _ in steps], steps[0][1])
+        assert not [c for c in sk.live_cuts() if wid in sk.at(("cut", c)) and sk.cut_short(*c, [sk.wires[wid]]) > ROOM_EPS]
 
 
 def test_the_wires_between_a_point_inside_a_triangle_and_copper_beyond_it_are_those_of_the_cut_from_its_corner():

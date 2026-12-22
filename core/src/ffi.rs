@@ -33,7 +33,7 @@ impl From<RawLayer> for Layer {
     }
 }
 fn name(n: &Name) -> Value {
-    match n { Name::Point(v) => json!(v), Name::Any => json!("any"), Name::Site(x, y) => json!([f64::from_bits(*x), f64::from_bits(*y)]) }
+    match n { Name::Point(v) => json!(v), Name::Any => json!("any"), Name::Wall(a, b) => json!({"wall": [a, b]}), Name::Site(x, y) => json!([f64::from_bits(*x), f64::from_bits(*y)]) }
 }
 fn places(l: &Layer, over: &Over) -> Value {
     over.iter().map(|(p, mm)| match p {
@@ -91,7 +91,7 @@ fn state(w: &Weave) -> Value {
 struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] names: Option<Vec<i32>>, #[serde(default)] widths: Vec<f64>, #[serde(default)] watch: bool }
 pub type Log = extern "C" fn(*const c_char);
 /// What is said across the border: raised with every change of it, here and in `topo/core.py` (`PROTOCOL`).
-pub const PROTOCOL: u32 = 6;
+pub const PROTOCOL: u32 = 7;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;

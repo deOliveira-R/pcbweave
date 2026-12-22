@@ -1,6 +1,6 @@
 //! `topo/weave.py`: connections negotiated through the layers, then moved one by one to a board of less energy.
 //! A connection's number is its rank (`Order`), so the order wherever one is needed is the order of the numbers.
-use crate::board::{Layer, Name, Named, Ob, Place, ROOM_EPS, W, nm};
+use crate::board::{Far, Layer, Name, Named, Ob, Place, ROOM_EPS, W, nm};
 use crate::draw::{Lines, Memo, draw, shortfalls};
 use crate::num::{P, Sum, dist, max, min, point_segment};
 use crate::remesh::{Planted, plant, uproot};
@@ -122,7 +122,8 @@ impl Weave {
     fn vias_at(&self, li: usize, place: Place) -> Vec<(i32, P)> {
         let l = &self.b.layers[li];
         let pts = match place {
-            Place::Cut(u, v) => vec![u, v],
+            Place::Cut(u, Far::Point(v)) => vec![u, v],
+            Place::Cut(u, Far::Wall(..)) => vec![u],
             Place::Side(e) => { let (u, v) = l.edges[e as usize]; vec![u, v] }
             Place::Corner(t, c) => vec![l.tris[t as usize][c as usize]],
         };
@@ -258,7 +259,7 @@ impl Weave {
         Ob::new(o.poly.iter().map(|p| (p.0 + at.0, p.1 + at.1)).collect(), o.net, o.cl, o.copper, vec![at], o.grow, vec![])
     }
 
-    fn cuts(&mut self, li: usize, at: P) -> Vec<(u32, u32)> {
+    fn cuts(&mut self, li: usize, at: P) -> Vec<(u32, Far)> {
         let l = &mut self.b.layers[li];
         let t = l.locate(nm(at));
         let l = &self.b.layers[li];
@@ -270,11 +271,16 @@ impl Weave {
         }
         let pts: Vec<u32> = seen.into_iter().filter(|i| !l.owners(*i).is_empty()).collect();
         let mut out = vec![];
+        let full = |u: u32, v: Far, ends: [u32; 2]| !l.owners(u).iter().any(|a| ends.iter().all(|v| l.owners(*v).iter().any(|b| a.k == b.k)))
+            && l.cut_short(u, v, &l.cut_ws(u, v)) > ROOM_EPS;
         for (k, u) in pts.iter().enumerate() {
-            for v in &pts[k + 1..] {
-                if !l.owners(*u).iter().any(|a| l.owners(*v).iter().any(|b| a.k == b.k)) && l.cut_short(*u, *v, &l.cut_ws(*u, *v)) > ROOM_EPS { out.push((*u, *v)) }
-            }
+            for v in &pts[k + 1..] { if full(*u, Far::Point(*v), [*v; 2]) { out.push((*u, Far::Point(*v))) } }
         }
+        if !out.is_empty() { return out }
+        let mut walls: Vec<_> = l.edges.iter().zip(&l.forced).filter(|(e, forced)| **forced && !l.names.contains_key(&e.0) && !l.names.contains_key(&e.1)
+            && point_segment(at, l.xy[e.0 as usize], l.xy[e.1 as usize]) <= CUT_REACH).map(|(e, _)| *e).collect();
+        walls.sort_unstable();
+        for (a, b) in walls { for u in &pts { if full(*u, Far::Wall(a, b), [a, b]) { out.push((*u, Far::Wall(a, b))) } } }
         out
     }
 

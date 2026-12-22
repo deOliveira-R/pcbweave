@@ -66,7 +66,7 @@ pub struct Owner { pub k: i32, pub root: Option<P>, pub proud: f64 }
 
 /// What a price calls a point: the mesh point, one via's site, or any via.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
-pub enum Name { Point(u32), Any, Site(u64, u64) }
+pub enum Name { Point(u32), Any, Site(u64, u64), Wall(u32, u32) }
 pub fn site_name(p: P) -> Name { Name::Site((p.0 + 0.0).to_bits(), (p.1 + 0.0).to_bits()) }
 pub fn beside<const N: usize>(mut n: [Name; N]) -> [Name; N] {
     if !n.iter().all(|x| matches!(x, Name::Site(..))) {
@@ -78,9 +78,13 @@ pub fn pair(a: Name, b: Name) -> (Name, Name) { if a <= b { (a, b) } else { (b, 
 /// A place as the prices know it (`Sketch.named`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Named { Side(Name, Name), Cut(Name, Name), Corner([u32; 3], u8), At(Name, Name, Name) }
+/// The far end of a straight cut (`Sketch.cuts`): a mesh point, or the inside of a wall.
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize)]
+#[serde(untagged)]
+pub enum Far { Point(u32), Wall(u32, u32) }
 /// A place of `overfull`, while the mesh stands as it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Place { Cut(u32, u32), Side(u32), Corner(u32, u8) }
+pub enum Place { Cut(u32, Far), Side(u32), Corner(u32, u8) }
 
 #[derive(Clone, Debug)]
 pub struct Wire { pub net: i32, pub conn: i32, pub width: f64, pub clearance: f64, pub path: Vec<u32> }
@@ -111,7 +115,7 @@ pub struct Layer {
     pub cross: Vec<Vec<X>>, pub since: Vec<u64>, seq: u64, // since: when the side was first crossed (Python's dict order)
     pub wires: Vec<Option<Arc<Wire>>>, pub outs: FxHashMap<u32, Vec<(u32, i32, f64)>>,
     pub history: FxHashMap<Named, f64>, pub blocked: FxHashMap<(i32, Name, Name), f64>, pub names: FxHashMap<u32, Name>,
-    pub rips: FxHashMap<i32, u32>, pub present: f64, pub cuts: Vec<(E, bool, bool)>, pub stamp: u64,
+    pub rips: FxHashMap<i32, u32>, pub present: f64, pub cuts: Vec<((u32, Far), bool, bool)>, pub stamp: u64,
 }
 
 pub fn orient(a: (i64, i64), b: (i64, i64), c: (i64, i64)) -> i32 {
@@ -503,12 +507,14 @@ impl Layer {
     }
     pub fn corner_short(&self, t: u32, c: usize, ws: &[W], exits: bool, leaving: Option<W>) -> f64 {
         let wall = self.te[t as usize][(c + 1) % 3];
-        if !self.forced[wall as usize] || ws.is_empty() { return 0.0 }
-        let q = self.tris[t as usize];
-        let over = self.et[wall as usize];
-        let t2 = if over[0] == t { over[1] } else { over[0] };
-        let owners = self.solid_at((t2 != NONE).then_some(t2));
+        if !self.forced[wall as usize] { return 0.0 }
         let outs: &[(u32, i32, f64)] = if exits { self.outs.get(&wall).map_or(&[], |o| o) } else { &[] };
+        let q = self.tris[t as usize];
+        self.wall_short(q[c], q[(c + 1) % 3], q[(c + 2) % 3], ws, outs, leaving)
+    }
+    fn wall_short(&self, a: u32, b: u32, z: u32, ws: &[W], outs: &[(u32, i32, f64)], leaving: Option<W>) -> f64 {
+        if ws.is_empty() { return 0.0 }
+        let owners = self.solid_at(self.side(z, b));
         let far = |w: &W| {
             let mut n = 0.0;
             for k in owners {
@@ -520,25 +526,33 @@ impl Layer {
             if let Some(l) = leaving && l.net != w.net { half = max(half, l.width / 2.0) }
             n + half
         };
-        let mut n = need(ws, |w| self.clearance_at(q[c], w.net, w.clearance), far);
+        let mut n = need(ws, |w| self.clearance_at(a, w.net, w.clearance), far);
         let (f, l) = (ws[0], ws[ws.len() - 1]);
-        if self.is_own(q[c], f.net) { n -= f.width / 2.0 }
+        if self.is_own(a, f.net) { n -= f.width / 2.0 }
         if owners.iter().any(|k| *k >= 0 && self.obs[*k as usize].same(l.net)) { n -= l.width / 2.0 }
-        max(0.0, n - self.gap(q[c], q[(c + 1) % 3], q[(c + 2) % 3], owners))
+        max(0.0, n - self.gap(a, b, z, owners))
     }
 
     // ------------------------------------------------------------------------------------------ straight cuts
 
     fn hand(a: P, b: P, p: P) -> f64 { (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0) }
-    pub fn strip(&self, u: u32, v: u32) -> Option<Strip> {
-        if self.has_side(u, v) { return None }
-        let (a, b) = (self.xy[u as usize], self.xy[v as usize]);
+    /// Where the cut from u meets its far end (`Sketch._far`).
+    fn far(&self, u: u32, v: Far) -> Option<P> {
+        let (a, b) = match v { Far::Point(v) => return Some(self.xy[v as usize]), Far::Wall(a, b) => (self.xy[a as usize], self.xy[b as usize]) };
+        let (p, dx, dy) = (self.xy[u as usize], b.0 - a.0, b.1 - a.1);
+        let s = ((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy);
+        (0.0 < s && s < 1.0).then(|| (a.0 + s * dx, a.1 + s * dy))
+    }
+    pub fn strip(&self, u: u32, v: Far) -> Option<Strip> {
+        let (a, b) = (self.xy[u as usize], self.far(u, v)?);
+        if matches!(v, Far::Point(v) if self.has_side(u, v)) { return None }
         let hand = |i: u32| Self::hand(a, b, self.xy[i as usize]);
         for x in self.around(u) {
             let Some(t) = self.side(u, x) else { continue };
             if !self.free(t) { continue }
             let y = self.third(t, u, x);
             if hand(x) < 0.0 && 0.0 < hand(y) {
+                if v == Self::wall(y, x) { return None }
                 let mut s = (vec![t], vec![(u, y)], vec![(u, x)]);
                 self.walk(hand, y, x, v, &mut s)?;
                 return Some(s);
@@ -546,14 +560,15 @@ impl Layer {
         }
         None
     }
-    fn walk(&self, hand: impl Fn(u32) -> f64, mut left: u32, mut right: u32, v: u32, s: &mut Strip) -> Option<()> {
+    fn wall(a: u32, b: u32) -> Far { let (a, b) = key(a, b); Far::Wall(a, b) }
+    fn walk(&self, hand: impl Fn(u32) -> f64, mut left: u32, mut right: u32, v: Far, s: &mut Strip) -> Option<()> {
         loop {
-            if self.is_forced(left, right) { return None }
+            if self.is_forced(left, right) { return (v == Self::wall(left, right)).then_some(()) }
             let t = self.side(left, right)?;
             if !self.free(t) { return None }
             let z = self.third(t, left, right);
             s.0.push(t);
-            if z == v { s.1.push((left, v)); s.2.push((right, v)); return Some(()) }
+            if v == Far::Point(z) { s.1.push((left, z)); s.2.push((right, z)); return Some(()) }
             let h = hand(z);
             if h == 0.0 { return None }
             if h > 0.0 { s.1.push((left, z)); left = z } else { s.2.push((right, z)); right = z }
@@ -601,7 +616,7 @@ impl Layer {
         let (cl, cr) = door?;
         let cw = 3 - cl - cr;
         let mut s = (vec![], vec![], vec![]);
-        self.walk(hand, q[cl], q[cr], v, &mut s)?;
+        self.walk(hand, q[cl], q[cr], Far::Point(v), &mut s)?;
         let door = self.eid[&key(q[cl], q[cr])];
         let mut first: Vec<_> = bands[cw].iter().enumerate().map(|(i, x)| (cw as u8, i as u32, *x, true)).collect();
         for (c, mine) in [(cl, 0u8), (cr, 1)] {
@@ -615,20 +630,26 @@ impl Layer {
         for (a, b) in &s.1 { for x in self.on_side(*a, *b) { if [-1, 1].into_iter().any(|d| self.onward(x, d, &s) == Some(1)) { rest.push(x) } } }
         Some((first, rest))
     }
-    pub fn cut(&mut self, u: u32, v: u32) {
-        let e = key(u, v);
-        let is = (e, self.names.contains_key(&e.0), self.names.contains_key(&e.1));
-        match self.cuts.iter_mut().find(|c| c.0 == e) { Some(c) => *c = is, None => self.cuts.push(is) }
+    fn planted(&self, v: Far) -> bool { matches!(v, Far::Point(v) if self.names.contains_key(&v)) }
+    pub fn cut(&mut self, u: u32, v: Far) {
+        let is = ((u, v), self.names.contains_key(&u), self.planted(v));
+        match self.cuts.iter_mut().find(|c| c.0 == (u, v)) { Some(c) => *c = is, None => self.cuts.push(is) }
     }
     /// The cuts whose points have gone go too (`Sketch.live_cuts`).
     pub fn prune_cuts(&mut self) {
-        let names = &self.names;
-        self.cuts.retain(|(e, a, b)| !(*a && !names.contains_key(&e.0)) && !(*b && !names.contains_key(&e.1)));
+        let mut cuts = std::mem::take(&mut self.cuts);
+        cuts.retain(|((u, v), a, b)| !(*a && !self.names.contains_key(u)) && !(*b && !self.planted(*v)));
+        self.cuts = cuts;
     }
-    pub fn cut_short(&self, u: u32, v: u32, ws: &[W]) -> f64 {
-        if ws.is_empty() { 0.0 } else { max(0.0, self.between(u, v, ws) - dist(self.xy[u as usize], self.xy[v as usize])) }
+    pub fn cut_short(&self, u: u32, v: Far, ws: &[W]) -> f64 {
+        match v {
+            _ if ws.is_empty() => 0.0,
+            Far::Point(v) => max(0.0, self.between(u, v, ws) - dist(self.xy[u as usize], self.xy[v as usize])),
+            Far::Wall(a, b) if self.side(a, b).is_some_and(|t| self.free(t)) => self.wall_short(u, a, b, ws, &[], None),
+            Far::Wall(a, b) => self.wall_short(u, b, a, ws, &[], None),
+        }
     }
-    pub fn cut_ws(&self, u: u32, v: u32) -> Vec<W> { self.strip(u, v).map_or(vec![], |s| self.across(&s).into_iter().map(|x| self.w(x)).collect()) }
+    pub fn cut_ws(&self, u: u32, v: Far) -> Vec<W> { self.strip(u, v).map_or(vec![], |s| self.across(&s).into_iter().map(|x| self.w(x)).collect()) }
 
     // ------------------------------------------------------------------------------------------ places and prices
 
@@ -642,7 +663,12 @@ impl Layer {
         let (a, b) = pair(m[(c + 1) % 3], m[(c + 2) % 3]);
         Named::At(m[c], a, b)
     }
-    pub fn cut_name(&self, u: u32, v: u32) -> Named { let (a, b) = self.pair_name(u, v); Named::Cut(a, b) }
+    pub fn cut_name(&self, u: u32, v: Far) -> Named {
+        let far = match v { Far::Point(v) => self.name(v), Far::Wall(a, b) => Name::Wall(a, b) };
+        let [a, b] = beside([self.name(u), far]);
+        let (a, b) = pair(a, b);
+        Named::Cut(a, b)
+    }
     pub fn named(&self, p: Place) -> Named {
         match p { Place::Cut(u, v) => self.cut_name(u, v), Place::Side(e) => self.side_name(e), Place::Corner(t, c) => self.corner_name(t, c as usize) }
     }

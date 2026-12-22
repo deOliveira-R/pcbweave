@@ -112,9 +112,11 @@ class Sketch:
         self.blocked = {}               # (net, side) -> mm a wire of that net pays to cross the side: where a drawing
                                         # of it would not come out legal (see `settle`)
         self.outs = {}                  # side of copper -> {wire id: (net, half width)}: the wires that end on it
-        self.cuts = {}                  # (u, v), u < v -> which of the two are points of a planted via's outline:
-                                        # the straight cuts between coppers no mesh side joins that a drawing found
-                                        # too full (`cut`); places as the sides are, while their points stand
+        self.cuts = {}                  # (u, v) -> which of the two are points of a planted via's outline: the
+                                        # straight cuts no mesh side is that a drawing found too full (`cut`);
+                                        # places as the sides are, while their points stand. A cut runs from mesh
+                                        # point u to the *far end* v: another mesh point (then u < v), or the inside
+                                        # of a wall, a forced side (a, b), at the point nearest u
 
     # ------------------------------------------------------------------------------------------ the order of wires
 
@@ -284,17 +286,21 @@ class Sketch:
         takes room of the cut. exits False: without those tracks, which is the cut's own room (what the copper
         that does not move leaves): a wire that comes out of the wall is a wire, and can be moved. leaving: a
         wire that would come out of the wall too (a search's, at the end of its way or at its start)."""
-        L = self.layer
         a, b, z = t[c], t[(c + 1) % 3], t[(c + 2) % 3]
         if key(b, z) not in self.mesh.constrained:
             return 0.0
-        ws = self.bands(t)[c] if wids is None else wids
-        if not ws:
-            return 0.0
-        owners = L.solid.get(self.mesh.across(b, z), ())
         out = list(self.outs.get(key(b, z), {}).values()) if exits else []
         if leaving is not None:
             out.append((leaving.net, leaving.width / 2.0))
+        return self._wall_short(a, b, z, self.bands(t)[c] if wids is None else wids, out)
+
+    def _wall_short(self, a, b, z, ws, out=()):
+        """Room missing for the wires `ws` between mesh point a and the wall b-z (the free side of it to the left of
+        b -> z). out: [(net, half width)] of the tracks that stand in front of the wall."""
+        if not ws:
+            return 0.0
+        L = self.layer
+        owners = L.solid.get(self.mesh.across(b, z), ())
 
         def far(w):
             need = 0.0
@@ -317,17 +323,21 @@ class Sketch:
     # ------------------------------------------------------------------------------------------ straight cuts
 
     def strip(self, u, v):
-        """The straight cut between mesh points u and v as the mesh has it: (the triangles the segment passes, the
-        sides of those triangles it does not cross that lie to its left in order from u, those to its right), each
-        side as (the end nearer u along the strip, the other). None when the segment meets copper or another mesh
-        point on its way (then it is no cut: the cuts are the ones to what it meets); a mesh side u-v is its own
-        cut and has no strip (`side_short`)."""
+        """The straight cut from mesh point u to the far end v (`cuts`) as the mesh has it: (the triangles the segment
+        passes, the sides of those triangles it does not cross that lie to its left in order from u, those to its
+        right), each side as (the end nearer u along the strip, the other). None when the segment meets copper or
+        another mesh point on its way (then it is no cut: the cuts are the ones to what it meets), and where the
+        mesh has the cut as a place of its own: a side u-v (`side_short`), a wall in a triangle with u
+        (`corner_short`)."""
         M, L = self.mesh, self.layer
-        (ux, uy), (vx, vy) = L.xy[u], L.xy[v]
+        (ux, uy), to = L.xy[u], self._far(u, v)
+        if to is None:
+            return None
+        vx, vy = to
 
         def hand(i):                    # > 0: mesh point i is to the left of u -> v
             return (vx - ux) * (L.xy[i][1] - uy) - (vy - uy) * (L.xy[i][0] - ux)
-        if M.has_side(u, v):
+        if v not in M.constrained and M.has_side(u, v):
             return None
         first = None
         for x in M.around(u):
@@ -341,19 +351,30 @@ class Sketch:
         if first is None:
             return None
         t, right, left = first
-        rest = self._walk(hand, left, right, v)
+        rest = None if key(left, right) == v else self._walk(hand, left, right, v)
         if rest is None:
             return None
         return [t] + rest[0], [(u, left)] + rest[1], [(u, right)] + rest[2]
 
+    def _far(self, u, v):
+        """Where the cut from mesh point u meets its far end v; None for a wall whose nearest point is an end of it
+        (that cut is the one to the point)."""
+        xy = self.layer.xy
+        if v not in self.mesh.constrained:
+            return xy[v]
+        (ux, uy), (ax, ay), (bx, by) = xy[u], xy[v[0]], xy[v[1]]
+        dx, dy = bx - ax, by - ay
+        s = ((ux - ax) * dx + (uy - ay) * dy) / (dx * dx + dy * dy)
+        return (ax + s * dx, ay + s * dy) if 0.0 < s < 1.0 else None
+
     def _walk(self, hand, left, right, v):
-        """A strip from its side right -> left on to mesh point v (`strip`): (the triangles, the sides to the left,
+        """A strip from its side right -> left on to the far end v (`strip`): (the triangles, the sides to the left,
         those to the right), or None. hand(i) > 0: mesh point i is to the left of the straight way."""
         M, L = self.mesh, self.layer
         tris, lefts, rights = [], [], []
         while True:
             if key(left, right) in M.constrained:
-                return None
+                return (tris, lefts, rights) if key(left, right) == v else None
             t = M.side.get((left, right))               # the triangle beyond side right -> left
             if t is None or not L.is_free(t):
                 return None
@@ -374,7 +395,7 @@ class Sketch:
                 right = z
 
     def across(self, u, v):
-        """The crossings of the wires that pass between mesh points u and v, in order from u: every stretch of a
+        """The crossings of the wires that pass between the two ends of a cut, in order from u: every stretch of a
         wire inside the strip of the cut that comes in through a side on one hand of it and leaves through a side
         on the other (the strip holds no copper, so such a stretch crosses the segment once and any other need
         not), named by its crossing of the left side. None where `strip` is."""
@@ -473,9 +494,8 @@ class Sketch:
             return False
 
     def cut(self, u, v):
-        """The straight cut between mesh points u and v is a place from now on: `overfull` tests it and a search
-        pays for the room its way takes of it."""
-        u, v = key(u, v)
+        """The straight cut between u and v (`cuts`) is a place from now on: `overfull` tests it and a search pays for
+        the room its way takes of it."""
         self.cuts[(u, v)] = (u in self.names, v in self.names)
 
     def live_cuts(self):
@@ -486,12 +506,16 @@ class Sketch:
         return list(self.cuts)
 
     def cut_short(self, u, v, wids=None):
-        """Room missing between mesh points u and v for the wires that pass between them (or for the list given),
-        as `side_short` on a side of the mesh; 0 where `strip` is None."""
+        """Room missing between the two ends of a cut for the wires that pass between them (or for the list given),
+        as `side_short` on a side of the mesh or `corner_short` before a wall (without the tracks that come out of the
+        wall: a wall is long, and they may do so far from the cut); 0 where `strip` is None."""
         ws = self.across(u, v) if wids is None else wids
         if not ws:
             return 0.0
         L = self.layer
+        if v in self.mesh.constrained:
+            a, b = v if L.is_free(self.mesh.side[v]) else v[::-1]
+            return self._wall_short(u, a, b, ws)
         need = self._need(ws, None, lambda w: L.clearance_at(u, w.net, w.clearance),
                           None, lambda w: L.clearance_at(v, w.net, w.clearance))
         first, last = self._wire(ws[0]), self._wire(ws[-1])
@@ -559,7 +583,7 @@ class Sketch:
         planted; a price kept under them would be lost whenever its connection is taken out and put back, so
         every place at a via is known by the via's site instead (all the points of its outline as one)."""
         n = self.names
-        if place[0] == "cut":
+        if place[0] == "cut":                   # (a wall is never a planted via's: `Weave._cuts`)
             return ("cut", tuple(sorted(beside([n.get(x, x) for x in place[1]]), key=repr)))
         if place[0] == "side":
             u, v = place[1]
@@ -907,16 +931,17 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
                 found.setdefault(t, []).append(((u, v), hands, sk.across(u, v)))
         cuts_in.append(found)
 
-    def cut_price(li, state, e):
-        """What the way to `state` pays to leave its triangle by side e, for the cuts it then has passed: a way
-        that came into a cut's strip through a side on one hand of the cut and leaves it through a side on the
+    def cut_price(li, state, gone, t, e):
+        """What the way to `state`, and from there on over the sides `gone` into triangle t, pays to leave t by side
+        e, for the cuts it then has passed: a way that came into a cut's strip through a side on one hand of the cut and leaves it through a side on the
         other passes between the cut's two coppers (`Sketch.across`). The way is followed back to where it came
         in, as `crossed` follows it. None: it does not fit there even alone."""
         sk, total = sketches[li], 0.0
-        for (u, v), hands, ws in cuts_in[li].get(state[2], ()):
+        for (u, v), hands, ws in cuts_in[li].get(t, ()):
             if e not in hands:
                 continue
-            s, came = state, None
+            came = next((g for g in reversed(gone) if g in hands), None)
+            s = state if came is None else None
             while s is not None and s[0] == "in" and s[1] == li and s[4] is not None:
                 came = key(s[2][s[4]], s[2][(s[4] + 1) % 3])
                 if came in hands:
@@ -966,10 +991,11 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
         end, and dropping that one lets in another that it stood in front of.)"""
         return cost >= best.get(state, math.inf)
 
-    def joined(li, e, stored, t2):
-        """The ways on from side e, crossed at `stored` into triangle t2, with a wire of the net that crosses e
-        next to it and ends on target copper: [(the sides that wire crosses from there to that end, the price of
-        the room the way lacks on them lying on it)]. Wires of one net lie on each other (`Sketch._need`), so
+    def joined(li, state, e, stored, t2):
+        """The ways on from `state` over side e, crossed at `stored` into triangle t2, with a wire of the net that
+        crosses e next to it and ends on target copper: [(the sides that wire crosses from there to that end, the
+        price of the room the way lacks on them lying on it, and of the cuts it passes: it may have come into a
+        cut's strip before it joined a wire that starts inside it)]. Wires of one net lie on each other (`Sketch._need`), so
         such a way is the way's own from there on, at no length."""
         sk, out = sketches[li], []
         ws = sk.cross.get(e, ())
@@ -986,12 +1012,19 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
                 tail, ids = path[:idx][::-1], range(idx - 1, -1, -1)
             else:
                 continue
-            more = 0.0
-            for e2, i2 in zip(tail[:-1], ids):
-                on = list(sk.cross.get(e2, ()))
-                on.insert(on.index((wid, i2)), probe)
-                more += price(sk, ("side", e2), sk.side_short(e2, on))
-            out.append((tail, more))
+            more, gone = 0.0, [e]
+            for e2, i2 in zip(tail, ids):
+                past = cut_price(li, state, gone, sk._triangle(gone[-1], e2), e2) if cuts_in[li] else 0.0
+                if past is None:
+                    break
+                more += past
+                gone.append(e2)
+                if e2 != tail[-1]:
+                    on = list(sk.cross.get(e2, ()))
+                    on.insert(on.index((wid, i2)), probe)
+                    more += price(sk, ("side", e2), sk.side_short(e2, on))
+            else:
+                out.append((tail, more))
         return out
 
     def crossed(state, li, e):
@@ -1095,7 +1128,7 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
                                                             # does not move: no price buys that)
                 cost += price(sk, ("corner", t, c), short)
             if not inside and t in cuts_in[li]:
-                more = cut_price(li, state, e)
+                more = cut_price(li, state, (), t, e)
                 if more is None:
                     continue
                 cost += more
@@ -1121,7 +1154,7 @@ def _search(sketches, net, width, clearance, sources, targets, drills=None, via=
                         continue                            # (as at a corner: not a place too full, no place)
                     cost += price(sk, ("side", e), short)
                 if L.is_free(t2) and not inside and not (must_drill and not drilled_yet):
-                    for tail, more in joined(li, e, stored, t2):
+                    for tail, more in joined(li, state, e, stored, t2):
                         reach(("end", li, e, stored, tuple(tail)), cost + more, (state, (e, stored), pushed, pt))
             reach(nxt, cost, (state, (e, stored), pushed, pt))
         if rip and not inside:                              # cross a wire into the next region
