@@ -86,6 +86,27 @@ def test_a_track_ends_clear_of_a_board_edge_that_cuts_into_its_pad():
     assert _anchor(pad, (0.0, -2.0), width, [((-3.0, 0.0), (3.0, 0.0), 5.0)]) == (0.0, -2.0 + width / 2.0)
 
 
+def lip():
+    """A round pad that a strip without tracks crosses, off its middle: the copper beyond the strip is a lip 0.4 mm deep.
+    A second pad of the net lies on the lip's side."""
+    from pcbweave.topo.board import polygon
+    from pcbweave.topo.layer import VOID, Obstacle
+    middle, radius = (5.0, 5.0), 1.75
+    round_pad = Obstacle(polygon("point", middle, radius), "A", C, core=[middle], grow=radius)
+    strip = Obstacle([(1.0, 6.0), (9.0, 6.0), (9.0, 6.35), (1.0, 6.35)], None, 0.0, VOID)
+    return round_pad, strip, pad(5, 9, "A")
+
+
+def test_a_track_ends_on_the_part_of_its_pad_it_comes_to():
+    # (it went on to the pad's middle, across the strip, whatever its way was: no price could mend it)
+    round_pad, strip, other = lip()
+    sk, lines = drawn([round_pad, strip, other], {"A": (0, 2)})
+    assert not check.shortfalls(sk, lines, SLACK)
+    (line,) = lines.values()
+    x, y = min((line[0], line[-1]), key=lambda p: p[1])
+    assert y > 6.35 + W / 2.0 - SLACK and math.dist((x, y), (5.0, 5.0)) <= 1.75 / math.cos(math.pi / 24) + 1e-9
+
+
 def test_wires_of_one_net_that_lie_on_each_other_take_the_room_of_the_widest_of_them():
     # a wide and a narrow wire of one net are one track where they run together: the next net's wire keeps its
     # clearance from the wide one's edge, whichever of the two the order puts beside it

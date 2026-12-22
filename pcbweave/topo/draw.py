@@ -303,11 +303,11 @@ def _inset(poly, by):
 
 
 def _edges_by(L, ob, width):
-    """[(p, q, need)]: the sides of the board's edges (outline and cut-outs) that reach the obstacle, and how far
-    the middle line of a track of this width keeps from them."""
+    """[(p, q, need)]: the sides of what no wire enters (the board's edges, holes, areas without tracks:
+    `Layer.closed`) that reach the obstacle, and how far the middle line of a track of this width keeps from them."""
     xs, ys = [p[0] for p in ob.polygon], [p[1] for p in ob.polygon]
     out = []
-    for rim in L.rims:
+    for rim in L.closed:
         need = rim.clearance + width / 2.0
         box = (min(xs) - need, min(ys) - need, max(xs) + need, max(ys) + need)
         n = len(rim.polygon)
@@ -323,8 +323,10 @@ def _anchor(ob, q, width, walls=()):
     """Where a track of this width that comes out of the copper at q should end: the nearest point that is half a
     width inside the copper's outline, where the copper is that big; else the nearest point as far inside as the
     copper goes (of its core, where that is a point or a line; the middle of its outline when it has none).
-    walls: [(p, q, need)], lines the end keeps `need` from (the board's edges, which may cut into the copper: a
-    slotted pad, a pad at the board's edge); where no point does, the nearest as if there were none."""
+    walls: [(p, q, need)], lines the end keeps `need` from and has none of between it and q (what no wire enters
+    may cut into the copper: a slotted pad, a pad at the board's edge, one that a strip without tracks crosses).
+    Where no point as far inside does, the nearest of the copper's outline that does (a track that ends there is
+    joined to it: `check.leaves` asks the same); where none does, the nearest as if there were no walls."""
     core = ob.core
     if not core:
         return sum(p[0] for p in ob.polygon) / len(ob.polygon), sum(p[1] for p in ob.polygon) / len(ob.polygon)
@@ -340,10 +342,15 @@ def _anchor(ob, q, width, walls=()):
                 least, most = (least, mid) if _inset(core, mid) is None else (mid, most)
             inner = _inset(core, least)
         core = inner or core
-    if len(core) == 1:
-        return core[0]
-    best, legal = (math.inf, core[0]), (math.inf, None)
-    for a, b in zip(core, core[1:] + (core[:1] if len(core) > 2 else [])):
+    best, legal = _nearest_end(core, q, walls)
+    return legal or _nearest_end(ob.polygon, q, walls)[1] or best
+
+
+def _nearest_end(corners, q, walls):
+    """(the point nearest q of a point, a line or a polygon's sides, given by its corners; the nearest that a track
+    from q may end at, `_anchor`'s walls regarded, or None)."""
+    best, legal = (math.inf, corners[0]), (math.inf, None)
+    for a, b in zip(corners, corners[1:] + corners[:1]) if len(corners) > 2 else [(corners[0], corners[-1])]:
         dx, dy = b[0] - a[0], b[1] - a[1]
         d2 = dx * dx + dy * dy
         at = lambda t: (a[0] + t * dx, a[1] + t * dy)
@@ -354,9 +361,10 @@ def _anchor(ob, q, width, walls=()):
         # and rises on both sides of it): the point nearest q is t itself, or the end of the stretch t lies in
         shut = [x for x in (_too_near(at, wall) for wall in walls) if x]
         for u in [t] + [x for lo, hi in shut for x in (lo, hi)]:
-            if 0.0 <= u <= 1.0 and not any(lo < u < hi for lo, hi in shut):
+            if 0.0 <= u <= 1.0 and not any(lo < u < hi for lo, hi in shut) \
+                    and not any(_cross(q, at(u), p1, p2) for p1, p2, _ in walls):
                 legal = min(legal, (math.hypot(q[0] - at(u)[0], q[1] - at(u)[1]), at(u)))
-    return legal[1] or best[1]
+    return best[1], legal[1]
 
 
 def _too_near(at, wall):

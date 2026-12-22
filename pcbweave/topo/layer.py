@@ -101,6 +101,7 @@ class Layer:
         self.obstacles = list(obstacles)
         self.first = len(self.obstacles)        # the obstacles from this one on were planted (`adopt`)
         self.rims = [Obstacle(p, None, edge_clearance, RIM, ("rim", k)) for k, p in enumerate([outline] + list(cutouts))]
+        self.closed = self.rims + [ob for ob in self.obstacles if ob.kind == VOID]     # what no wire enters
         from . import core              # (it reads this module)
         if core.build(self):            # (all that follows, from the compiled core)
             return

@@ -297,7 +297,7 @@ fn inset(poly: &[P], by: f64) -> Option<Vec<P>> {
 type Edge = (P, P, f64);
 fn edges_by(l: &Layer, ob: &Ob, width: f64) -> Vec<Edge> {
     let mut out = vec![];
-    for rim in l.rims.iter() {
+    for rim in l.closed.iter() {
         let need = rim.cl + width / 2.0;
         let b = (ob.bbox.0 - need, ob.bbox.1 - need, ob.bbox.2 + need, ob.bbox.3 + need);
         for (p, q) in ring(&rim.poly) {
@@ -328,11 +328,16 @@ fn anchor(ob: &Ob, q: P, width: f64, walls: &[Edge]) -> P {
         }
         core = inner.unwrap_or(core);
     }
-    if core.len() == 1 { return core[0] }
+    let (best, legal) = nearest_end(&core, q, walls);
+    legal.or_else(|| nearest_end(&ob.poly, q, walls).1).unwrap_or(best)
+}
+
+/// `_nearest_end`: (the nearest point to q, the nearest a track from q may end at).
+fn nearest_end(corners: &[P], q: P, walls: &[Edge]) -> (P, Option<P>) {
     let less = |a: (f64, P), b: (f64, P)| a.0 < b.0 || (a.0 == b.0 && (a.1.0 < b.1.0 || (a.1.0 == b.1.0 && a.1.1 < b.1.1)));
-    let mut best = (f64::INFINITY, core[0]);
+    let mut best = (f64::INFINITY, corners[0]);
     let mut legal: Option<(f64, P)> = None;
-    for (a, b) in Ob::lines(&core) {
+    for (a, b) in Ob::lines(corners) {
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let d2 = dx * dx + dy * dy;
         let at = |t: f64| (a.0 + t * dx, a.1 + t * dy);
@@ -341,13 +346,13 @@ fn anchor(ob: &Ob, q: P, width: f64, walls: &[Edge]) -> P {
         if less(here, best) { best = here }
         let shut: Vec<P> = walls.iter().filter_map(|w| too_near(at, w)).collect();
         for u in [t].into_iter().chain(shut.iter().flat_map(|s| [s.0, s.1])) {
-            if 0.0 <= u && u <= 1.0 && !shut.iter().any(|s| s.0 < u && u < s.1) {
+            if 0.0 <= u && u <= 1.0 && !shut.iter().any(|s| s.0 < u && u < s.1) && !walls.iter().any(|w| cross(q, at(u), w.0, w.1).is_some()) {
                 let here = (dist(q, at(u)), at(u));
                 if legal.is_none_or(|l| less(here, l)) { legal = Some(here) }
             }
         }
     }
-    legal.unwrap_or(best).1
+    (best.1, legal.map(|l| l.1))
 }
 
 fn too_near(at: impl Fn(f64) -> P, w: &Edge) -> Option<P> {

@@ -104,6 +104,7 @@ pub struct Layer {
     pub edges: Vec<E>, pub et: Vec<[u32; 2]>, pub len: Vec<f64>, pub forced: Vec<bool>, free_e: Vec<u32>, loose: Vec<u32>,
     pub eid: FxHashMap<E, u32>, pub spoke: Vec<u32>, last: u32,
     pub obs: Vec<Arc<Ob>>, pub first: usize, pub rims: Arc<Vec<Arc<Ob>>>,
+    pub closed: Arc<Vec<Arc<Ob>>>, // what no wire enters (`Layer.closed`)
     pub own: Vec<Option<Arc<[Owner]>>>, pub solid: Vec<Option<Arc<[i32]>>>, pub ends: FxHashMap<u32, Vec<u32>>,
     /// name of its own -> the obstacles that answer to it (`Sketch._answering`)
     pub answering: Arc<FxHashMap<i32, Vec<u32>>>,
@@ -167,10 +168,13 @@ impl Layer {
                obs: Vec<Ob>, rims: Vec<Ob>, own: Vec<Vec<Owner>>, ends: Vec<(u32, Vec<E>)>) -> Self {
         let mut answering: FxHashMap<i32, Vec<u32>> = FxHashMap::default();
         for (k, ob) in obs.iter().enumerate() { for a in &ob.also { answering.entry(*a).or_default().push(k as u32) } }
+        let obs: Vec<Arc<Ob>> = obs.into_iter().map(Arc::new).collect();
+        let rims: Vec<Arc<Ob>> = rims.into_iter().map(Arc::new).collect();
+        let closed = Arc::new(rims.iter().chain(obs.iter().filter(|o| !o.copper)).cloned().collect());
         let mut l = Layer {
             pts, xy, n, tris: vec![], te: vec![], free_t: vec![], edges: vec![], et: vec![], len: vec![], forced: vec![], free_e: vec![],
-            loose: vec![], eid: FxHashMap::default(), spoke: vec![], last: 0, first: obs.len(), obs: obs.into_iter().map(Arc::new).collect(),
-            rims: Arc::new(rims.into_iter().map(Arc::new).collect()), own: own.into_iter().map(|o| if o.is_empty() { None } else { Some(o.into()) }).collect(),
+            loose: vec![], eid: FxHashMap::default(), spoke: vec![], last: 0, first: obs.len(), obs, closed,
+            rims: Arc::new(rims), own: own.into_iter().map(|o| if o.is_empty() { None } else { Some(o.into()) }).collect(),
             solid: vec![], ends: FxHashMap::default(), answering: Arc::new(answering), cross: vec![], since: vec![], seq: 0, wires: vec![],
             outs: FxHashMap::default(), history: FxHashMap::default(), blocked: FxHashMap::default(), names: FxHashMap::default(),
             rips: FxHashMap::default(), present: 3.0, cuts: vec![], stamp: new_stamp(),
