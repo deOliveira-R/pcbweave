@@ -6,7 +6,7 @@ an array of tasks on a job queue. The boards are third-party work and are not in
 
 ## The boards
 
-The lists name boards of [PCBench](https://github.com/PCBench/PCBench) (MIT; the lists were made at its commit
+Two collections. The first is the regression set: the lists `twenty` and `mask` name boards of [PCBench](https://github.com/PCBench/PCBench) (MIT; the lists were made at its commit
 `dec3be7`): `PCBs/NAME/processed.kicad_pcb`, routed boards in KiCad 5 format. Clone it anywhere and pass its `PCBs`
 folder as BOARDS.
 
@@ -16,6 +16,20 @@ folder as BOARDS.
   openings).
 
 These boards were used while the router was built: a run of them is a regression check, not a test on unseen boards.
+
+The second is broader: 35 boards of [pcb-corpus](https://github.com/punkfab/pcb-corpus) (235 open-hardware boards in
+today's format, each with its designer's placement and its own project rules, each under its source's licence; the
+lists were made at its commit `1e999b4`). Its `boards` folder is BOARDS. The boards were picked by a rule from the
+collection's published features alone, before any was routed here: one a repository, about ten for each of parts on
+both faces, tangled wiring, dense, via-heavy, fine pitch with several widths, four layers, ball grids, shaped or cut
+outlines, differential pairs, power, through-hole and easy ones, over all sizes.
+
+- `lists/corpus_work.txt` (17): to work on.
+- `lists/corpus_held.txt` (18): held out. Run it to confirm a result, never to find one, or it is no longer unseen.
+
+Forty were picked and five could not be prepared: two split an inner plane between several nets, one has a paste margin
+that differs by axis, one an outline that is not closed, one zones on no copper layer. Custom rules (`.kicad_dru`) go
+to KiCad's check; the router does not read them.
 
 ## The scripts
 

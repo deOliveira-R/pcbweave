@@ -67,8 +67,8 @@ pcbweave report WORK/snapshot.json --out WORK
 pcbweave route WORK/snapshot.json -o WORK/routed.json
 ```
 
-The router against a designer's own routing, on any routed board in KiCad 5 format (the format of the public
-collections; the boards themselves are not in this repository):
+The router against a designer's own routing, on any routed KiCad board: its rules are read from the project file beside
+it, or from the board file itself in KiCad 5 format (the public boards themselves are not in this repository):
 
 ```
 pcbweave bench prepare SOMEONES_BOARD.kicad_pcb JOB     # needs KiCad: the board's rules, its bare copy, a snapshot

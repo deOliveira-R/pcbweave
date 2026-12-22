@@ -27,10 +27,11 @@ import sys
 from .. import kicad
 from ..campaign import settings
 from ..campaign.run import DRC_SEVERITIES, drc_counts
-from . import legacy
+from . import current, legacy, rules
 
 HERE = pathlib.Path(__file__).resolve().parent
 TECH_ENV = "PCBWEAVE_TECH_DIR"          # where a step looks technology files up (pcbweave.schemas.technology)
+PROJECT, CUSTOM_RULES = ".kicad_pro", ".kicad_dru"      # what KiCad reads beside a board of the same name
 REFILL = "--refill-zones"               # KiCad fills every zone before it checks: the fills follow the copper judged
 
 
@@ -58,30 +59,37 @@ def check(board, out):
 
 
 def prepare(reference, job, margins="board"):
-    """A routed board file (KiCad 5 format: it carries its net classes) -> a new job folder. Returns job.json's
-    content: the reference's check and copper, and the mask opening of its pads."""
+    """A routed board file -> a new job folder. Its rules are read from the project file (.kicad_pro) beside it, or,
+    without one, from the board file itself (KiCad 5 format: it carries its net classes). Returns job.json's content:
+    the reference's check and copper, and the mask opening of its pads."""
     reference, job = pathlib.Path(reference), _fresh(pathlib.Path(job))
     text = reference.read_text(errors="replace")
-    tech = legacy.technology(text, margins)             # refuses a file that is not such a board, before any folder is made
+    beside = {s: reference.with_suffix(s) for s in (PROJECT, CUSTOM_RULES) if reference.with_suffix(s).exists()}
+    project = json.loads(beside[PROJECT].read_text()) if PROJECT in beside else None
+    # (a file whose rules cannot be read is refused here, before any folder is made)
+    own = current.rules(project) if project else legacy.rules(text)
+    tech = rules.technology(own, rules.copper_layers(text), margins)
     job.mkdir(parents=True)
     ref, bare = job / "ref.kicad_pcb", job / "bare.kicad_pcb"
     shutil.copyfile(reference, ref)
     subprocess.run([settings.KICAD_CLI, "pcb", "upgrade", str(ref)], capture_output=True, text=True, check=True)
     renamed = int(kicad.run(HERE / "kicad_refs.py", ref).rsplit(" ", 1)[1])
     (job / "tech").mkdir()
-    (job / "tech" / (legacy.NAME + ".json")).write_text(json.dumps(tech, indent=1))
-    ref.with_suffix(".kicad_pro").write_text(json.dumps(legacy.project(text, tech, ref.with_suffix(".kicad_pro").name), indent=2) + "\n")
-    ref.with_suffix(".kicad_dru").write_text("(version 1)\n")
+    (job / "tech" / (rules.NAME + ".json")).write_text(json.dumps(tech, indent=1))
+    if project is None:
+        project = legacy.project(text, tech, ref.with_suffix(PROJECT).name)
+    ref.with_suffix(PROJECT).write_text(json.dumps(project, indent=2) + "\n")
+    ref.with_suffix(CUSTOM_RULES).write_text(beside[CUSTOM_RULES].read_text() if CUSTOM_RULES in beside else "(version 1)\n")
     reference_check = check(ref, job / "ref.json")
     kicad.strip(ref, bare, "tracks")
-    made = _step(job, "snapshot", "export", bare, "-o", job / "bare.snapshot.json", "--technology", legacy.NAME,
+    made = _step(job, "snapshot", "export", bare, "-o", job / "bare.snapshot.json", "--technology", rules.NAME,
                  "--source", bare.name)           # the job folder names nothing outside itself: it can be moved
     if made.returncode:
         raise RuntimeError("the bare board gives no snapshot:\n%s%s" % (made.stdout[-2000:], made.stderr[-3000:]))
-    length, vias = legacy.copper_totals(text)
+    length, vias = rules.copper_totals(text)
     doc = {"reference": {"check": reference_check, "track_length": round(length, 1), "vias": vias},
            "references_renamed": renamed, "margins": margins,
-           "mask_opening": legacy.mask_opening(bare.read_text(errors="replace")),
+           "mask_opening": rules.mask_opening(bare.read_text(errors="replace")),
            "min_track_width": tech["rules"]["min_track_width"]}
     (job / "job.json").write_text(json.dumps(doc, indent=1) + "\n")
     return doc
