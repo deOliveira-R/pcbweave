@@ -122,11 +122,15 @@ Results on private boards are left out: everything below can be repeated with th
   middle of the board's edge had no name, so a drawing that fell short there made the whole neighbourhood dearer.
   Naming it showed two older faults. A way that joins a wire of its net inside a cut's strip was not charged for the
   cut, since neither part crosses it alone: one connection was offered the same way, too narrow even for it alone, for
-  30 rounds. And a place too narrow beside a planted via was refused at any price, though the via can move.
-- **What the three bought** (the smaller of the newer boards, six orders, nets with a pour routed or left out: 132 runs): whole in 128
+  30 rounds. And a place too narrow beside a planted via was refused at any price, though the via can move: with the
+  named cuts alone TK44 was no longer whole in order 1, and in that state the connection left out has no way when such
+  places are refused and one of cost 99 without a new via when they are priced.
+- **What the three bought together** (not measured one by one; the smaller of the newer boards, six orders, nets with a pour routed or left out: 132 runs): whole in 128
   against 113, median costs -0.2% in all, 13% more processor time. f-91w on 60 orders: whole in 52 against 37 (19 became
-  whole, 4 stopped being so), left out 8 against 28, median cost -0.8%, time +3%. The other nineteen boards: whole in
-  every order as before, summed median costs +0.02%, time +5%.
+  whole, 4 stopped being so, why is not looked into), left out 8 against 28, median cost -0.8%, time +3%. The other nineteen boards: whole in
+  every order as before, summed median costs +0.26%, time +3%; in the 24 of 114 runs
+  whose copper changed KiCad says the same as before: nothing beyond the designer's board, nothing open. Not run:
+  acez180, amiga2000 and the held-out boards.
 - **From the least width up, when a board is not whole** (`route`, temporary): the 12 runs above that still left a
   connection out are whole with it. The price is track below its class's width: 37% to 58% of it on f-91w, 47% to 53%
   on ISM01, 22% on tGB-prog. Such a board mostly looks cheaper (by up to 17%), because the cost counts mm and vias and not
@@ -437,7 +441,8 @@ of the variants is in the library.
 17. **A wide track leaves the end pad of a fine row by its middle**, where its one neighbour is too near, though it fits by
     the outer corner (`check.leaves` finds that corner and lets the width through; the drawing goes to the middle). On
     ISM01 (pads 0.25 mm wide, 0.5 mm apart) such a track is short by (width - 0.35)/2 whatever is on the board. The same
-    question as the pad cut in two: where on its pad may a wire end. The mechanism is measured, the change not tried.
+    question as the pad cut in two: where on its pad may a wire end. The amounts fit this exactly; that the drawn ends
+    stand at the middle is read from the code and not checked on the drawings. The change is not tried.
 18. **Copper drawn as a graphic** (a logo in a footprint on a copper layer) is not in the snapshot, so the router does
     not know it: one clearance error in KiCad on TK44, in one order of six.
 19. **The cost does not see width.** See the start from the least width, above.
