@@ -53,9 +53,11 @@ def main(argv=None):
     done = route(snapshot, pads, lambda m: print("%7.0f s %s" % (time.time() - start, m), flush=True), watching, a.order)
     with open(a.out, "w") as f:
         json.dump({"tracks": [t for t in done["tracks"] if not t["locked"]], "vias": done["added_vias"],
-                   "closed": done["closed"], "open": done.get("open", {}), "notes": done["notes"]}, f)
+                   "closed": done["closed"], "open": done.get("open", {}), "notes": done["notes"],
+                   "thin": round(done["thin"], 3)}, f)
     left = sum(len(v) for v in done.get("open", {}).values())
-    print("closed %d connections, %d left open" % (sum(done["closed"].values()), left))
+    print("closed %d connections, %d left open, %.0f mm of track below its class's width"
+          % (sum(done["closed"].values()), left, done["thin"]))
     return 0 if not left else 1
 
 

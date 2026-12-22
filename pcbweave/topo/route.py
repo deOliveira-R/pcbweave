@@ -23,8 +23,13 @@ are.
    stays legal (`Weave.widen`); one that stays below its class's width is named so in the notes.
 4. The copper: every wire as the sketch draws it (the router's tracks are all drawn anew), the planted vias as
    vias of the board.
+5. TEMPORARY: a board that is not whole is routed once more, every open connection from the board's least width
+   (`route`). A wire has one width here; copper has one at every place it passes. When a wire has that too, this
+   goes.
 """
 from __future__ import annotations
+
+import math
 
 from ..geometry import Kernel
 from ..geometry.primitives import core_distance
@@ -86,6 +91,26 @@ class _Make:
 
 
 def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
+    """The board routed; where that leaves a connection out, routed again with every open connection sought at the
+    board's least width first and made wider where it then lies. Of the two the one that leaves fewer out is kept, and
+    the first where they leave as many: its wires are as wide as their classes ask wherever they can be.
+    TEMPORARY (the module's point 5): narrow wires close boards that wide ones do not, at the price of tracks below
+    their class's width (`thin`), and a board that is whole at first is never touched by it."""
+    done, missing, wide = _route(snapshot, pad_clearance, log, watch, order)
+    if missing and wide:
+        if log:
+            log("%d connections out: the board again, every open connection from the least width" % missing)
+        again, still, _ = _route(snapshot, pad_clearance, log, watch, order, narrow=True)
+        if log:
+            log("from the least width %d are out: the %s board is kept" % (still, "second" if still < missing else "first"))
+        if still < missing:
+            return again
+    return done
+
+
+def _route(snapshot, pad_clearance, log, watch, order, narrow=False):
+    """One routing of the board: (what `route` returns, how many connections are out, whether any open one was sought
+    wider than the board's least width first). narrow: none is."""
     fixed, problems, ways, clusters = replay.split(snapshot, pad_clearance)
     kernel = Kernel(fixed, copper="all", pad_clearance=pad_clearance)
     R = kernel.rules
@@ -161,7 +186,11 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
             conns[c] = (net, fits, clearance, src, dst)
             notes.setdefault(opens[c], []).append("%s: sought at %.2f mm (no wider wire leaves its copper)" % (c, fits))
     widest = {c: conns[c][1] for c in opens}        # (as wide as each connection starts: what it gets back if it fits)
-    if log and any(conns[c][1] < R.track_width(opens[c]) for c in opens):
+    wide = any(x > R.min_track_width for x in widest.values())
+    if narrow:
+        for c in opens:
+            conns[c] = (conns[c][0], min(conns[c][1], R.min_track_width)) + conns[c][2:]
+    elif log and any(conns[c][1] < R.track_width(opens[c]) for c in opens):
         log("%d connections start narrower than their class: no wider wire leaves their copper"
             % sum(conns[c][1] < R.track_width(opens[c]) for c in opens))
     # the router's wires too: one that stands where a new connection has to pass may go under it
@@ -281,9 +310,12 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
         if c not in opens:
             notes.setdefault(conns[c][0], []).append("%s: the router's wire is out, and the net open there" % c)
     was = [t for t in snapshot["tracks"] if not t["locked"]]
-    return {"tracks": tracks, "removed": was, "added": tracks[len(snapshot["tracks"]) - len(was):],
+    added = tracks[len(snapshot["tracks"]) - len(was):]
+    thin = sum(math.dist(t["start"], t["end"]) for t in added if t["width"] < R.track_width(t["net"]))
+    return {"tracks": tracks, "removed": was, "added": added,
             "vias": snapshot["vias"] + added_vias, "added_vias": added_vias, "closed": closed, "open": left, "notes": notes,
-            "layers": {name: {"base": "legal"} for name in names}}
+            "thin": thin,               # (mm of the router's track below its class's width)
+            "layers": {name: {"base": "legal"} for name in names}}, len(w.out()), wide
 
 
 def check(sk):

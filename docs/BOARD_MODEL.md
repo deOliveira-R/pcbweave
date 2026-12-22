@@ -48,8 +48,8 @@ start from are Cole and Siegel, Leiserson and Maley, and Maley, given from memor
 carries over to round corners and wires of different widths is open (ROUTER_NOTES, open item 8), and nothing here
 rests on it.
 
-**Today** three kinds of cut are asked: every mesh side, every mesh corner to the wall facing it, and any other cut once a
-drawing has fallen short on it. So "has room" is a claim and not a proof.
+**Today** three kinds of cut are asked: every mesh side, every mesh corner to the wall facing it, and any other cut, from a
+corner to a corner or to the inside of a wall, once a drawing has fallen short on it. So "has room" is a claim and not a proof.
 
 ## 3. The ways between them
 
@@ -78,8 +78,9 @@ made-up boards, and on the benchmark.
    drawing that breaks it is recorded with the cut that was missing; the count is a measure of the model. On 40 made-up
    boards 13 of 106 drawings with room in every place asked fell short. In 12 of them a cut from the corner of a pad to the
    middle of the board's edge, across several triangles, is too full (two wires where there is room for one); the sketch
-   asks only for the cuts between two mesh points and, inside one triangle, from a corner to the wall opposite. Such cuts
-   explain 166 of the 236 short places no known cut did.
+   then asked only for the cuts between two mesh points and, inside one triangle, from a corner to the wall opposite. Such cuts
+   explain 166 of the 236 short places no known cut did. They are asked now once a drawing falls short there (the counts
+   below are from before that).
    Real boards are different. In the 120 benchmark runs, before any of the mendings here, 557 short places were at a cut the
    router knows how to find and 4,738, in 45 of the runs, at none; there it only makes the neighbourhood dearer. On the two
    boards with most of them (one order) the cut to a wall explained 8 of 203. Most on the first were the drawing's fault: a

@@ -7,6 +7,7 @@ from pcbweave.geometry import Kernel
 from pcbweave.geometry.items import Rules
 from pcbweave.schemas.technology import TREE_CHAIN, TREE_FREE, TREE_STAR
 from pcbweave.topo import core, weave
+from pcbweave.topo import route as topo_route
 from pcbweave.topo.replay import unjoined
 from pcbweave.topo.route import _shape, route
 from tests.geometry.conftest import make_board, track
@@ -81,7 +82,36 @@ def test_a_connection_too_wide_for_a_gap_goes_in_at_the_widest_step_that_passes(
     done = route(b)
     assert done["closed"] == {"B": 1} and not done["added_vias"]
     assert {t["width"] for t in done["tracks"] if t["net"] == "B"} == {0.35}
+    assert done["thin"] == pytest.approx(sum(math.dist(t["start"], t["end"]) for t in done["tracks"] if t["net"] == "B"))
     assert legal(done, b) and unjoined(after(done, b)) == {}
+
+
+@pytest.mark.parametrize("out, kept, runs", [((0, 0), 0, 1), ((2, 1), 1, 2), ((2, 0), 1, 2), ((1, 1), 0, 2), ((1, 2), 0, 2)])
+def test_a_board_that_is_not_whole_is_routed_again_from_the_least_width_and_the_one_with_fewer_out_kept(out, kept, runs, monkeypatch):
+    asked = []
+
+    def once(*a, narrow=False):
+        asked.append(narrow)
+        return {"run": len(asked) - 1}, out[len(asked) - 1], True
+    monkeypatch.setattr(topo_route, "_route", once)
+    assert route({}) == {"run": kept} and asked == [False, True][:runs]
+
+
+def test_a_board_whose_connections_all_start_at_the_least_width_is_not_routed_twice(monkeypatch):
+    asked = []
+    monkeypatch.setattr(topo_route, "_route", lambda *a, narrow=False: asked.append(narrow) or ({}, 1, False))
+    route({})
+    assert asked == [False]
+
+
+def test_a_board_routed_from_the_least_width_gets_its_classes_widths_where_they_fit():
+    # nothing is in the way of B (Power, 0.5 mm): sought at the least width, it ends as wide as its class
+    b = make_board({ref: part(*at) for ref, at in dict(B1=(4, 10, "B"), B2=(16, 10, "B")).items()}, size=(20.0, 20.0),
+                   classes={"B": "Power"})
+    b["unrouted"] = {"B": 1}
+    done, missing, wide = topo_route._route(b, None, None, None, None, narrow=True)
+    assert not missing and wide and done["thin"] == 0.0
+    assert {t["width"] for t in done["tracks"]} == {0.5} and legal(done, b)
 
 
 def test_a_wire_of_the_routers_taken_out_is_sought_again(weaving, monkeypatch):
@@ -225,7 +255,7 @@ def test_the_command_takes_the_pad_clearances_of_the_boards_description(tmp_path
     (tmp_path / "s.json").write_text(json.dumps({"parts": {ref: {}, "other": {}}}))
     given = []
     monkeypatch.setattr(command, "route", lambda snapshot, pads, *rest: given.append(pads) or {
-        "tracks": [], "added_vias": [], "closed": {}, "open": {}, "notes": {}})
+        "tracks": [], "added_vias": [], "closed": {}, "open": {}, "notes": {}, "thin": 0.0})
 
     def run(*options):
         assert command.main([str(tmp_path / "s.json"), "-o", str(tmp_path / "o.json"), *options]) == 0

@@ -105,6 +105,8 @@ failed, overfull, lines, short = settle(sk, conns, slack=board.SURPLUS)
 - **Vary a track's width** along its length: a wire has one width, so a cluster that `complete` redraws is at its
   class's width or, where that does not fit somewhere, at its router's narrowest from end to end (measured above:
   one Power run on twelve boards). The router narrows in mid-route as well as into pads, so the remedy is a
-  width at every crossing (room rules, drawing and check), not a neck at the ends.
-- **Prove room between two points that share no mesh side.** The drawing catches such a place and `settle` routes
-  round it; the sketch's own rule for it (a cut between any two points: Maley, 1990) is not written.
+  width at every crossing (room rules, drawing and check), not a neck at the ends. Until then `route` has a
+  temporary way out: a board that is not whole is routed again from the least width up.
+- **Prove room everywhere before drawing.** A cut from a corner to any other corner or to the inside of a wall is a
+  place the sketch can ask and price (`Sketch.cut`), but beyond the mesh's own sides it asks only those at which a
+  drawing has fallen short.
