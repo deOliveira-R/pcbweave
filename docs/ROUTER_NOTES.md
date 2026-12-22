@@ -128,7 +128,9 @@ Results on private boards are left out: everything below can be repeated with th
 - **What the three bought together** (not measured one by one; the smaller of the newer boards, six orders, nets with a pour routed or left out: 132 runs): whole in 128
   against 113, median costs -0.2% in all, 13% more processor time. f-91w on 60 orders: whole in 52 against 37 (19 became
   whole, 4 stopped being so, why is not looked into), left out 8 against 28, median cost -0.8%, time +3%. The other nineteen boards: whole in
-  every order as before, summed median costs +0.26%, time +3%; in the 24 of 114 runs
+  every order as before, summed median costs +0.26%, time +3% (on more orders the
+  two that looked dearest are: MOD-MPU9150, 60 orders, mean +1.5%, not told from chance, median 227 before and 224 after;
+  data-manager, 40 orders, mean +0.5%, real); in the 24 of 114 runs
   whose copper changed KiCad says the same as before: nothing beyond the designer's board, nothing open. Not run:
   acez180, amiga2000 and the held-out boards.
 - **From the least width up, when a board is not whole** (`route`, temporary): the 12 runs above that still left a
