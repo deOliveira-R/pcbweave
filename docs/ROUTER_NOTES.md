@@ -271,8 +271,23 @@ dearer its best way gets when every side that the ideals of other nets contest i
   large boards the annealed placement is also much longer than the spring start it began from (1,811 to about 2,800
   mm on the 102-part board). The best three of 32 plain placements picked by the same charge route cheaper than the
   mean charged placement on 17 of 19 boards: with this annealer, choosing among seeds gains more than steering one.
-  What is open is therefore the annealer (its spread, and what it loses from its start on large boards), before
-  its objective.
+  What is open is therefore the annealer, before its objective (next item; that it "loses" from its spring start was
+  wrong: that start overlaps, and was never a placement).
+- **Why the placer's result moves with its seed: diagnosed, by airwire length alone (nothing routed).** Nineteen
+  boards, 32 plain seeds each against 8 of a random start, 8 of a short first reach (2 mm) and 4 of runs with four
+  times the moves.
+  - *The search forgets its start.* The first temperature is set from moves a quarter of the board long; airwire
+    length rises to 1.4 to 5 times the start's within the first eight of 100 steps, and a random start ends where the
+    spring start does (within two errors on 18 of 19 boards; worse on data-manager). It is still worth having: the
+    start made legal with no search is longer than the search's end on 18 of 19, by up to 57%.
+  - *It cools too fast to be repeatable, but slower is not the better buy.* Four times the moves takes the spread to
+    0.6 of what it was (median) and shortens the mean on most boards of 24 parts or more. The best of four plain runs
+    costs the same and is as good: the long run is beyond two errors better on one board, worse on two.
+  - *A short first reach keeps the start*, at no cost: better beyond two errors on 8 boards (5 to 13%), worse on 3
+    (4, 10 and 39%, two of them among the largest). Neither start is right for every board, which speaks for trying both.
+  - *Parts without a net leave the board.* Off it the penalty is the same everywhere, so they wander (up to 1.3 m), and
+    a swap can send a wired part after them. Refusing moves whose centre leaves the ground's map stops it, but on
+    eight boards with 16 seeds no board got clearly shorter and one got longer: a fault, not the cause of the spread.
 - **A descent in which every wire may push its neighbours recovers 0.4%.** The descent's move lets only a wire with
   vias push. With every wire put in anew pushing whoever is in its way, the pushed put in again, and the remembered
   prices forgotten first (with them 13 moves of 10,601 are kept: the prices forbid the push), 99 of 1,306 moves that
