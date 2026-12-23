@@ -442,4 +442,22 @@ impl Weave {
         }
         (over, bad)
     }
+
+    /// `settle`, and then what is not legal comes out, until the board is legal: those that were out when it began (what was in
+    /// was legal without them), and where none of them is at fault whoever is. Returns who came out.
+    pub fn fill(&mut self, slack: f64, ends: Ends) -> Vec<i32> {
+        let new: BTreeSet<i32> = self.out().into_iter().collect();
+        let (mut over, mut bad) = self.settle(slack, ends);
+        let mut taken = vec![];
+        loop {
+            let mut at: BTreeSet<i32> = BTreeSet::new();
+            for (li, o) in over.iter().enumerate() { for (p, _) in o { at.extend(self.takers(li, *p)) } }
+            for (li, b) in bad.iter().enumerate() { for s in b { at.insert(self.b.layers[li].wire(s.0).conn); } }
+            if at.is_empty() { return taken }
+            let who: Vec<i32> = if at.is_disjoint(&new) { at.into_iter().collect() } else { at.intersection(&new).copied().collect() };
+            for c in &who { self.take_out(*c, false) }
+            taken.extend(who);
+            (over, bad) = (self.over(), self.bad(slack));
+        }
+    }
 }

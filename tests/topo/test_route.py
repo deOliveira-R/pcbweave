@@ -8,9 +8,10 @@ from pcbweave.geometry import Kernel
 from pcbweave.geometry.items import Rules
 from pcbweave.schemas.technology import TREE_CHAIN, TREE_FREE, TREE_STAR
 from pcbweave.topo import core, weave
+from pcbweave.topo.board import SURPLUS
 from pcbweave.topo.replay import unjoined
 from pcbweave.topo.route import _shape, route
-from tests.geometry.conftest import make_board, track
+from tests.geometry.conftest import TECH, make_board, make_pad, make_part, track
 from tests.topo.test_complete import FRONT, board, part, walled
 
 
@@ -78,19 +79,19 @@ def test_a_connection_too_wide_for_a_gap_goes_in_at_the_widest_step_that_passes(
 
 
 def test_a_wire_of_the_routers_taken_out_is_sought_again(weaving, monkeypatch):
-    # the first drawing is said to fall short on the router's wire (A): it comes out, and has to be back in the end
+    # the first filling is made to leave the router's wire (A) out as not legal: it has to be back in the end
     theirs = track("A", FRONT, (4, 4), (16, 4), locked=False)
     b = board([theirs], {"B": 1}, A1=(4, 4, "A"), A2=(16, 4, "A"), B1=(4, 10, "B"), B2=(16, 10, "B"))
-    real, calls = weaving.settle, []
+    real, calls = weaving.fill, []
 
-    def settle(self, *a, **k):
-        failed, over, bad = real(self, *a, **k)
+    def fill(self, *a, **k):
+        came_out = real(self, *a, **k)
         calls.append(self.out())
         if len(calls) == 1:
-            li, wid = next((li, wid) for c, ws in self.wires.items() if "open" not in c for li, wid in ws)
-            bad = {li: [(wid, (10.0, 4.0))]}
-        return failed, over, bad
-    monkeypatch.setattr(weaving, "settle", settle)
+            came_out = [c for c in self.wires if "open" not in c]
+            self.take_out(*came_out)
+        return came_out
+    monkeypatch.setattr(weaving, "fill", fill)
     done = route(b)
     assert len(calls) == 2 and calls[1] == []
     assert done["closed"] == {"B": 1} and unjoined(after(done, b)) == {}
@@ -99,37 +100,60 @@ def test_a_wire_of_the_routers_taken_out_is_sought_again(weaving, monkeypatch):
 
 
 def test_a_wire_of_the_routers_that_was_narrowed_gets_its_width_back_where_it_fits(weaving, monkeypatch):
-    # every drawing is said to fall short on the router's wire (A) as wide as it is: it goes in narrower, and lies free
+    # every filling is made to leave the router's wire (A) out as wide as it is: it goes in narrower, and lies free
     theirs = track("A", FRONT, (4, 4), (16, 4), locked=False)
     b = board([theirs], {"B": 1}, A1=(4, 4, "A"), A2=(16, 4, "A"), B1=(4, 10, "B"), B2=(16, 10, "B"))
-    real, narrow = weaving.settle, []
+    real, narrow = weaving.fill, []
 
-    def settle(self, *a, **k):
-        failed, over, bad = real(self, *a, **k)
-        for li, wid in (x for c, ws in self.wires.items() if "open" not in c for x in ws):
+    def fill(self, *a, **k):
+        came_out = real(self, *a, **k)
+        for c, li, wid in [(c, *w) for c, ws in self.wires.items() if "open" not in c for w in ws]:
             if self.sketches[li].wires[wid].width == theirs["width"]:
-                bad.setdefault(li, []).append((wid, (10.0, 4.0)))
+                self.take_out(c)
+                came_out.append(c)
             else:
                 narrow.append(wid)
-        return failed, over, bad
-    monkeypatch.setattr(weaving, "settle", settle)
+        return came_out
+    monkeypatch.setattr(weaving, "fill", fill)
     done = route(b)
     assert narrow and {t["width"] for t in done["tracks"] if t["net"] == "A"} == {theirs["width"]}
     assert legal(done, b) and unjoined(after(done, b)) == {}
 
 
-def test_a_connection_taken_out_that_stays_out_is_said_open_in_the_end(weaving, monkeypatch):
-    # every drawing is said to fall short on the open connection (B): it is taken out each time, and never in
-    b = board([], {"B": 1}, B1=(4, 10, "B"), B2=(16, 10, "B"))
-    real = weaving.settle
+def test_what_no_way_is_legal_for_comes_out_the_new_ones_first_and_costs_no_other_its_place(weaving, monkeypatch):
+    # E and H each have the middle one of three pins so close together that a wire of the least width has the clearance on
+    # both sides and nothing to spare: there is room for it by the count, and none as drawn. A and B have all the room there
+    # is. E is in when the filling begins, the others are out: H comes out, then, with no new one at fault, E
+    least, clearance = TECH["rules"]["min_track_width"], TECH["classes"]["Default"]["clearance"]
+    b = board([], {n: 1 for n in "ABEH"}, A1=(4, 4, "A"), A2=(16, 4, "A"), B1=(4, 16, "B"), B2=(16, 16, "B"), E1=(16, 8, "E"), H1=(16, 12, "H"))
+    for net, y in (("E", 8.0), ("H", 12.0)):
+        pins = [make_pad(str(k), n, "rect", (least, 1.0), at=((least + clearance) * (k - 1), 0.0)) for k, n in enumerate((net + "left", net, net + "right"))]
+        b["parts"]["U" + net] = make_part("F", 4.0, y, 0.0, pins)
+        b["nets"][net]["pads"].append(["U" + net, 1])
+    got = []
+    with monkeypatch.context() as m:
+        m.setattr(weaving, "fill", lambda self, slack: got.append(self) or [])
+        route(b, tries=0)
+    w = got[0]
+    for c in w.out():
+        w.set_width(c, least)
+    w.place("E/open/1")
+    assert sorted(w.out()) == ["A/open/1", "B/open/1", "H/open/1"] and w.rank("E/open/1") < w.rank("H/open/1")
+    assert w.fill(SURPLUS) == ["H/open/1", "E/open/1"]
+    assert sorted(w.out()) == ["E/open/1", "H/open/1"] and w.legal(SURPLUS)
 
-    def settle(self, *a, **k):
-        failed, over, bad = real(self, *a, **k)
-        for c, ws in self.wires.items():
-            for li, wid in ws:
-                bad.setdefault(li, []).append((wid, (10.0, 10.0)))
-        return failed, over, bad
-    monkeypatch.setattr(weaving, "settle", settle)
+
+def test_a_connection_taken_out_that_stays_out_is_said_open_in_the_end(weaving, monkeypatch):
+    # every filling is made to leave the open connection (B) out as not legal
+    b = board([], {"B": 1}, B1=(4, 10, "B"), B2=(16, 10, "B"))
+    real = weaving.fill
+
+    def fill(self, *a, **k):
+        came_out = real(self, *a, **k) + list(self.wires)
+        for c in list(self.wires):
+            self.take_out(c)
+        return came_out
+    monkeypatch.setattr(weaving, "fill", fill)
     done = route(b, tries=0)
     assert done["closed"] == {} and [len(v) for v in done["open"].values()] == [1]
     assert any("taken out" in n for n in done["notes"]["B"]) and "no way found" in done["notes"]["B"][-1]

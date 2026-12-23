@@ -524,6 +524,14 @@ nothing gives way did not always close it (of seven such orders three were not w
   gain, and the next followed at once. Where they also get as much as the first fill took, before the first negotiation, the
   small boards end 0.4% dearer, but of the 12 starts above one stays open and four end 4 to 6% dearer: the negotiation right
   after the fill is the one that closes most.
+- **What a negotiation leaves is as much of it as is legal.** It puts all that is wanted in at any price, and what the rules of
+  room do not see (a pad that no wire can leave as drawn) lies too near to something until its end. The whole of it was refused
+  then, with all that it had found. Now what is not legal comes out, as after the first fill (one step for both:
+  `Weave.fill`), and what is out is tried once more where nothing gives way, because of two that come out together each may
+  have a way without the other. Where several are wanted at once one goes in again after 14 of 25 negotiations, and of the 9
+  that were kept 4 were kept only for that. In the end it brings little: over 13 crowded placements 46 connections stayed
+  open and now 44 (three runs one fewer, one run one more), and 24 boards with one pad walled in and 12 that were nearly done
+  end as they did.
 - **It is not the width.** Ten such starts filled again from the least width are all whole, and end 8% dearer: a board filled
   narrow lies in narrow ways, and the move does not lead it out. Narrowing what a try takes out finds a way more often (6
   times in 1635 tries, 5 in 3841 without: few to tell by) and ended ISM01 2 to 3% dearer; narrowing every wire is no better.

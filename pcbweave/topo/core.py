@@ -30,7 +30,7 @@ NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sy
 # in the package where it was installed, in the source tree where it was built (`setup.py`; `cargo build --release`)
 PLACES = (pathlib.Path(__file__).resolve().parent / NAME, pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME)
 NONE = 2 ** 32 - 1              # the core's "no such point"
-PROTOCOL = 9                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
+PROTOCOL = 10                   # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
 FNV = (0xcbf29ce484222325, 0x100000001b3, 2 ** 64)      # FNV-1a, 64 bits: its offset basis, its prime, its size (as `core/build.rs`)
 TRIES_A_CALL = 10               # tries of `improve` between two looks at the clock (chosen: a try takes 1/100 to 1/3 s)
 _Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
@@ -144,10 +144,6 @@ def _cut(at):
     """A straight cut (`Sketch.cuts`): its far end is a point, or a wall as a pair of points."""
     u, v = at
     return u, v if isinstance(v, int) else tuple(v)
-
-
-def _places(over):
-    return {(kind, _cut(at) if kind == "cut" else tuple(at)) if c is None else (kind, tuple(at), c): mm for kind, at, c, mm in over}
 
 
 class Weave(weave.Weave):
@@ -282,23 +278,18 @@ class Weave(weave.Weave):
 
     # ------------------------------------------------------------------------------------------ what a Weave does
 
-    def _found(self, got):
-        over, bad = got
-        return ({li: _places(o) for li, o in enumerate(over) if o}, {li: [(w, tuple(at), mm) for w, at, mm in b] for li, b in enumerate(bad) if b})
-
     def take_out(self, name, pushed=False):
         self._change("take_out", name=self._number[name])
 
     def place(self, name):
         return [self._order[i] for i in self._change("place", name=self._number[name])]
 
-    def settle(self, slack=0.0):
-        over, bad = self._found(self._change("settle", slack=slack))
-        return self.out(), over, bad
+    def fill(self, slack=0.0):
+        return [self._order[i] for i in self._change("fill", slack=slack)]
 
-    def standing(self, slack=0.0):
-        """({layer index: overfull places}, {layer index: shortfalls}) of the board as it is."""
-        return self._found(self._call("standing", slack=slack))
+    def negotiate(self, *args, **kwargs):
+        raise CoreError("the core fills a board whole (`fill`): Python's negotiation would change the sketches and not the core's board")
+    settle = negotiate
 
     def legal(self, slack=0.0):
         return self._call("legal", slack=slack)

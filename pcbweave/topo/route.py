@@ -14,7 +14,7 @@ are.
    router's wires. A class may give its nets a shape (`_shape`): then each connection goes to one part, and its
    wire is the same copper as its two ends alone: from the net's other wires and pads it keeps the clearance it
    keeps from another net's.
-3. The first fill, `Weave.settle`. A connection that is still short in a drawing, or stands in a place too full, when
+3. The first fill, `Weave.fill`. A connection that is still short in a drawing, or stands in a place too full, when
    the negotiation ends is taken out: what is left is legal to the sketch. Whatever is then not in (an open
    connection, or a wire of the router's that came out) is sought again one step of the technology's width ladder
    narrower at a time, down to the board's least track width, and with it whoever is in its way
@@ -214,32 +214,17 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improv
             watch(w, message)
         w.log = step
 
-    def settle():
-        """`Weave.settle`; then what is not legal when the negotiation ends comes out, until the sketches are."""
-        failed, over, bad = w.settle(board.SURPLUS)
-        while over or bad:
-            out = set()
-            for li, places in over.items():
-                sk = sketches[li]
-                for place in places:
-                    out |= {sk.wires[wid].conn for wid in sk.at(place)}
-            for li, short in bad.items():
-                out |= {sketches[li].wires[b[0]].conn for b in short}
-            if not out:
-                break
-            # (the new connections first: the router's wires were legal before them)
-            for c in sorted(out & set(opens), key=w.rank) or sorted(out, key=w.rank):
-                w.take_out(c)
-                notes.setdefault(opens.get(c, conns[c][0]), []).append(
-                    "%s: taken out at %.2f mm (not legal when the negotiation ended)" % (c, conns[c][1]))
-            over = {li: o for li, o in ((li, sk.overfull()) for li, sk in enumerate(sketches)) if o}
-            bad = {li: b for li, b in ((li, check(sk)) for li, sk in enumerate(sketches)) if b}
-    settle()
+    def fill():
+        """`Weave.fill`, with a note of what came out."""
+        for c in w.fill(board.SURPLUS):
+            notes.setdefault(opens.get(c, conns[c][0]), []).append(
+                "%s: taken out at %.2f mm (not legal when the negotiation ended)" % (c, conns[c][1]))
+    fill()
     if any(c not in opens for c in w.out()):
         # a wire of the router's that came out was laid along its tracks and never sought: first as wide as it was
         if log:
             log("%d connections sought again as wide as they were" % len(w.out()))
-        settle()
+        fill()
     # what is not in (an open connection with no way at its class's width, a wire of the router's taken out) is
     # sought again one step of the width ladder narrower, down to the board's least: a wide track does not enter a
     # fine-pitch pad, and a wire has one width (`finish.widths` allows the neck-down; `finish.widen` leaves a
@@ -266,7 +251,7 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improv
         if log:
             log("%d connections sought again, %d of them at %.2f mm, and %d in their way"
                 % (len(out), len(thin), width, len(give)))
-        settle()
+        fill()
     if moving and w.legal(board.SURPLUS):       # (what was not legal is out)
         w.improve(w.rank.number(), improve, tries, board.SURPLUS)
     # a connection that ended narrower than it started is made wider where it lies, as wide as the board then
@@ -317,8 +302,3 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improv
             "vias": snapshot["vias"] + added_vias, "added_vias": added_vias, "closed": closed, "open": left, "notes": notes,
             "thin": thin,               # (mm of the router's track below its class's width)
             "layers": {name: {"base": "legal"} for name in names}}
-
-
-def check(sk):
-    from .check import shortfalls
-    return shortfalls(sk, draw(sk)[0], board.SURPLUS)

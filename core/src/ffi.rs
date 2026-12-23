@@ -1,8 +1,8 @@
 //! The core as Python sees it (`topo/core.py`): a board handed over as JSON (numbers come back exactly), calls by name.
-use crate::board::{E, Layer, Name, Named, Ob, Owner, Place};
+use crate::board::{E, Layer, Name, Named, Ob, Owner};
 use crate::nets::{Copper, Net};
 use crate::num::P;
-use crate::weave::{Conn, Drill, Over, Weave};
+use crate::weave::{Conn, Drill, Weave};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::ffi::{CString, c_char};
@@ -38,13 +38,6 @@ impl From<RawLayer> for Layer {
 }
 fn name(n: &Name) -> Value {
     match n { Name::Point(v) => json!(v), Name::Any => json!("any"), Name::Wall(a, b) => json!({"wall": [a, b]}), Name::Site(x, y) => json!([f64::from_bits(*x), f64::from_bits(*y)]) }
-}
-fn places(l: &Layer, over: &Over) -> Value {
-    over.iter().map(|(p, mm)| match p {
-        Place::Cut(u, v) => json!(["cut", [u, v], null, mm]),
-        Place::Side(e) => json!(["side", l.edges[*e as usize], null, mm]),
-        Place::Corner(t, c) => json!(["corner", l.tris[*t as usize], c, mm]),
-    }).collect()
 }
 fn layer(l: &Layer) -> Value {
     let ob = |o: &Ob| json!([o.poly, o.net, o.cl, o.core, o.grow, o.gone]);
@@ -96,7 +89,7 @@ struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name
     #[serde(default)] seed: u64, #[serde(default)] first: u64, #[serde(default)] most: u64 }
 pub type Log = extern "C" fn(*const c_char);
 /// What is said across the border: raised with every change of it, here and in `topo/core.py` (`PROTOCOL`).
-pub const PROTOCOL: u32 = 9;
+pub const PROTOCOL: u32 = 10;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;
@@ -109,8 +102,7 @@ fn call(w: &mut Weave, c: Call, log: Log) -> Value {
         "out" => json!(w.out()),
         "take_out" => { w.take_out(c.name, false); Value::Null }
         "place" => json!(w.place(c.name, true)),
-        "settle" => { let (over, bad) = w.settle(c.slack, &mut |_, _| true); json!([w.b.layers.iter().zip(&over).map(|(l, o)| places(l, o)).collect::<Vec<_>>(), bad]) }
-        "standing" => { let (over, bad) = (w.over(), w.bad(c.slack)); json!([w.b.layers.iter().zip(&over).map(|(l, o)| places(l, o)).collect::<Vec<_>>(), bad]) }
+        "fill" => json!(w.fill(c.slack, &mut |_, _| true)),
         "legal" => json!(w.legal(c.slack)),
         "in_the_way" => json!(w.in_the_way(c.name)),
         "set_width" => { w.b.widths[c.name as usize] = c.width; Value::Null }

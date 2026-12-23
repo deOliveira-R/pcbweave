@@ -18,7 +18,7 @@ from pcbweave.topo.replay import unjoined
 from pcbweave.topo.route import route
 from pcbweave.topo.sketch import VIA_COST
 from pcbweave.topo.weave import Order
-from tests.geometry.conftest import track, via
+from tests.geometry.conftest import TECH, make_pad, make_part, track, via
 from tests.topo.test_complete import FRONT, board
 from tests.topo.test_core import EASY, ENDS_NARROW, IN_THE_WAY, MANY_ROUNDS, NO_ROOM, crowded, seen
 
@@ -26,9 +26,10 @@ pytestmark = pytest.mark.skipif(not core.there(), reason="the compiled core is n
 
 TRIES = 60          # (enough for gains on every board here; a try of theirs takes some ms)
 CHEAPER_NOT_WHOLE = (9, 14, 2, 1.0, 6.0, 11.0)      # a board of `crowded` on which a negotiation is kept and something stays open
-ANOTHER_DUE = (7, 14, 2, 1.0, 6.0, 11.0)            # and one on which a sweep brings nothing before the next negotiation is due
+ANOTHER_DUE = (37, 12, 2, 0.99, 7.0, 11.0)          # and one on which a sweep brings nothing before the next negotiation is due
 OPEN_COST, THIN_COST, LEAST_OF_A_SWEEP = 1000.0, 1.0, 1e-3      # (as core/src/moves.rs)
 BACK = "B.Cu"
+NO_VIAS = [track("V%d" % j, BACK, (0.5, 1 + 0.8 * j), (19.5, 1 + 0.8 * j)) for j in range(23)]       # (the other layer is full)
 
 
 def filled(b, order, monkeypatch):
@@ -243,23 +244,49 @@ def test_a_wire_of_the_routers_that_the_negotiation_leaves_out_is_said_to_be_ope
     assert done["open"].keys() == {"GND"} and done["closed"]["A"] == 1
 
 
-def test_what_is_wanted_goes_in_where_everything_has_to_move_on_by_one(monkeypatch):
+@pytest.mark.parametrize("walled_in", [False, True])
+def test_what_is_wanted_goes_in_where_everything_has_to_move_on_by_one(walled_in, monkeypatch):
     # a wall with 14 slots of one wire each, and no via anywhere. 13 wires go straight through the first 13, from edge to edge
     # of the board. One more, left of them all, can only take the first slot. (Tries in which nothing gives way do not find
     # that: 600 of them did not for a row of six.)
+    # walled_in: beside them the middle pin of three, so close that a wire of the least width has the clearance on both sides
+    # and nothing to spare: no way that is drawn for it is legal. It stays out, and does not cost the other its way.
     n, step, slot, half, y = 13, 1.1, 0.55, 0.1, 10.0
     at = [3.0 + step * k for k in range(n + 1)]
     ends = [0.5, *(x + side * (slot / 2 + half) for x in at for side in (-1, 1)), 19.5]
     wall = [track("W%d" % j, FRONT, (p, y), (q, y)) for j, (p, q) in enumerate(zip(ends[::2], ends[1::2]))]
-    no_vias = [track("V%d" % j, BACK, (0.5, 1 + 0.8 * j), (19.5, 1 + 0.8 * j)) for j in range(23)]
     pads = {"%s%s" % (net, end): (x, y + dy, net) for net, x in [("Z", 1.5), *(("N%d_" % k, at[k]) for k in range(n))] for end, dy in (("1", 9.4), ("2", -9.4))}
-    w, _ = filled(board(wall + no_vias, {net: 1 for _, _, net in pads.values()}, **pads), 1, monkeypatch)
+    b = board(wall + NO_VIAS, {net: 1 for _, _, net in pads.values()}, **pads)
+    if walled_in:
+        least, clearance = TECH["rules"]["min_track_width"], TECH["classes"]["Default"]["clearance"]
+        pins = [make_pad(str(k), net, "rect", (least, 1.0), at=((least + clearance) * (k - 1), 0.0)) for k, net in enumerate(("G", "H", "I"))]
+        b["parts"].update(U=make_part("F", 18.8, 4.0, 0.0, pins), P=make_part("F", 18.8, 7.0, 0.0, [make_pad("1", "H", "rect", (0.5, 0.5))]))
+        b["unrouted"]["H"] = 1
+        b["nets"]["H"] = {"class": "Default", "pads": [["U", 1], ["P", 0]]}
+    w, _ = filled(b, 1, monkeypatch)
     for c in list(w.wires):
         w.take_out(c)
     for k in range(n):
         w.place("N%d_/open/1" % k)
-    assert w.missing() == ["Z/open/1"] and w.legal(SURPLUS)
-    assert one(w, 0)["wanted"] == 0 and w.legal(SURPLUS)
+    assert sorted(w.missing()) == [*["H/open/1"][:walled_in], "Z/open/1"] and w.legal(SURPLUS)
+    assert one(w, 0)["wanted"] == walled_in and w.legal(SURPLUS)
+    assert w.missing() == ["H/open/1"][:walled_in]
+
+
+def test_of_two_that_a_negotiation_takes_out_together_the_one_that_fits_alone_goes_in_again(monkeypatch):
+    # two pads side by side, narrower than a wire, in a cup that is open at one end. A wire may leave either of them, but two
+    # that leave come too near each other, which only the drawing finds out: both are taken out, though each has a way alone
+    pitch = TECH["rules"]["min_track_width"] + TECH["classes"]["Default"]["clearance"] - 0.02
+    cup = [(8.8, 8.0), (8.8, 5.5), (11.2, 5.5), (11.2, 8.0)]
+    b = board([track("W", FRONT, p, q) for p, q in zip(cup, cup[1:])] + NO_VIAS, {"P": 1, "Q": 1}, P2=(8, 16, "P"), Q2=(12, 16, "Q"))
+    b["parts"]["U"] = make_part("F", 10.0, 6.0, 0.0, [make_pad(n, n, "rect", (0.04, 0.6), at=(side * pitch / 2, 0.0)) for n, side in (("P", -1), ("Q", 1))])
+    for k, net in enumerate("PQ"):
+        b["nets"][net]["pads"].append(["U", k])
+    w, _ = filled(b, 1, monkeypatch)
+    for c in list(w.wires):
+        w.take_out(c)
+    assert len(w.missing()) == 2
+    assert one(w, 0)["wanted"] == 1 and w.legal(SURPLUS)
 
 
 @pytest.mark.parametrize("spec", [NO_ROOM, CHEAPER_NOT_WHOLE])

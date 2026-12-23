@@ -1,7 +1,7 @@
 """All the connections of a board negotiated together, through all its layers.
 
     w = Weave(sketches, connections, drill)
-    failed, over, bad = w.settle(slack)         # w.vias: {name: [(x, y), ...]}
+    came_out = w.fill(slack)                    # w.wires, w.vias: {name: ...}; w.missing(): what is still wanted
 
 `sketch.route_all` negotiates the wires of one layer. Here a connection is a way through the board: wires on one
 or more layers and the vias between them, and all of it is one thing to the negotiation.
@@ -486,3 +486,19 @@ class Weave:
             for name in sorted(again, key=self.rank):
                 self.take_out(name, True)
         return failed, over, bad
+
+    def fill(self, slack=0.0):
+        """`settle`, and then what is not legal comes out, until the board is legal: those that were out when it began
+        (what was in was legal without them), and where none of them is at fault whoever is. Returns who came out."""
+        new, taken = set(self.out()), []
+        _, over, bad = self.settle(slack)
+        while over or bad:
+            at = {c for li, places in over.items() for place in places for c in self._takers(li, place)}
+            at |= {self.sketches[li].wires[b[0]].conn for li, short in bad.items() for b in short}
+            who = sorted(at & new or at, key=self.rank)
+            for name in who:
+                self.take_out(name)
+            taken += who
+            over = {li: o for li, o in ((li, sk.overfull()) for li, sk in enumerate(self.sketches)) if o}
+            bad = {li: b for li, b in ((li, shortfalls(sk, draw(sk)[0], slack)) for li, sk in enumerate(self.sketches)) if b}
+        return taken

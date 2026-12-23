@@ -138,16 +138,20 @@ impl Weave {
         self.dear.clear();
     }
     /// A try at all that is wanted: the negotiation from the board that stands, with its prices at their start. Each goes in at
-    /// any price, and who made way for it the same, until nobody has to. (The first filling gives a connection up when every
-    /// way for it costs more than `COST_MAX`: on a tight board that is when its prices are worn, room or not.)
+    /// any price, and who made way for it the same, until nobody has to. What is not legal then comes out again, and what is
+    /// out is tried once more where nothing gives way: one that has no way does not cost the others theirs. (The first filling
+    /// gives a connection up when every way for it costs more than `COST_MAX`: on a tight board that is when its prices are
+    /// worn, room or not.)
     fn negotiated(&mut self, wanted: &[i32], slack: f64, before: f64, rng: &mut Rng) -> bool {
         let keep = self.b.clone();
         self.work[2] += 1;
         let fixed: Vec<i32> = (0..self.conns.len() as i32).filter(|c| self.in_net[*c as usize].is_none() && self.is_in(*c)).collect();
         for c in wanted { self.b.widths[*c as usize] = *self.net_of(*c).unwrap().widths.last().unwrap() }
         (self.rips, self.rounds) = (0, 0);
-        self.settle(slack, &mut |w, c| w.aim(c, rng));
+        self.fill(slack, &mut |w, c| w.aim(c, rng));
         self.firm();
+        // (who came out together with another may have a way now that the other is gone)
+        for c in self.wanted() { self.seat(c, slack, true, rng) }
         // (a wire that may not move may make way here as in the first filling, but then it is in again: no later try puts it back)
         let stays = fixed.iter().all(|c| self.is_in(*c)) && self.cost() < before - LEAST_GAIN && self.legal(slack);
         if !stays { self.b = keep }
