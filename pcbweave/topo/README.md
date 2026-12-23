@@ -88,12 +88,15 @@ The narrower widths of the first fill stay, and at the end a wire narrower than 
   is one connection less than it has pieces, whichever of its connections are out.
 - **A way is as long as its line pulled tight** round the corners it has passed (`core/src/length.rs`). The negotiation
   counts through the middles of the mesh's sides, which on an open board are far from where the wire will lie.
+- **While something is open a try may be a negotiation**, from the board that stands and with its prices at their start. The
+  first fill gives a connection up when its prices are worn out, which on a tight board is long before the room is
+  (docs/ROUTER_NOTES.md). After one that comes to nothing the other tries get as much work before the next is made.
 - **What a drawing refutes stays known.** A gap between coppers that stand, where the room rules find room and the
   drawing does not, is a cut from then on, unless the board that stands is itself too full there by the count: it is legal
   as drawn, and stays legal by its count.
 - **Chance says where to look, never what is true.** The place, the number and the order are drawn at random; whether
-  the board is legal, whole and cheaper is found out from the board as drawn. The core has no clock: a try depends on the
-  board, the seed (`--order`) and its own number, so `--tries N` makes the same board again, on any machine.
+  the board is legal, whole and cheaper is found out from the board as drawn. The core has no clock: what a try does follows
+  from the seed (`--order`) and the tries before it, so `--tries N` makes the same board again, on any machine.
 
 ## Measured (board1)
 

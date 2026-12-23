@@ -48,6 +48,8 @@ pub struct Board {
 type Short = Vec<(u32, P, f64)>;
 struct Drawing { lines: Lines, length: f64, short: Option<(f64, Short)> }
 type Box4 = (f64, f64, f64, f64);
+/// Asked before the negotiation puts a connection in: it may give it other ends; false: it is not wanted any more.
+pub type Ends<'a> = &'a mut dyn FnMut(&mut Weave, i32) -> bool;
 pub type Over = Vec<(Place, f64)>;
 
 pub struct Weave {
@@ -56,6 +58,8 @@ pub struct Weave {
     pub nets: Vec<Net>, pub in_net: Vec<Option<usize>>,
     /// ways are measured by their lines pulled tight (`length.rs`): in the one move
     pub tight: bool,
+    /// the work of negotiations that came to nothing which the other tries have not matched yet (`moves.rs`)
+    pub owed: u64,
     kept: Option<Board>, memo: Vec<Memo>, drawings: Vec<VecDeque<(u64, Drawing)>>, pub log: Box<dyn Fn(&Weave, &str)>,
     /// work done, for tests that count it: searches, states taken from their heaps, boards copied (`work()` adds the drawing's)
     pub work: [u64; 3],
@@ -72,7 +76,7 @@ impl Weave {
         let mut in_net = vec![None; nc];
         for (n, net) in nets.iter().enumerate() { for c in &net.conns { in_net[*c as usize] = Some(n) } }
         Weave {
-            nets, in_net, tight: false,
+            nets, in_net, tight: false, owed: 0,
             b: Board { layers, wires, widths, planted: vec![vec![]; nc], at_via: vec![FxHashMap::default(); nl], soft: vec![FxHashMap::default(); nl] },
             conns, dear: FxHashMap::default(), news: BTreeSet::new(), rips: 0, rounds: 0, kept: None, memo: (0..nl).map(|_| Memo::default()).collect(),
             drawings: (0..nl).map(|_| VecDeque::new()).collect(), log: Box::new(|_, _| ()), work: [0; 3], told: std::cell::RefCell::new(vec![FxHashMap::default(); nl]),
@@ -303,18 +307,18 @@ impl Weave {
 
     fn overfull(&mut self) -> Vec<Over> { self.b.layers.iter_mut().map(|l| l.overfull()).collect() }
 
-    pub fn negotiate(&mut self) -> Vec<Over> {
-        let mut queue: VecDeque<i32> = self.out().into();
+    pub fn negotiate(&mut self, ends: Ends) -> Vec<Over> {
+        let mut queue: VecDeque<i32> = self.missing().into();
         let mut over = vec![];
         for rnd in 0..MAX_ROUNDS {
             for l in &mut self.b.layers { l.present = min(PRESENT * GROWTH.powf(self.rounds as f64), PRESENT_MAX) }
             self.rounds += 1;
-            let before = (self.out(), self.rips);
+            let before = (self.missing(), self.rips);
             while !queue.is_empty() && self.rips < MAX_RIPS {
                 let name = queue.pop_front().unwrap();
-                if !self.is_in(name) { queue.extend(self.place(name, true, true)) }
+                if !self.is_in(name) && ends(self, name) { queue.extend(self.place(name, true, true)) }
             }
-            let failed = self.out();
+            let failed = self.missing();
             over = self.overfull();
             let n_over: usize = over.iter().map(|o| o.len()).sum();
             let at_vias = over.iter().enumerate().flat_map(|(li, o)| o.iter().map(move |p| (li, p.0))).filter(|(li, p)| !self.vias_at(*li, *p).is_empty()).count();
@@ -335,7 +339,7 @@ impl Weave {
             for at in crowded { *self.dear.entry(at).or_insert(0.0) += HISTORY }
             queue = failed.into();
             for name in again {
-                if self.is_in(name) { self.take_out(name, false); queue.extend(self.place(name, true, true)) }
+                if self.is_in(name) { self.take_out(name, false); if ends(self, name) { queue.extend(self.place(name, true, true)) } }
             }
         }
         over
@@ -547,10 +551,10 @@ impl Weave {
         got
     }
 
-    pub fn settle(&mut self, slack: f64) -> (Vec<Over>, Vec<Short>) {
+    pub fn settle(&mut self, slack: f64, ends: Ends) -> (Vec<Over>, Vec<Short>) {
         let (mut over, mut bad) = (vec![], vec![]);
         for rnd in 0..DRAW_ROUNDS {
-            over = self.negotiate();
+            over = self.negotiate(ends);
             let lines = self.lines();
             bad = self.shorts(&lines, slack);
             let on: BTreeSet<i32> = bad.iter().enumerate().flat_map(|(li, b)| b.iter().map(move |b| (li, b.0))).map(|(li, w)| self.b.layers[li].wire(w).conn).collect();

@@ -165,20 +165,57 @@ def corridor():
     return dict(b, vias=[via("GND", (14, 10))])
 
 
-@pytest.mark.parametrize("order", [1, 2, 5])        # (with these the first fill leaves the plane's wire in)
-def test_a_wire_that_may_not_move_is_not_pushed_out_and_what_is_open_is_said_whoever_laid_it(order):
+@pytest.mark.parametrize("order, said", [(1, "the router's wire is out, and the net open there"),
+                                         (2, "the router's wire is out, and the net open there"), (5, "no way found")])
+def test_a_wire_that_may_not_move_is_not_pushed_out_and_what_is_open_is_said_whoever_laid_it(order, said):
     # the move has no net to put the plane's wire back for. With it out and A in, the board costs less: the wire is long
     b = corridor()
     done = route(b, order=order, tries=TRIES)
     assert sum(math.dist(t["start"], t["end"]) for t in done["tracks"] if t["net"] == "GND") > 7.5
-    # (A's open connection went in between A1 and A3 for the router's wire: what the net lacks has that wire's name now)
+    # (either of A's two connections may be the one that is in, between A1 and A3, and the net lacks the other)
     assert done["open"].keys() == {"A"} and "A" not in done["closed"] and right(done, b)
-    assert any("the router's wire is out, and the net open there" in n for n in done["notes"]["A"])
+    assert any(said in n for n in done["notes"]["A"])
 
 
 def test_a_wire_of_the_routers_that_the_negotiation_leaves_out_is_said_to_be_open():
     done = route(corridor(), order=4)
     assert done["open"].keys() == {"GND"} and done["closed"]["A"] == 1
+
+
+def test_what_is_wanted_goes_in_where_everything_has_to_move_on_by_one(monkeypatch):
+    # a wall with 14 slots of one wire each, and no via anywhere. 13 wires go straight through the first 13, from edge to edge
+    # of the board. One more, left of them all, can only take the first slot. (Tries in which nothing gives way do not find
+    # that: 600 of them did not for a row of six.)
+    n, step, slot, half, y = 13, 1.1, 0.55, 0.1, 10.0
+    at = [3.0 + step * k for k in range(n + 1)]
+    ends = [0.5, *(x + side * (slot / 2 + half) for x in at for side in (-1, 1)), 19.5]
+    wall = [track("W%d" % j, FRONT, (p, y), (q, y)) for j, (p, q) in enumerate(zip(ends[::2], ends[1::2]))]
+    no_vias = [track("V%d" % j, BACK, (0.5, 1 + 0.8 * j), (19.5, 1 + 0.8 * j)) for j in range(23)]
+    pads = {"%s%s" % (net, end): (x, y + dy, net) for net, x in [("Z", 1.5), *(("N%d_" % k, at[k]) for k in range(n))] for end, dy in (("1", 9.4), ("2", -9.4))}
+    w, _ = filled(board(wall + no_vias, {net: 1 for _, _, net in pads.values()}, **pads), 1, monkeypatch)
+    for c in list(w.wires):
+        w.take_out(c)
+    for k in range(n):
+        w.place("N%d_/open/1" % k)
+    assert w.missing() == ["Z/open/1"] and w.legal(SURPLUS)
+    assert one(w, 0)["wanted"] == 0 and w.legal(SURPLUS)
+
+
+def test_after_a_negotiation_that_came_to_nothing_the_other_tries_get_as_much_work(monkeypatch):
+    w, _ = filled(crowded(*NO_ROOM), NO_ROOM[0], monkeypatch)
+    said, looked, owed, negotiations = [], w._call("state")["work"][1], 0, 0
+    w.log = said.append
+    for n in range(TRIES):
+        said.clear()
+        got = one(w, n)
+        assert got["wanted"]                    # (this board has no room for all)
+        now = w._call("state")["work"][1]
+        work, looked = now - looked, now
+        negotiated = any(m.startswith("round 0") for m in said)
+        assert negotiated == (owed == 0)
+        owed = (0 if got["kept"] else work) if negotiated else max(0, owed - work)
+        negotiations += negotiated
+    assert 1 < negotiations < TRIES / 2
 
 
 def test_a_board_on_which_nothing_may_move_takes_no_tries(monkeypatch):

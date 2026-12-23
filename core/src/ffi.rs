@@ -109,7 +109,7 @@ fn call(w: &mut Weave, c: Call, log: Log) -> Value {
         "out" => json!(w.out()),
         "take_out" => { w.take_out(c.name, false); Value::Null }
         "place" => json!(w.place(c.name, true, true)),
-        "settle" => { let (over, bad) = w.settle(c.slack); json!([w.b.layers.iter().zip(&over).map(|(l, o)| places(l, o)).collect::<Vec<_>>(), bad]) }
+        "settle" => { let (over, bad) = w.settle(c.slack, &mut |_, _| true); json!([w.b.layers.iter().zip(&over).map(|(l, o)| places(l, o)).collect::<Vec<_>>(), bad]) }
         "standing" => { let (over, bad) = (w.over(), w.bad(c.slack)); json!([w.b.layers.iter().zip(&over).map(|(l, o)| places(l, o)).collect::<Vec<_>>(), bad]) }
         "legal" => json!(w.legal(c.slack)),
         "descend" => json!(w.descend(c.slack, c.names.as_deref())),

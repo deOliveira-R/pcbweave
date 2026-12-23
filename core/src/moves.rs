@@ -1,13 +1,14 @@
 //! The one move: a few connections come out and go in again one after the other, each the cheapest way that makes nothing
 //! else give way, and the board stays so where it then costs less. Made over and over (ruin and recreate: Schrimpf and
 //! others, 2000), it finishes a board, makes it shorter and mends it: these differ only in the board it starts from.
+//! While something is still wanted a try may also be the negotiation, in which everything gives way at a price.
 //!
 //! What a board costs is one number (`Weave::cost`): mm of wire, VIA_COST a via, THIN_COST a mm of wire below its net's
 //! full width, OPEN_COST a connection still wanted. It never rises.
 //!
 //! What chance picks (which place, how many, who, in what order) says where to look and never what is true: whether a
-//! board is legal, whole and cheaper is found out from the board as drawn. There is no clock here: a try depends on the
-//! board, the seed and its own number, so a run can be made again, try for try.
+//! board is legal, whole and cheaper is found out from the board as drawn. There is no clock here: what a try does follows
+//! from the seed and the tries before it, so a run can be made again, try for try.
 use crate::board::{Far, ROOM_EPS};
 use crate::draw::Lines;
 use crate::num::{P, dist, min, point_segment};
@@ -59,20 +60,31 @@ fn between(a: P, b: P, t: f64) -> P { (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a
 pub struct Progress { pub made: u64, pub kept: bool, pub cost: f64, pub mm: f64, pub vias: usize, pub thin: f64, pub wanted: usize }
 
 impl Weave {
-    /// The one move, up to `most` times or until a try stays; `first`: the number of the first try.
+    /// The one move, up to `most` times or until a try stays; `first`: the number of the first try (0: a run begins).
     pub fn improve(&mut self, slack: f64, seed: u64, first: u64, most: u64) -> Progress {
-        // (what the negotiation charged is forgotten; the gaps it found too narrow stay known)
-        for l in &mut self.b.layers { l.present = PRESENT_MAX; l.history.clear(); l.blocked.clear(); l.rips.clear() }
-        self.dear.clear();
-        let (rips, news) = (self.rips, self.news.clone());          // (the negotiation's counts: the move's pushes are none of them)
+        self.firm();
+        let was = (self.rips, self.rounds, self.news.clone());      // (the first filling's counts: the move's pushes are none of them)
         self.tight = true;
+        if first == 0 { self.owed = 0 }
         let cost = self.cost();
         let (mut made, mut kept) = (0, false);
         while made < most && !kept {
-            kept = self.attempt(slack, cost, &mut Rng::new(seed, first + made));
+            let rng = &mut Rng::new(seed, first + made);
+            let wanted: Vec<i32> = self.missing().into_iter().filter(|c| self.in_net[*c as usize].is_some()).collect();
+            let done = self.work[1];
+            // (after a negotiation that came to nothing the other tries get as much work as it took, and then the next is made
+            // on the board they leave)
+            if !wanted.is_empty() && self.owed == 0 {
+                kept = self.negotiated(&wanted, slack, cost, rng);
+                if !kept { self.owed = self.work[1] - done }
+            } else {
+                kept = self.attempt(wanted, slack, cost, rng);
+                self.owed = self.owed.saturating_sub(self.work[1] - done);
+            }
             made += 1;
         }
-        (self.tight, self.rips, self.news) = (false, rips, news);
+        self.tight = false;
+        (self.rips, self.rounds, self.news) = was;
         let (_, mm, vias) = self.energy();
         Progress { made, kept, cost: self.cost(), mm, vias, thin: self.thin(), wanted: self.missing().len() }
     }
@@ -90,9 +102,31 @@ impl Weave {
         self.b.wires[c as usize].iter().flat_map(|(li, wid)| lines[*li][*wid as usize].as_ref().unwrap().windows(2).map(|p| (p[0], p[1])))
     }
 
+    /// The prices a try is made with: nothing gives way, and what was charged before is forgotten. (The gaps found too narrow
+    /// stay known.)
+    fn firm(&mut self) {
+        for l in &mut self.b.layers { l.present = PRESENT_MAX; l.history.clear(); l.blocked.clear(); l.rips.clear() }
+        self.dear.clear();
+    }
+    /// A try at all that is wanted: the negotiation from the board that stands, with its prices at their start. Each goes in at
+    /// any price, and who made way for it the same, until nobody has to. (The first filling gives a connection up when every
+    /// way for it costs more than `COST_MAX`: on a tight board that is when its prices are worn, room or not.)
+    fn negotiated(&mut self, wanted: &[i32], slack: f64, before: f64, rng: &mut Rng) -> bool {
+        let keep = self.b.clone();
+        self.work[2] += 1;
+        let fixed: Vec<i32> = (0..self.conns.len() as i32).filter(|c| self.in_net[*c as usize].is_none() && self.is_in(*c)).collect();
+        for c in wanted { self.b.widths[*c as usize] = *self.net_of(*c).unwrap().widths.last().unwrap() }
+        (self.rips, self.rounds) = (0, 0);
+        self.settle(slack, &mut |w, c| w.aim(c, rng));
+        self.firm();
+        // (a wire that may not move may make way here as in the first filling, but then it is in again: no later try puts it back)
+        let stays = fixed.iter().all(|c| self.is_in(*c)) && self.cost() < before - LEAST_GAIN && self.legal(slack);
+        if !stays { self.b = keep }
+        stays
+    }
+
     /// One try. True: the board costs less than `before` now. False: it is as it was, but for the gaps now known to be full.
-    fn attempt(&mut self, slack: f64, before: f64, rng: &mut Rng) -> bool {
-        let wanted: Vec<i32> = self.missing().into_iter().filter(|c| self.in_net[*c as usize].is_some()).collect();
+    fn attempt(&mut self, wanted: Vec<i32>, slack: f64, before: f64, rng: &mut Rng) -> bool {
         let Some((at, mut open)) = self.place_to_try(&wanted, rng) else { return false };
         let size = rng.one_of(&SIZES).unwrap();
         let near = self.nearest(at);
