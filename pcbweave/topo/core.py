@@ -324,9 +324,10 @@ class Weave(weave.Weave):
 
     def improve(self, seed, seconds=None, tries=None, slack=0.0):
         """The one move (`core/src/moves.rs`), made over and over: until `seconds` of processor time are over or `tries` tries
-        are made, whichever comes first (None: that one does not end it), or at once where nothing may move. Returns how
-        many were made: with that number as `tries` the same seed makes the same board again, on any machine. Every gain
-        is a message to `log`."""
+        are made, whichever comes first (None: that one does not end it), or at once where nothing may move. The tries begun
+        in time are finished; while something is still wanted one of them may be a whole negotiation. Returns how many were
+        made: with that number as `tries` the same seed makes the same board again, on any machine. Every gain is a message
+        to `log`."""
         start, made = time.process_time(), 0
         while self.may_move and (tries is None or made < tries) and (seconds is None or time.process_time() - start < seconds):
             most = TRIES_A_CALL if tries is None else min(TRIES_A_CALL, tries - made)
