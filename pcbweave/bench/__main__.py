@@ -23,9 +23,9 @@ def main(argv=None):
     r.add_argument("job")
     r.add_argument("--mask", action="store_true", help="keep other nets' copper out of the pads' mask openings")
     r.add_argument("--order", metavar="SEED", help="take the connections in a shuffled order that SEED fixes")
-    r.add_argument("--improve", type=float, metavar="SECONDS", help="the one move for so many seconds of processor time in place "
-                                                                    "of the finishing passes")
-    r.add_argument("--tries", type=int, metavar="N", help="the same for N tries at most")
+    r.add_argument("--improve", type=float, metavar="SECONDS", help="the one move for so many seconds of processor time "
+                                                                    "(default: until it brings next to nothing)")
+    r.add_argument("--tries", type=int, metavar="N", help="the one move for N tries at most (0: the first fill alone)")
     r.add_argument("--watch", action="store_true", help="the run's records too: trace.jsonl and ledger.jsonl")
     j = sub.add_parser("judge", help="KiCad's check of the routed board beside the reference's")
     j.add_argument("job")

@@ -7,8 +7,8 @@
 //! full width, OPEN_COST a connection still wanted. It never rises.
 //!
 //! What chance picks (which place, how many, who, in what order) says where to look and never what is true: whether a
-//! board is legal, whole and cheaper is found out from the board as drawn. There is no clock here: what a try does follows
-//! from the seed and the tries before it, so a run can be made again, try for try.
+//! board is legal, whole and cheaper is found out from the board as drawn. There is no clock here: what a try does, and
+//! where a run is over, follows from the seed and the tries before it, so a run can be made again, try for try.
 use crate::board::{Far, ROOM_EPS};
 use crate::draw::Lines;
 use crate::num::{P, dist, min, point_segment};
@@ -32,6 +32,10 @@ const AT_WANTED: usize = 2;
 const IN_THE_WAY: usize = 2;
 /// One in this many of the other tries lets a whole net choose its ways first (chosen: a third of them).
 const NET_FIRST: usize = 3;
+/// A run is over with the first sweep, as many tries as connections may move, that brings less than this part of what the
+/// board's copper costs. (Chosen: what is left then is less than what chance makes of a board, whose cost changes by 1 to 3%
+/// with the order its connections are taken in. Measured: docs/ROUTER_NOTES.md, "What ends a run".)
+const LEAST_OF_A_SWEEP: f64 = 1e-3;
 
 /// Random numbers that a seed and a number fix (SplitMix64: Steele, Lea and Flood, 2014).
 pub struct Rng(u64);
@@ -54,41 +58,65 @@ impl Rng {
 }
 fn between(a: P, b: P, t: f64) -> P { (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1)) }
 
-/// What `improve` did and what the board then is: tries made, whether the last one stays, what the board costs, the mm of
-/// wire and the vias of it, the mm of wire below full width, the connections still wanted.
+/// What `improve` did and what the board then is: tries made, whether the last one stays, whether the run is over by its own
+/// measure, what the board costs, the mm of wire and the vias of it, the mm of wire below full width, the connections still
+/// wanted.
 #[derive(serde::Serialize)]
-pub struct Progress { pub made: u64, pub kept: bool, pub cost: f64, pub mm: f64, pub vias: usize, pub thin: f64, pub wanted: usize }
+pub struct Progress { pub made: u64, pub kept: bool, pub over: bool, pub cost: f64, pub mm: f64, pub vias: usize, pub thin: f64, pub wanted: usize }
+
+/// What a run of tries remembers from one to the next.
+#[derive(Default)]
+pub struct Run {
+    /// what the board cost when the sweep began
+    began: f64,
+    /// how much of the last negotiation's work the other tries have not matched yet
+    owed: u64,
+    /// has a negotiation been made in vain on the board that stands
+    asked: bool,
+}
 
 impl Weave {
-    /// The one move, up to `most` times or until a try stays; `first`: the number of the first try (0: a run begins).
+    /// The one move, up to `most` times, or until a try stays or the run is over by its own measure (whoever goes on all the
+    /// same gets the same tries); `first`: the number of the first try (0: a run begins).
     pub fn improve(&mut self, slack: f64, seed: u64, first: u64, most: u64) -> Progress {
         self.firm();
-        let was = (self.rips, self.rounds, self.news.clone());      // (the first filling's counts: the move's pushes are none of them)
+        let was = (self.rips, self.rounds);     // (the first filling's counts: the move's pushes are none of them)
         self.tight = true;
-        if first == 0 { self.owed = 0 }
         let cost = self.cost();
-        let (mut made, mut kept) = (0, false);
-        while made < most && !kept {
+        if first == 0 { self.run = Run { began: cost, ..Run::default() } }
+        let sweep = self.movable().len().max(1) as u64;
+        let (mut made, mut kept, mut over) = (0, false, false);
+        while made < most && !kept && !over {
             let rng = &mut Rng::new(seed, first + made);
-            let wanted: Vec<i32> = self.missing().into_iter().filter(|c| self.in_net[*c as usize].is_some()).collect();
+            let wanted = self.wanted();
             let done = self.work[1];
             // (after every negotiation the other tries look at as many states as it did, and then the next is made on the board
             // they leave: which of the two kinds a board needs is not known, so in the long run each gets half of the states.
             // The first comes before anything is owed, and one of them has no bound but those of `settle`)
-            if !wanted.is_empty() && self.owed == 0 {
+            if !wanted.is_empty() && self.run.owed == 0 {
                 kept = self.negotiated(&wanted, slack, cost, rng);
-                self.owed = self.work[1] - done;
+                self.run.owed = self.work[1] - done;
+                self.run.asked = true;
             } else {
                 kept = self.attempt(wanted, slack, cost, rng);
-                self.owed = self.owed.saturating_sub(self.work[1] - done);
+                self.run.owed = self.run.owed.saturating_sub(self.work[1] - done);
             }
+            self.run.asked &= !kept;
             made += 1;
+            if (first + made) % sweep == 0 {
+                let now = self.cost();
+                let copper = now - OPEN_COST * self.missing().len() as f64;
+                over = self.run.began - now < LEAST_OF_A_SWEEP * copper && (self.run.asked || self.wanted().is_empty());
+                self.run.began = now;
+            }
         }
         self.tight = false;
-        (self.rips, self.rounds, self.news) = was;
+        (self.rips, self.rounds) = was;
         let (_, mm, vias) = self.energy();
-        Progress { made, kept, cost: self.cost(), mm, vias, thin: self.thin(), wanted: self.missing().len() }
+        Progress { made, kept, over, cost: self.cost(), mm, vias, thin: self.thin(), wanted: self.missing().len() }
     }
+    /// The connections still wanted that may move.
+    fn wanted(&self) -> Vec<i32> { self.missing().into_iter().filter(|c| self.in_net[*c as usize].is_some()).collect() }
 
     /// What the board costs.
     pub fn cost(&mut self) -> f64 { self.energy().0 + OPEN_COST * self.missing().len() as f64 + THIN_COST * self.thin() }
@@ -210,7 +238,7 @@ impl Weave {
         for c in net { self.take_out(*c, false) }
         for l in &mut self.b.layers { l.present = PRESENT; l.rips.clear() }
         let mut all: Vec<i32> = vec![];
-        for c in net { if self.aim(*c, rng) { all.extend(self.place(*c, true, true)) } }
+        for c in net { if self.aim(*c, rng) { all.extend(self.place(*c, true)) } }
         for (li, over) in self.over().iter().enumerate() { for (place, _) in over { all.extend(self.takers(li, *place)) } }
         for l in &mut self.b.layers { l.present = PRESENT_MAX; l.rips.clear() }
         let mut who: Vec<i32> = vec![];
@@ -224,7 +252,7 @@ impl Weave {
         let widths = self.net_of(c).unwrap().widths.clone();
         for width in &widths {
             self.b.widths[c as usize] = *width;
-            self.place(c, false, true);
+            self.place(c, false);
             if !self.is_in(c) { continue }
             let fits = if drawn { self.legal(slack) } else { self.over().iter().all(|o| o.is_empty()) };
             if fits { return }

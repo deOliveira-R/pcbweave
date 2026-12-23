@@ -1,5 +1,5 @@
-"""The compiled core does what the Python router does (`topo.core`): the same steps, the same board after every one of
-them, the same copper to the last bit."""
+"""The compiled core does what the Python router does (`topo.core`): the first fill by the same steps, the same board after
+every one of them, the same copper to the last bit. (What only the core does, the one move: test_moves.py.)"""
 import random
 
 import pytest
@@ -46,12 +46,12 @@ def seen(w):
                        "outs": {e: dict(o) for e, o in sk.outs.items()}, "history": dict(sk.history), "blocked": dict(sk.blocked), "names": dict(sk.names),
                        "rips": dict(sk.rip_history), "present": sk.present, "cuts": dict(sk.cuts), "next": sk._next,
                        "coppers": [(ob.kind, ob.net, ob.polygon, ob.core, ob.grow, ob.clearance) for ob in L.obstacles]})
-    return {"layers": layers, "wires": {c: list(x) for c, x in w.wires.items()}, "vias": w.vias, "dear": dict(w.dear), "news": set(w.news),
+    return {"layers": layers, "wires": {c: list(x) for c, x in w.wires.items()}, "vias": w.vias, "dear": dict(w.dear),
             "rips": w.rips, "at_via": [dict(x) for x in w.at_via], "soft": [dict(x) for x in w.soft]}
 
 
 def both(b, order, monkeypatch):
-    """The steps of the two routers ([(message, the state)]) and what they return."""
+    """The steps of the first fill in the two routers ([(message, the state)]) and what they return."""
     out = []
     for switch in (core.OFF, None):
         if switch:
@@ -59,7 +59,7 @@ def both(b, order, monkeypatch):
         else:
             monkeypatch.delenv(core.SWITCH)
         steps = []
-        done = route(b, order=order, watch=lambda w, m: steps.append((m, seen(w))))
+        done = route(b, order=order, tries=0, watch=lambda w, m: steps.append((m, seen(w))))
         out.append((steps, done))
     return out
 
@@ -84,7 +84,7 @@ def most(steps, what):
 
 
 @pytest.mark.parametrize("which", [EASY, CLOSED_SIDES, MANY_ROUNDS, NO_ROOM, IN_THE_WAY, WALLS])
-def test_a_board_is_routed_the_same_step_by_step(which, monkeypatch):
+def test_a_board_is_filled_the_same_step_by_step(which, monkeypatch):
     steps, done = same(crowded(*which), which[0], monkeypatch)
     # (the boards are what they are named for: a change of the router that makes them easy needs others here)
     if which is CLOSED_SIDES:
@@ -96,12 +96,12 @@ def test_a_board_is_routed_the_same_step_by_step(which, monkeypatch):
     assert bool(done["open"]) == (which in (NO_ROOM, IN_THE_WAY))
     if which is IN_THE_WAY:
         said = []
-        route(crowded(*which), order=which[0], log=said.append)
+        route(crowded(*which), order=which[0], tries=0, log=said.append)
         assert any("and 1 in their way" in m for m in said) and any("made wider again" in m for m in said)
 
 
 @pytest.mark.parametrize("which", [CLOSED_SIDES, MANY_ROUNDS])
-def test_a_board_with_copper_on_it_is_routed_the_same(which, monkeypatch):
+def test_a_board_with_copper_on_it_is_filled_the_same(which, monkeypatch):
     """As boards come from a person or an earlier run: of the nets of a routed board one in three is locked as it is, one in
     three is the router's and may move, and one in three is taken off and open again."""
     bare = crowded(*which)
@@ -117,7 +117,7 @@ def test_a_board_with_copper_on_it_is_routed_the_same(which, monkeypatch):
 
 
 @pytest.mark.parametrize("tree", [TREE_STAR, TREE_CHAIN])
-def test_the_shapes_whose_wires_keep_apart_are_routed_the_same(tree, monkeypatch):
+def test_the_shapes_whose_wires_keep_apart_are_filled_the_same(tree, monkeypatch):
     monkeypatch.setattr(Rules, "tree", lambda self, net: tree)
     same(crowded(10, 6, 4, 2.0, 3.0, 17.0), 10, monkeypatch)
 
@@ -274,12 +274,12 @@ def test_the_core_tells_only_what_changed_since_it_last_told():
 
 
 def test_a_line_is_held_against_the_standing_walls_once():
-    """A descent draws each layer many times, and most lines of a drawing were lines of the one before: the walls that
-    stand through the routing are asked about a line when it is first pulled, not in every drawing it is part of."""
+    """A run draws each layer many times, and most lines of a drawing were lines of the one before: the walls that stand
+    through the routing are asked about a line when it is first pulled, not in every drawing it is part of."""
     held = []
     route(crowded(*CLOSED_SIDES), order=1, watch=lambda w, m: held.append(w))
     searches, _, copies, pulled, asked = held[-1].work
-    assert copies > 20              # a descent with many trials, each of them a drawing of the layers it changed
+    assert copies > 20              # many tries, each of them a drawing of the layers it changed
     assert asked <= pulled          # (a line is asked about again only if what may stand near it has changed)
 
 
@@ -300,7 +300,7 @@ def test_asking_who_is_in_the_way_and_a_widening_that_fails_leave_the_board_as_i
     else:
         monkeypatch.delenv(core.SWITCH, raising=False)
     held = []
-    route(crowded(*IN_THE_WAY), order=IN_THE_WAY[0], watch=lambda w, m: held.append(w))
+    route(crowded(*IN_THE_WAY), order=IN_THE_WAY[0], tries=0, watch=lambda w, m: held.append(w))
     w = held[-1]
     before, legal = seen(w), w.legal(SURPLUS)
     out = [c for c in w.connections if c not in w.wires]

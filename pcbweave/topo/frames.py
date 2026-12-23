@@ -22,7 +22,7 @@ from xml.sax.saxutils import quoteattr
 from .draw import draw
 from .layer import COPPER as COPPER_KIND
 from .sketch import key
-from .watch import TRACED, Routings, kind, net_of, state
+from .watch import TRACED, kind, net_of, state
 
 FREE, COPPER, RIM, WIRE, VIA, SHORT = range(6)
 LAYER_GAP = 5.0                 # mm between two layers (chosen: they are told apart at a slant and still seen together)
@@ -35,13 +35,13 @@ class Frames:
     def __init__(self, folder):
         self.folder = pathlib.Path(folder)
         self.folder.mkdir(parents=True)         # (a new folder each time: no film is written over another)
-        self.last, self.nets, self.steps, self.routings = {}, {}, [], Routings()
+        self.last, self.nets, self.steps = {}, {}, []
 
     def __call__(self, w, message):
         if kind(message) not in TRACED:
             return
         now = state(w)
-        changed = set() if self.routings.new(w) else {c for c in now if now[c] != self.last.get(c)}
+        changed = {c for c in now if now[c] != self.last.get(c)} if self.steps else set()
         self.last = now
         name = "step_%04d.vtu" % len(self.steps)
         (self.folder / name).write_text(vtu(*self.cells(w, changed)))

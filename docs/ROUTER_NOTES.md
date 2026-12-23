@@ -16,9 +16,11 @@ Results on private boards are left out: everything below can be repeated with th
   - the sketch tests only some cuts (mesh sides, a corner against its facing wall, registered cuts). The drawing
     (`draw`, `check`) finds the cuts that were missed, late; a piece that falls short names its cut, and the cut
     becomes a place with a price (`Weave._learn`);
-  - the descent (`Weave.descend`) is a local search on a legal board: one connection sought again, kept only if the
-    board stays legal and costs less;
-  - the closing (`Weave.close`) tries what was left out on the board the descent left.
+  - the one move (`core/src/moves.rs`) is a local search on a legal board: a few connections out and in again, kept only
+    if the board stays legal and its number falls. What was left out goes in by the same step. Until December 2026 passes
+    stood in its place: a *descent* (one connection sought again at a time), a *closing* (what was left out tried on the
+    board the descent left) and, where that was not whole, a second routing from the least width. "The passes" in these
+    notes are those.
 - **Wanted and not there:** a lower bound on the cost. Measured on one dense four-layer board: connections each
   routed alone cost about 70% of the finished board, and the difference is wires in each other's way (two-via hops
   under another wire), not cut capacity. A useful bound must count forced crossings (planarity), which a
@@ -29,55 +31,53 @@ Results on private boards are left out: everything below can be repeated with th
 ## How to read a result
 
 - **The result depends on an order that means nothing.** The negotiation takes connections by name wherever it needs
-  an order. Over six shuffles of it (`--order 1` to `6`, the table below) the cost of the same code ranges over 1 to
-  17% of a board's cheapest, 4.5% in the median, and the hard board is whole in three of the six. So versions are
-  compared over several seeds, as ranges, and a gain of a few percent on one order says nothing. (An earlier figure
-  here, 25% on `kitspace_f-91w`, was from older code and may have counted boards that were not whole, which are
-  cheaper for what they lack.)
+  an order, and the one move draws where it looks from the same seed. Over six of them (`--order 1` to `6`, the table below)
+  the cost of the same code ranges over 0 to 14% of a board's cheapest, 1.7% in the median (with the passes 1 to 17%, 4.5% in
+  the median, and the hard board whole in three of the six). So versions are compared over several seeds, as ranges, and a
+  gain of a percent on one order says nothing.
 - **Taking a net out and putting it back** measures this same spread, not the net's effect.
 - **KiCad is the judge**, on the routed board, beside the designer's own board: errors are counted beyond the
   reference's own, by kind.
 - **Never quote the cost of a board that is not complete**, and never compare seconds on a loaded machine: count
   work (searches, trials, rounds).
-- **The benchmark is thin.** Nineteen of the twenty boards route whole in every order; only `kitspace_f-91w` is hard.
+- **The benchmark is thin.** All of the twenty boards route whole now in every order tried; only `kitspace_f-91w` is hard.
   The twenty were used while the router was built. A harder set, not seen before, is needed.
 
 ## The twenty boards (December 2026)
 
-- **The baseline: twenty boards, six orders each, at a54eae0**, all 120 judged by KiCad. Nineteen boards are whole in
-  all six orders with no error beyond the designer's board; f-91w in three of six. Track is shorter than the
-  designer's in every order on nineteen boards and longer in every order on one (RGBMatrixPanel_CPLD); vias are more
-  in every order on seven and fewer in every order on six. Summed over the boards (the mean of each one's whole
-  runs): 16033 mm and 420 vias, the designers' 19616 mm and 507.
-- Cost (mm of track + 5 for each via) over the six orders, whole runs only:
+- **The baseline: twenty boards, six orders each, `pcbweave route` as it is by default** (the one move until it ends by
+  itself), all 120 judged by KiCad: whole in every order, with no error beyond the designer's board. Track is shorter than
+  the designer's in every order on nineteen boards and longer in every order on one (RGBMatrixPanel_CPLD); vias are more in
+  every order on one and fewer in every order on thirteen. Summed over the boards (the mean of each one's runs): 15673 mm and
+  301 vias, the designers' 19617 mm and 507. (The passes at a54eae0: 16033 mm and 420 vias, and f-91w whole in three of the six.)
+- Cost (mm of track + 5 for each via + 1 a mm of track below its class's width) over the six orders:
 
   | Board | Cost | Spread | Vias |
   |---|---|---|---|
-  | MOD-MPU9150_mod-mpu9150 | 204 to 240 | 17% | 9 to 12 |
-  | NiMH-Charger_NiMH Charger | 790 to 897 | 14% | 0 to 6 |
-  | mavbridge_mavbridge | 504 to 560 | 11% | 17 to 24 |
-  | ottawa-badges-2016_ottawa-badge-tagger-2016 | 278 to 301 | 8% | 5 to 7 |
-  | uedaino_uedaino | 1484 to 1594 | 7% | 38 to 48 |
-  | kitspace_f-91w (3 whole) | 887 to 947 | 7% | 58 to 71 |
-  | induction-hob_temperature-sender | 650 to 687 | 6% | 21 to 26 |
-  | RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD_negative | 1034 to 1089 | 5% | 19 to 32 |
-  | data-manager_data-manager | 1205 to 1266 | 5% | 34 to 43 |
-  | RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD | 1526 to 1597 | 5% | 20 to 28 |
-  | Brushless_ESC_Brushless_ESC | 1206 to 1259 | 4% | 46 to 58 |
-  | kicad-workshop_fancyboard | 461 to 479 | 4% | 9 to 13 |
-  | ATtiny461Breakout_ATTiny461DevBoard | 257 to 264 | 3% | 3 to 6 |
-  | cat-trainer_teensy_base_pcb | 879 to 904 | 3% | 2 to 4 |
-  | TOBS_HybridChargeController | 2169 to 2227 | 3% | 40 to 55 |
-  | raspberrypi-3-usb-hub_usb_hub | 761 to 778 | 2% | 0 to 2 |
-  | maytal_Maytal | 491 to 502 | 2% | 2 to 3 |
-  | sensorboard_DiffIR | 210 to 214 | 2% | 3 to 4 |
-  | laptimer58_Chickadee | 802 to 815 | 2% | 28 to 34 |
-  | ozinverter_ozinverterkicad | 1975 to 1985 | 1% | 1 to 4 |
+  | kitspace_f-91w | 800 to 915 | 14% | 53 to 61 |
+  | MOD-MPU9150_mod-mpu9150 | 184 to 195 | 6% | 4 to 8 |
+  | ottawa-badges-2016_ottawa-badge-tagger-2016 | 263 to 277 | 5% | 2 to 5 |
+  | uedaino_uedaino | 1413 to 1459 | 3% | 27 to 35 |
+  | mavbridge_mavbridge | 478 to 492 | 3% | 17 to 20 |
+  | induction-hob_temperature-sender | 621 to 638 | 3% | 18 to 20 |
+  | Brushless_ESC_Brushless_ESC | 1138 to 1165 | 2% | 32 to 42 |
+  | RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD_negative | 983 to 1006 | 2% | 10 to 15 |
+  | data-manager_data-manager | 1147 to 1171 | 2% | 26 to 34 |
+  | laptimer58_Chickadee | 746 to 760 | 2% | 22 to 26 |
+  | maytal_Maytal | 487 to 494 | 2% | 0 to 2 |
+  | kicad-workshop_fancyboard | 429 to 436 | 2% | 2 to 5 |
+  | cat-trainer_teensy_base_pcb | 860 to 870 | 1% | 0 to 0 |
+  | ATtiny461Breakout_ATTiny461DevBoard | 245 to 248 | 1% | 3 to 5 |
+  | TOBS_HybridChargeController | 2093 to 2114 | 1% | 28 to 33 |
+  | raspberrypi-3-usb-hub_usb_hub | 752 to 759 | 1% | 0 to 0 |
+  | RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD | 1490 to 1504 | 1% | 15 to 20 |
+  | NiMH-Charger_NiMH Charger | 768 to 774 | 1% | 0 to 2 |
+  | sensorboard_DiffIR | 203 to 204 | 0% | 2 to 2 |
+  | ozinverter_ozinverterkicad | 1931 to 1939 | 0% | 0 to 1 |
 
-  f-91w also shows 2 to 6 `annular_width` errors beyond the designer's in three orders. They are no fault of the
-  router: the designer's own small vias are of the same size and count too, and those orders use a few more of them.
 - An autorouter of the usual kind, on the same bare boards, connects nineteen of twenty as well (it fails f-91w
-  too) in 5 to 25 seconds a board. Ours takes 10 seconds to an hour. **Speed is the weak side** (next section).
+  too) in 5 to 25 seconds a board. Ours takes 1 to 270 seconds of processor time on a laptop, 21 in the mean, most of it on
+  what the first fill leaves to be made better (`--tries 0`, the first fill alone: 2.6 in the mean).
 - Results are the same on a laptop and on a cloud machine, copper for copper, on every board compared.
 
 ## What fixed what (so that it is not found twice)
@@ -133,10 +133,10 @@ Results on private boards are left out: everything below can be repeated with th
   data-manager, 40 orders, mean +0.5%, real); in the 24 of 114 runs
   whose copper changed KiCad says the same as before: nothing beyond the designer's board, nothing open. Not run:
   acez180, amiga2000 and the held-out boards.
-- **From the least width up, when a board is not whole** (`route`, temporary): the 12 runs above that still left a
-  connection out are whole with it. The price is track below its class's width: 37% to 58% of it on f-91w, 47% to 53%
-  on ISM01, 22% on tGB-prog. Such a board mostly looks cheaper (by up to 17%), because the cost counts mm and vias and not
-  width.
+- **From the least width up, when a board is not whole**, was a way out for a while: the 12 runs above that still left a
+  connection out were whole with it. The price was track below its class's width: 37% to 58% of it on f-91w, 47% to 53%
+  on ISM01, 22% on tGB-prog. Such a board mostly looked cheaper (by up to 17%), because mm and vias do not count width; the
+  number of the one move does. That closes such boards at their width, so the way out is gone.
 - **Tees.** A branch is a whole wire that lies on a wire of its net up to the copper both end on: no new kind of
   wire end. A net class has a tree shape (`free`, `star`, `chain`); free is the default, power classes are stars.
 
@@ -144,6 +144,7 @@ Results on private boards are left out: everything below can be repeated with th
 
 Every change here was held to one test: the same copper as the baseline on all twenty boards in six orders, and on a
 part-routed board with locked copper. A saving that changes one wire is a change of the router and is judged as one.
+What is said of a descent was measured with the passes; the search, the drawing and the setup it is about are the code of today.
 
 - **What was saved without changing a wire.** Choosing via sites (a third of the benchmark's time) took the exact
   distance of every grid point to sort them: the exact one is now asked only where arrays leave a doubt, and places
@@ -208,8 +209,13 @@ part-routed board with locked copper. A saving that changes one wire is a change
   by its sides. Sorting those sides changed the copper of 7 of the 120 runs, so the core keeps Python's order. What
   the mesh's building did leave to chance (the order of a set of triangles) is now an order of its own, with the same
   copper on all 120.
-- **Several cores for one board would gain little yet**: on that board 166 of 545 trials of the descent are kept, so
-  trying eight at once saves about 4 s. The setup came first.
+- **Where a try of the one move spends its time** (sampled on a board of 286 connections, 155 ms a try; one of 64
+  connections takes 18): 21% in asking the room of every place again, 33% in drawing every wire again, 8% in checking that
+  drawing, 29% in the searches. So about three fifths go over the whole board for a try that touches a few of its wires.
+- **What several cores would save on the one move, reckoned before building it**: in 146 runs, up to where each ends by its
+  own measure, 6670 of 60065 tries are kept. The next N tried at once, each on its own copy, up to the first that is kept:
+  1.9 times fewer rounds with 2, 3.3 with 4, 5.2 with 8, 7.1 with 16, nothing counted for copying. (The descent kept 166 of
+  545 on that part-routed board, and eight at once would have saved about 4 s there.)
 
 - **In all**: the twenty boards in one order, old and new side by side on one kind of cloud machine: 6711 s of processor
   time before these savings, 4807 s after (1.4 times; 2.0 times without f-91w). The copper is the same.
@@ -321,8 +327,10 @@ dearer its best way gets when every side that the ideals of other nets contest i
 
 ## The hard board: kitspace_f-91w
 
-- Whole in orders 1, 3 and 4 (cost 947, 924, 887; order 4 with less track and fewer vias than the designer's board),
-  82 of 83 in order 5, 81 in orders 2 and 6. Which connections are left out differs.
+What follows was found with the passes. With the one move it is whole in all six orders (the table above).
+
+- With the passes whole in orders 1, 3 and 4 (cost 947, 924, 887; order 4 with less track and fewer vias than the designer's
+  board), 82 of 83 in order 5, 81 in orders 2 and 6. Which connections are left out differs.
 - **Six orders say little about it.** Over thirty orders it is whole in 11 at 4ba6391, in 13 at c2e9aea and in 11 at
   e2c0bf8 (connections left out in all: 28, 28, 29). One standard error is about 4 whole boards, so thirty orders can
   show only a large change (about 8).
@@ -334,7 +342,6 @@ dearer its best way gets when every side that the ideals of other nets contest i
   first.
 - Measured and still true: nearly all remembered prices sit on places that are no longer too full, and the same
   connections cycle for rounds (the trace shows states met again).
-- Closing puts the left-out connection in on a saved end state, and puts 0 of 1 in from bare. Not explained.
 
 ## Prices and widths on the hard board (December 2026)
 
@@ -402,9 +409,9 @@ of the variants is in the library.
 
 ## The one move (December 2026)
 
-`pcbweave route --improve` (what it is: `pcbweave/topo/README.md`; the code: `core/src/moves.rs`). It was found with a
-prototype on 14 public boards and then run on 19 others; the core's first version made the prototype's copper try for try
-on the 13 boards compared.
+What follows the first fill in `pcbweave route` (what it is: `pcbweave/topo/README.md`; the code: `core/src/moves.rs`). It was
+found with a prototype on 14 public boards and then run on 19 others; the core's first version made the prototype's copper try
+for try on the 13 boards compared. The first comparisons gave it 300 s; how it ends by itself is at the end of this section.
 
 - **The twenty boards, six orders each, 300 s of processor time on one processor.** The passes got the same time over fresh
   orders, the best board kept; the move got one order. The number is mm + 5 a via + 1 a mm of narrow track. All 120 boards
@@ -523,7 +530,26 @@ nothing gives way did not always close it (of seven such orders three were not w
 
 ### What ends a run
 
-Measured on six to twenty boards, 300 processor seconds a run; each idea was written down with its prediction first.
+- **A sweep that brings next to nothing.** A sweep is as many tries as connections may move, and the run is over with the
+  first that brings less than 0.1% of what the board's copper costs. While something is open it goes on until a negotiation
+  has been refused on the board that stands. Worked out from the logs of 146 runs of 300 s, other rules lie on one curve with
+  it (so many tries a connection, so many without a gain, what a doubling of the tries brings): against one run of the passes
+  4.3% cheaper for 2.5 times its time, 4.9% for 3.9 times, 5.1% for 5.6 times, 5.6% for all of the 300 s. So the kind of rule
+  costs nothing, and this one says how near the end is instead of how long to go on. Under 0.1% what is left is less than
+  what chance makes of a board.
+- **Against one run of the passes, pair by pair** (the same order, one after the other on one machine): the twenty boards in
+  six orders and the thirteen others in two. All 146 are whole in both and not one is dearer. In the sum 5.2% and 4.8%
+  cheaper, the median board 4.4 and 4.7%, the least 1.5%; vias 417 to 301 and 370 to 316. The time is 4.2 and 4.1 times as
+  long in the sum, 4.7 times in the middle of the twenty's runs, 12.9 at most.
+- **Where something can never connect** (six real boards with one pad walled in, as above) the run ends with the first sweep
+  that brings under 0.1%: a negotiation has been refused by then each time.
+- **A board that comes nearly done is laid anew in part, unless its copper is locked.** Six routed boards with one or four
+  nets opened again: all whole, in 3.7 to 10.5 times the time of the passes, and 2.2% cheaper than they came. A fifth of the
+  copper of the other nets (10 to 30%) lies over 0.5 mm elsewhere afterwards, 8% over 2 mm; with the passes it was 5 and 1%.
+  Every wire that may move is weighed against the board's cost, so what is to stay has to be locked.
+
+The rest was measured on six to twenty boards with 300 processor seconds a run; each idea was written down with its prediction
+first.
 
 - **Most runs stop because they are stuck, not because time is over.** Of 27 runs nine gained nothing in their last 200 s
   (12,000 to 46,000 tries); on the others the step from 150 to 300 s brings 0.0 to 0.4%, on `kitspace_f-91w` 4%. So
@@ -558,8 +584,10 @@ Measured on six to twenty boards, 300 processor seconds a run; each idea was wri
    probed in seconds). The diagnoses above were made with throw-away scripts of this kind; only the trace and the
    ledger are in the library.
 5. **A floating hub for stars** (the star's middle is the net's largest part until the board description names
-   one); a declared chain order. A branch that ends on a via of its own net: the one move makes them, the passes do not.
-6. **The descent cannot move a trunk with its branches.** The one move can: it takes along what hangs on what it takes out.
+   one); a declared chain order.
+6. **A try of the one move costs with the board, not with what it touches** (where its time goes, above), and a sweep has as
+   many tries as the board has connections, so a run's time grows about with the square of the board. A try that costs only
+   what it touches would be at most 2.6 times faster on the board that was sampled; several at once come on top.
 7. **Connections that cycle** in the negotiation: what exact object should replace the remembered prices? On f-91w
    most cycling is the pocket above, a width and not a price. The display segment nets are traced now (the one move,
    above): they push each other until every way costs more than the ceiling, though there is room, and the same prices
@@ -609,9 +637,4 @@ Measured on six to twenty boards, 300 processor seconds a run; each idea was wri
     boards it is rare: another point of the pad would do for 58 of 2958 short pieces.
 18. **Copper drawn as a graphic** (a logo in a footprint on a copper layer) is not in the snapshot, so the router does
     not know it: one clearance error in KiCad on TK44, in one order of six (two in each of two orders with the one move).
-19. **The cost of the passes does not see width.** See the start from the least width, above. The one move's number does
-    (1 for a mm narrower than its net may be); by how much a narrow mm is worse is chosen, not measured.
-20. **The passes give connections up by worn-out prices too**, and then `route` lays the whole board again from the least
-    width, for the price of narrow track (temporary). A negotiation from the board that stands, with its prices at their
-    start, made six of seven such boards whole without that (the one move, above). To be tried there, with a benchmark of
-    its own.
+19. **By how much a narrow mm is worse** than one of its net's width is chosen (it counts 1 more), not measured.

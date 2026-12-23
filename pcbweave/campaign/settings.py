@@ -41,7 +41,7 @@ DEFAULT_ROUNDS = 3
 # (pcbweave/topo/README.md).
 # COMPLETE names which of run.COMPLETERS does it (None: a run stays as its router left it): "complete" as above;
 # "route" (pcbweave.topo.route) negotiates the open connections with the router's wires through all the layers, with
-# new vias, and then lowers the board's wire length and via count (slower: every wire near a change is tried).
+# new vias, and then lowers the board's wire length and via count (slower: every wire that is not locked may move).
 COMPLETE = "complete"
 # Router passes per round (Freerouting -mp): the value the hand-layout scripts used before this tool. The router
 # stops by itself when its score stops improving (22 passes in the measured round), so this is a ceiling, not the

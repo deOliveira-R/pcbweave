@@ -45,10 +45,7 @@ from .draw import Drawn, draw
 from .sketch import (BLOCK, BLOCK_REACH, CUT_REACH, DRAW_ROUNDS, GROWTH, HISTORY, MAX_RIPS, MAX_ROUNDS, MAX_TRIES, PRESENT,
                      PRESENT_MAX, ROOM_EPS, SOFT, VIA_COST, SelfCrossing, key, search)
 
-KEPT_DRAWINGS = 2               # drawings kept for one layer: before a trial and after it
-ENERGY_EPS = 1e-6               # mm: a move that saves less is no move (floating point)
-DESCENT_PASSES = 8              # passes of `descend` at most (a pass that keeps nothing ends it: the fifth, with all
-                                # of the benchmark board's 80 nets routed anew; chosen: room beyond that)
+KEPT_DRAWINGS = 2               # drawings kept for one layer: before a trial and after it (`widen`; in the core every try)
 MAX_VIAS = 4                    # vias in one connection (chosen: down and up again twice; a way that needs more
                                 # is a way round)
 
@@ -61,10 +58,6 @@ class Drill:
 
     def __init__(self, sites, radius, clearance, make):
         self.sites, self.radius, self.clearance, self.make = list(sites), radius, clearance, make
-
-
-CLOSE_ROUNDS = 3                # times the wires of places too full look for another way in a trial of `close`
-                                # (chosen: a wire that moves can crowd the next place along, once or twice)
 
 
 class Order:
@@ -99,9 +92,7 @@ class Weave:
         self.at_via = [{} for _ in sketches]    # per layer: mesh point of a via's outline -> (name, (x, y))
         self.soft = [{} for _ in sketches]      # per layer: obstacle index of a via -> name (`search`'s soft)
         self.dear = {}                          # (x, y) -> price added to a via there
-        self.news = set()                       # the connections `place` has put in
         self.rips = 0
-        self._board = None                      # `descend`: the board as kept for a trial, while it is still that board
         self._lines_drawn = [Drawn() for _ in sketches]     # what drawing each layer has worked out so far
         self._drawings = {}                     # `_drawn`'s: layer index -> {sketch stamp: its drawing}
         self.rounds = 0                         # rounds negotiated so far: the price of room only grows
@@ -235,16 +226,16 @@ class Weave:
                          for place, mm in short.items())
         return total
 
-    def place(self, name, rip=True, drill=True):
+    def place(self, name, rip=True):
         """Put one connection in; returns the connections it pushed out. It is in `wires` if it went in.
-        rip False: only a way that pushes nothing out. drill False: only a way with no new via."""
+        rip False: only a way that pushes nothing out."""
         sketches = self.sketches
         net, width, clearance, src, dst = self.connections[name]
         d = self.drill.get(name)
         out, barred = [], set()
         crowd = {}                              # site -> what a via planted there was found to lack (this call)
         for _ in range(MAX_TRIES * (MAX_VIAS + 1)):
-            sites, price = self._sites(name, barred) if drill else ({}, {})
+            sites, price = self._sites(name, barred)
             for j, mm in crowd.items():
                 if j in sites:
                     price[j] = price.get(j, 0.0) + mm
@@ -264,7 +255,6 @@ class Weave:
                 except SelfCrossing:
                     break
                 self.wires.setdefault(name, []).append((li, wid))
-                self.news.add(name)
                 return out
             # the first via of the way, in the region the search found for it on every layer; the wire to it;
             # and the search goes on from the via
@@ -374,8 +364,8 @@ class Weave:
 
     def _drawn(self, li, slack):
         """(layer li as drawn, its length in mm, its shortfalls at `slack` when one is given): made once for each
-        state of the layer's sketch (`Sketch.stamp`), the last KEPT_DRAWINGS states kept (a trial of `descend`
-        leaves most layers as they were, and a trial taken back returns to the state before it)."""
+        state of the layer's sketch (`Sketch.stamp`), the last KEPT_DRAWINGS states kept (a trial leaves most layers as
+        they were, and a trial taken back returns to the state before it)."""
         sk = self.sketches[li]
         cache = self._drawings.setdefault(li, {})
         if sk.stamp not in cache:
@@ -405,96 +395,6 @@ class Weave:
 
     def legal(self, slack=0.0):
         return not any(sk.overfull() or self._drawn(li, slack)[2] for li, sk in enumerate(self.sketches))
-
-    def _lines(self):
-        return [self._drawn(li, None)[0] for li in range(len(self.sketches))]
-
-    @staticmethod
-    def _boxes(names, wires, lines):
-        """The box round each of the connections as drawn ((x0, y0, x1, y1), all its layers as one): `wires` and
-        `lines` are `self.wires` and the layers' drawings of one state of the board."""
-        out = []
-        for name in names:
-            pts = [p for li, wid in wires.get(name, ()) for p in lines[li][wid]]
-            if pts:
-                out.append((min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)))
-        return out
-
-    def _move(self, name, energy, slack, push):
-        """One trial of `descend`: (the energy after it, the boxes of the connections it moved, as they were and
-        as they are) if it stays, None (and the board as it was) if not."""
-        # (the board a refused trial is put back to is the board the next trial starts from: kept once)
-        before = self._board = self._board or self._keep()
-        rips = self.rips
-        wires, lines = {c: list(v) for c, v in self.wires.items()}, self._lines()
-        self.take_out(name)
-        # push: with no new via, through whatever is in its way; what it pushed out finds a way round, or under
-        pushed = self.place(name, rip=push, drill=not push)
-        whole = name in self.wires
-        for other in pushed:
-            if whole and other not in self.wires:
-                self.place(other, rip=False)
-                whole = other in self.wires         # (one that finds no way ends the trial)
-        self.rips = rips
-        now = self.energy()[0] if whole else math.inf
-        if now < energy - ENERGY_EPS and self.legal(slack):
-            moved = [name] + sorted(pushed, key=self.rank)
-            self._board = None
-            return now, self._boxes(moved, wires, lines) + self._boxes(moved, self.wires, self._lines())
-        self._restore(before)
-        return None
-
-    def descend(self, slack=0.0, passes=DESCENT_PASSES, news=None):
-        """After a `settle` that ended legal: the energy made smaller, move by move. All at the dearest price of
-        room (PRESENT_MAX: a way that makes no place too full), two kinds of move for a connection:
-
-        - it is taken out and put back, pushing nothing out: a way that was the cheapest only while room was
-          cheap, or while other wires stood elsewhere, gives place to the cheapest there is now;
-        - if it has vias: it is taken out and put back with none, through whatever wires are in its way, and each
-          connection it pushed out is put back pushing nothing out (a wire that went under another, where the
-          other going round is less).
-
-        A move stays if every connection is in, the board is still legal and its energy is less; if not, the
-        board is put back as it was. Connections with most vias first, pass after pass until one keeps nothing
-        (or `passes`). After its first trial a connection is tried again only when a move kept since then
-        moved copper inside the box round its own drawing: a trial is the same search on the same board until
-        something near it changes. (Near is the box, which is a choice: a move far away can open a better way
-        too, and that one is not found.) news: the connections that are new or have moved since the rest was
-        last found to be the cheapest it could be (`self.news`: what this negotiation put in); given, only
-        they and what has copper in their boxes get a first trial. Returns the moves kept."""
-        for sk in self.sketches:
-            sk.present = PRESENT_MAX
-        kept_moves, self._board = 0, None
-        energy, mm, n_vias = self.energy()
-        if self.log:
-            self.log("descent from energy %.0f (%.0f mm, %d vias)" % (energy, mm, n_vias))
-        changes, seen = [], {}      # the boxes of the moves kept; name -> how many of them its last trial had seen
-        if news is not None:
-            changes = self._boxes(sorted(news, key=self.rank), self.wires, self._lines())
-            seen = {name: 0 for name in self.wires if name not in news}
-        for n in range(passes):
-            moved = trials = 0
-            for name in sorted(self.wires, key=lambda c: (-len(self.planted.get(c, ())), self.rank(c))):
-                if name not in self.drill:
-                    continue
-                if name in seen:
-                    (x0, y0, x1, y1), = self._boxes([name], self.wires, self._lines())
-                    if not any(a0 <= x1 and x0 <= a1 and b0 <= y1 and y0 <= b1 for a0, b0, a1, b1 in changes[seen[name]:]):
-                        continue
-                trials += 1
-                for push in (True, False) if self.planted.get(name) else (False,):
-                    done = self._move(name, energy, slack, push)
-                    if done is not None:
-                        energy, moved = done[0], moved + 1
-                        changes += done[1]
-                seen[name] = len(changes)       # (its own move is no news to it: the same search finds the same way)
-            kept_moves += moved
-            if self.log:
-                self.log("descent %d: %d connections tried, %d moves kept, energy %.0f (%.0f mm, %d vias)"
-                         % ((n, trials, moved) + self.energy()))
-            if not moved:
-                break
-        return kept_moves
 
     def _learn(self, lines, bad):
         """What a drawing that fell short teaches: (`lines`: the layers as drawn, `bad`: {layer index: shortfalls}).
@@ -528,59 +428,12 @@ class Weave:
                      % (named, sum(len(sk.cuts) for sk in self.sketches), unnamed))
         return again
 
-    def close(self, slack=0.0):
-        """After a `settle` that ended legal, or a `descend`: each connection that is out is tried once more, on
-        the board as it now stands and with the negotiation's quarrels forgotten (how often a wire was pushed
-        out is no fact about the board). First pushing nothing out; then through whatever is in its way, each
-        connection it pushed out put back pushing nothing out, as `descend` moves a wire, and then each wire
-        that stands in a place too full taken out and put back the same way (CLOSE_ROUNDS times over). It stays
-        if every connection that was in still is and the board is legal; if not, the board is put back as it
-        was. Returns the connections put in."""
-        for sk in self.sketches:
-            sk.present = PRESENT_MAX
-            sk.rip_history = {}
-        got = []
-        for name in self.out():
-            for push in (False, True):
-                before, rips = self._keep(), self.rips
-                pushed = self.place(name, rip=push)
-                whole = name in self.wires
-                for other in pushed:
-                    if whole and other not in self.wires:
-                        self.place(other, rip=False)
-                        whole = other in self.wires
-                # where that left a place too full, each wire there looks for another way, pushing nothing out
-                # (or a drawing falls short: at the cuts it names, as `settle` learns them)
-                for _ in range(CLOSE_ROUNDS if whole else 0):
-                    crowd = {c for li, sk in enumerate(self.sketches) for pl in sk.overfull()
-                             for c in self._takers(li, pl)}
-                    if not crowd:
-                        lines = [draw(sk, drawn)[0] for sk, drawn in zip(self.sketches, self._lines_drawn)]
-                        bad = {li: b for li, b in ((li, shortfalls(sk, lines[li], slack))
-                                                   for li, sk in enumerate(self.sketches)) if b}
-                        if not bad:
-                            break
-                        crowd = self._learn(lines, bad)
-                    for other in sorted(crowd, key=self.rank):
-                        self.take_out(other)
-                        self.place(other, rip=False)
-                        whole = whole and other in self.wires
-                self.rips = rips
-                if whole and self.legal(slack):
-                    got.append(name)
-                    self._board = None
-                    break
-                self._restore(before)
-        if self.log:
-            self.log("closing: %d of %d connections that were out put in" % (len(got), len(got) + len(self.out())))
-        return got
-
     def in_the_way(self, name):
         """Whose room a connection that is out wants: it is put in through whatever is in its way, on the board as
         it stands with the negotiation's prices forgotten (with them the answer is "nobody": they forbid every
         push). Returns the connections it pushed out and the takers of the places then too full; the board and the
         prices are left as they were."""
-        before, rips, news, dear = self._keep(), self.rips, set(self.news), self.dear
+        before, rips, dear = self._keep(), self.rips, self.dear
         self.dear = {}
         for sk in self.sketches:
             sk.present, sk.history, sk.rip_history, sk.blocked = PRESENT, {}, {}, {}
@@ -588,7 +441,7 @@ class Weave:
         if name in self.wires:
             who |= {c for li, sk in enumerate(self.sketches) for pl in sk.overfull() for c in self._takers(li, pl)}
         self._restore(before)
-        self.rips, self.news, self.dear, self._board = rips, news, dear, None
+        self.rips, self.dear = rips, dear
         return sorted(who - {name}, key=self.rank)
 
     def set_width(self, name, width):
@@ -602,7 +455,6 @@ class Weave:
         self.set_width(name, width)
         for li, wid, _ in was:
             self.sketches[li].widen(wid, width)
-        self._board = None
         if self.legal(slack):
             return True
         self.set_width(name, before)

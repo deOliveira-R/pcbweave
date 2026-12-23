@@ -14,20 +14,19 @@ are.
    router's wires. A class may give its nets a shape (`_shape`): then each connection goes to one part, and its
    wire is the same copper as its two ends alone: from the net's other wires and pads it keeps the clearance it
    keeps from another net's.
-3. `Weave.settle`. A connection that is still short in a drawing, or stands in a place too full, when the
-   negotiation ends is taken out: what is left is legal to the sketch. Whatever is then not in (an open
+3. The first fill, `Weave.settle`. A connection that is still short in a drawing, or stands in a place too full, when
+   the negotiation ends is taken out: what is left is legal to the sketch. Whatever is then not in (an open
    connection, or a wire of the router's that came out) is sought again one step of the technology's width ladder
    narrower at a time, down to the board's least track width, and with it whoever is in its way
-   (`Weave.in_the_way`). Then `Weave.descend`: the energy (mm of wire, and VIA_COST a via) made smaller move by
-   move. Then every connection that is narrower than it started is made as wide again, where it lies, as the board
-   stays legal (`Weave.widen`); one that stays below its class's width is named so in the notes.
-4. The copper: every wire as the sketch draws it (the router's tracks are all drawn anew), the planted vias as
+   (`Weave.in_the_way`).
+4. The one move, over and over (`core.Weave.improve`): a few connections come out and go in again, and the board stays
+   so where it then costs less. It puts in what the first fill left out and makes the rest shorter, the wires of the
+   router's that were there too: one that is to stay as it is has to be locked. It is over when a sweep of tries
+   brings next to nothing. Only the compiled router makes it: without that the board is what the first fill made it.
+5. Every connection that is narrower than it started is made as wide again, where it lies, as the board stays legal
+   (`Weave.widen`); one that stays below its class's width is named so in the notes.
+6. The copper: every wire as the sketch draws it (the router's tracks are all drawn anew), the planted vias as
    vias of the board.
-5. TEMPORARY: a board that is not whole is routed once more, every open connection from the board's least width
-   (`route`). A wire has one width here; copper has one at every place it passes. When a wire has that too, this
-   goes.
-6. With `improve` or `tries`: after the first fill (`Weave.settle` and the narrower widths of point 3) the one move
-   (`core.Weave.improve`) in place of the passes that follow it there and of point 5. In the compiled router only.
 """
 from __future__ import annotations
 
@@ -94,32 +93,12 @@ class _Make:
 
 
 def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improve=None, tries=None):
-    """The board routed; where that leaves a connection out, routed again with every open connection sought at the
-    board's least width first and made wider where it then lies. Of the two the one that leaves fewer out is kept, and
-    the first where they leave as many: its wires are as wide as their classes ask wherever they can be.
-    TEMPORARY (the module's point 5): narrow wires close boards that wide ones do not, at the price of tracks below
-    their class's width (`thin`), and a board that is whole at first is never touched by it.
-
-    improve, tries: the one move instead (point 6), for so many seconds of processor time or so many tries, whichever
-    is over first (None: that one does not end it)."""
-    moves = None if improve is None and tries is None else (improve, tries)
-    if moves and not core.there():
+    """The board routed. improve, tries: the one move (the module's point 4) for so many seconds of processor time, or
+    for so many tries, whichever is over first, and not until it ends by itself. tries=0: the first fill alone, which
+    both routers make."""
+    if (improve or tries) and not core.there():
         raise core.CoreError("route: only the compiled router makes the one move, and it is not installed or is switched off")
-    done, missing, wide = _route(snapshot, pad_clearance, log, watch, order, moves)
-    if missing and wide and not moves:
-        if log:
-            log("%d connections out: the board again, every open connection from the least width" % missing)
-        again, still, _ = _route(snapshot, pad_clearance, log, watch, order, narrow=True)
-        if log:
-            log("from the least width %d are out: the %s board is kept" % (still, "second" if still < missing else "first"))
-        if still < missing:
-            return again
-    return done
-
-
-def _route(snapshot, pad_clearance, log, watch, order, moves=None, narrow=False):
-    """One routing of the board: (what `route` returns, how many connections are out, whether any open one was sought
-    wider than the board's least width first). moves: (seconds, tries) of the one move, or None. narrow: none is."""
+    moving = core.there() and tries != 0
     fixed, problems, ways, clusters = replay.split(snapshot, pad_clearance)
     kernel = Kernel(fixed, copper="all", pad_clearance=pad_clearance)
     R = kernel.rules
@@ -195,11 +174,7 @@ def _route(snapshot, pad_clearance, log, watch, order, moves=None, narrow=False)
             conns[c] = (net, fits, clearance, src, dst)
             notes.setdefault(opens[c], []).append("%s: sought at %.2f mm (no wider wire leaves its copper)" % (c, fits))
     widest = {c: conns[c][1] for c in conns}        # (as wide as each connection starts: what it gets back if it fits)
-    wide = any(widest[c] > R.min_track_width for c in opens)
-    if narrow:
-        for c in opens:
-            conns[c] = (conns[c][0], min(conns[c][1], R.min_track_width)) + conns[c][2:]
-    elif log and any(conns[c][1] < R.track_width(opens[c]) for c in opens):
+    if log and any(conns[c][1] < R.track_width(opens[c]) for c in opens):
         log("%d connections start narrower than their class: no wider wire leaves their copper"
             % sum(conns[c][1] < R.track_width(opens[c]) for c in opens))
     # the router's wires too: one that stands where a new connection has to pass may go under it
@@ -226,9 +201,10 @@ def _route(snapshot, pad_clearance, log, watch, order, moves=None, narrow=False)
     if log:
         log("%d connections, %d open; %d may drill" % (len(conns), len(opens), len(drill)))
     if log:
-        log("with the compiled router" if core.there() else "with the Python router (slow: the compiled one is not installed, or is switched off)")
+        log("with the compiled router" if core.there() else "with the Python router (the compiled one is not installed, or is "
+            "switched off): slow, and the board is what the first fill makes it")
     if core.there():
-        w = core.Weave(sketches, conns, drill, log, Order(order), watched=watch is not None, nets=movable() if moves else ())
+        w = core.Weave(sketches, conns, drill, log, Order(order), watched=watch is not None, nets=movable() if moving else ())
     else:
         w = Weave(sketches, conns, drill, log, Order(order))
     if watch:                           # (every step the Weave reports is shown to the watcher: `topo.watch`)
@@ -291,18 +267,8 @@ def _route(snapshot, pad_clearance, log, watch, order, moves=None, narrow=False)
             log("%d connections sought again, %d of them at %.2f mm, and %d in their way"
                 % (len(out), len(thin), width, len(give)))
         settle()
-    legal = w.legal(board.SURPLUS)      # (with what was not legal taken out, where anything was)
-    if legal and moves:
-        w.improve(w.rank.number(), *moves, slack=board.SURPLUS)
-    elif legal:
-        w.descend(board.SURPLUS, news=w.news)   # (a router's wire with nothing new near it stays as it is)
-        # what is still out is tried on the board the descent left, which has room the negotiation's did not;
-        # what goes in is news to the descent
-        while w.out():
-            closed = w.close(board.SURPLUS)
-            if not closed:
-                break
-            w.descend(board.SURPLUS, news=closed)
+    if moving and w.legal(board.SURPLUS):       # (what was not legal is out)
+        w.improve(w.rank.number(), improve, tries, board.SURPLUS)
     # a connection that ended narrower than it started is made wider where it lies, as wide as the board then
     # stays legal: it was narrowed to find a way, or to let another in, and the room it lacked may be there now
     if w.legal(board.SURPLUS):
@@ -350,7 +316,7 @@ def _route(snapshot, pad_clearance, log, watch, order, moves=None, narrow=False)
     return {"tracks": tracks, "removed": was, "added": added,
             "vias": snapshot["vias"] + added_vias, "added_vias": added_vias, "closed": closed, "open": left, "notes": notes,
             "thin": thin,               # (mm of the router's track below its class's width)
-            "layers": {name: {"base": "legal"} for name in names}}, len(missing), wide
+            "layers": {name: {"base": "legal"} for name in names}}
 
 
 def check(sk):

@@ -1,5 +1,5 @@
-"""The compiled core (`core/`, in Rust) behind the `Weave`: the same negotiation, descent and closing, on a board it
-holds itself.
+"""The compiled core (`core/`, in Rust) behind the `Weave`: the same negotiation, on a board it holds itself, and the one
+move, which only the core makes.
 
     w = core.Weave(sketches, connections, drill, log, rank)     # as `weave.Weave`; `core.there()`: is it built?
 
@@ -30,7 +30,7 @@ NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sy
 # in the package where it was installed, in the source tree where it was built (`setup.py`; `cargo build --release`)
 PLACES = (pathlib.Path(__file__).resolve().parent / NAME, pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME)
 NONE = 2 ** 32 - 1              # the core's "no such point"
-PROTOCOL = 8                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
+PROTOCOL = 9                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
 FNV = (0xcbf29ce484222325, 0x100000001b3, 2 ** 64)      # FNV-1a, 64 bits: its offset basis, its prime, its size (as `core/build.rs`)
 TRIES_A_CALL = 10               # tries of `improve` between two looks at the clock (chosen: a try takes 1/100 to 1/3 s)
 _Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
@@ -226,7 +226,6 @@ class Weave(weave.Weave):
         for c, width in zip(self._order, state["widths"]):
             super().set_width(c, width)
         self.dear = {(x, y): v for x, y, v in state["dear"]}
-        self.news = {name(i) for i in state["news"]}
         self.rips, self.rounds, self.work = state["rips"], state["rounds"], state["work"]
 
     def _take_layer(self, sk, s):
@@ -290,7 +289,7 @@ class Weave(weave.Weave):
     def take_out(self, name, pushed=False):
         self._change("take_out", name=self._number[name])
 
-    def place(self, name, rip=True, drill=True):
+    def place(self, name):
         return [self._order[i] for i in self._change("place", name=self._number[name])]
 
     def settle(self, slack=0.0):
@@ -303,12 +302,6 @@ class Weave(weave.Weave):
 
     def legal(self, slack=0.0):
         return self._call("legal", slack=slack)
-
-    def descend(self, slack=0.0, news=None):
-        return self._change("descend", slack=slack, names=None if news is None else sorted(self._number[c] for c in news))
-
-    def close(self, slack=0.0):
-        return [self._order[i] for i in self._change("close", slack=slack)]
 
     def in_the_way(self, name):
         return [self._order[i] for i in self._call("in_the_way", name=self._number[name])]
@@ -323,16 +316,17 @@ class Weave(weave.Weave):
     # ------------------------------------------------------------------------------- what only the compiled router does
 
     def improve(self, seed, seconds=None, tries=None, slack=0.0):
-        """The one move (`core/src/moves.rs`), made over and over: until `seconds` of processor time are over or `tries` tries
-        are made, whichever comes first (None: that one does not end it), or at once where nothing may move. The tries begun
-        in time are finished; while something is still wanted one of them may be a whole negotiation. Returns how many were
-        made: with that number as `tries` the same seed makes the same board again, on any machine. Every gain is a message
-        to `log`."""
-        start, made = time.process_time(), 0
-        while self.may_move and (tries is None or made < tries) and (seconds is None or time.process_time() - start < seconds):
+        """The one move (`core/src/moves.rs`), made over and over until a sweep of tries brings next to nothing
+        (`LEAST_OF_A_SWEEP` there); or, where they are given, until `seconds` of processor time are over or `tries` tries are
+        made, whichever comes first; at once where nothing may move. The tries begun in time are finished; while something is
+        still wanted one of them may be a whole negotiation. Returns how many were made: with that number as `tries` the same
+        seed makes the same board again, on any machine. Every gain is a message to `log`."""
+        start, made, over = time.process_time(), 0, False
+        while self.may_move and not over and (tries is None or made < tries) and (seconds is None or time.process_time() - start < seconds):
             most = TRIES_A_CALL if tries is None else min(TRIES_A_CALL, tries - made)
             now = self._call("improve", slack=slack, seed=seed, first=made, most=most)
             made += now["made"]
+            over = now["over"] and seconds is None and tries is None
             if now["kept"]:
                 if self.watched:
                     self._take(self._call("state"))

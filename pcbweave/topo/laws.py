@@ -2,7 +2,6 @@
 
     strays(sketch, lines)       # law 1: {wire id: mesh points of other copper its line passes on the wrong side}
     again(sketch, lines, give)  # laws 2 and 4: the sketch that the drawn lines make when they are taken over as they are
-    state(weave)                # law 5: everything a decision can read, as plain values to compare
 
 **The same way.** A wire and a line run the same way when no copper lies between them. Between them is what the loop
 goes round that follows the wire from side to side and comes back along the line. The wire's own net does not count: a wire
@@ -16,10 +15,6 @@ import math
 
 from .follow import follow
 from .sketch import Sketch
-
-MEMORIES = {"stamp", "_also", "_board", "_drawings", "_lines_drawn"}    # what is remembered of work done, and the
-                                                                        # stamps it is found by: no decision reads them
-OUTSIDE = {"connections", "drill", "log", "rank"}                       # given to a weave, never changed by it
 
 
 def whole_lines(sketch, lines):
@@ -102,30 +97,3 @@ def again(sketch, lines, give=0.0):
     for u, v in sketch.live_cuts():
         new.cut(u, v)
     return new
-
-
-def _plain(x):
-    """A value as tuples and plain values, exactly, the order of every dict with it. A set's own order is left out: no
-    decision may read it."""
-    if isinstance(x, float):
-        return x.hex()
-    if x is None or isinstance(x, (int, str)):
-        return x
-    if isinstance(x, dict):
-        return ("dict",) + tuple((_plain(k), _plain(v)) for k, v in x.items())
-    if isinstance(x, (set, frozenset)):
-        return ("set",) + tuple(sorted(map(repr, map(_plain, x))))
-    if isinstance(x, (list, tuple)):
-        return (type(x).__name__,) + tuple(map(_plain, x))
-    return (type(x).__name__,) + tuple((n, _plain(v)) for n, v in fields(x))
-
-
-def fields(x):
-    names = getattr(x, "__dict__", None) or {n for c in type(x).__mro__ for n in getattr(c, "__slots__", ())}
-    return [(n, getattr(x, n)) for n in sorted(names) if n not in MEMORIES]
-
-
-def state(weave):
-    """{name: value} of everything in the weave that a decision can read: the meshes, the obstacles, the wires and
-    their order, the vias, the prices."""
-    return {n: _plain(v) for n, v in fields(weave) if n not in OUTSIDE}

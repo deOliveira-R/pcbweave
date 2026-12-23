@@ -23,10 +23,10 @@ wires: they are not cut, they pass round it (see "Vias").
 | `via` | Where an open connection changes layer: the sites, the way through all the layers, the region each via stands in |
 | `complete` | A routed board finished: each open connection offered on a followed base, then through new vias, the router's copper kept wherever it stays legal |
 | `follow` | A wire laid along a line already drawn (a router's track): an exact walk through the mesh. A finished board is taken over in seconds, with nothing to decide |
-| `weave` | All the connections of a board negotiated together through all its layers: a connection is wires on one or more layers and the vias between them, ripped and put back whole; then the descent (each connection sought again while the board gets cheaper) and the closing of what was left out |
-| `route` | A snapshot's open connections routed whole (`pcbweave route`): the layers as sketches, the connections of each net, the negotiation, the width ladder for what finds no way and for what is in its way, the widths given back, the copper drawn |
-| `core` | The compiled router (`core/`) as a `weave.Weave`: the same steps and the same copper, and the one move, which only it makes |
-| `laws` | What the sketch and its drawing owe each other (`docs/BOARD_MODEL.md`), as questions: does a line pass the copper its wire passes, is a board put back as it was |
+| `weave` | All the connections of a board negotiated together through all its layers: a connection is wires on one or more layers and the vias between them, ripped and put back whole |
+| `route` | A snapshot's open connections routed whole (`pcbweave route`): the layers as sketches, the connections of each net, the negotiation, the width ladder for what finds no way and for what is in its way, the one move, the widths given back, the copper drawn |
+| `core` | The compiled router (`core/`) as a `weave.Weave`: the first fill by the same steps, the same copper, and the one move, which only it makes |
+| `laws` | What the sketch and its drawing owe each other (`docs/BOARD_MODEL.md`), as questions: does a line pass the copper its wire passes, does legal copper have room |
 | `frames` | A run as a film for ParaView, one VTU file a step (`pcbweave route --frames FOLDER`) |
 | `picture` | A layer as SVG: the mesh, the copper, the wires as drawn, their crossings, and where room is short |
 | `watch` | The records of a run for diagnosing it: where the board stands at every step (`Trace`) and what each net costs and pays in every round (`Ledger`); `pcbweave route --trace FILE --ledger FILE` |
@@ -73,13 +73,12 @@ failed, overfull, lines, short = settle(sk, conns, slack=board.SURPLUS)
   negotiates again a layer the via made too full. The copper is taken only if every layer comes out legal by
   the kernel; a track of the router's that the via pushed aside, or that comes too near it, is drawn anew.
 
-## The one move (`pcbweave route --improve SECONDS`, the compiled router only)
+## The one move (the compiled router only)
 
 When the negotiation has filled the board once, a few connections come out and go in again one after the other, each
 the cheapest way that makes nothing else give way, and the board stays so where it then costs less (ruin and recreate:
 Schrimpf and others, 2000). Made over and over, this one step shortens the board, closes what is open and widens what is
-narrow (`core/src/moves.rs`). It takes the place of the descent, the closing and the second routing from the least width.
-The narrower widths of the first fill stay, and at the end a wire narrower than it started is made wider where it lies.
+narrow (`core/src/moves.rs`). At the end a wire that is still narrower than it started is made wider where it lies.
 
 - **One number.** A board costs its mm of wire, `VIA_COST` a via, 1 a mm of wire narrower than its net may be, and 1000 a
   connection it still lacks. The number never rises, and there is nothing else that is made small.
@@ -91,13 +90,18 @@ The narrower widths of the first fill stay, and at the end a wire narrower than 
 - **While something is open a try may be a negotiation**, from the board that stands and with its prices at their start. The
   first fill gives a connection up when its prices are worn out, which on a tight board is long before the room is
   (docs/ROUTER_NOTES.md). After each the other tries get as much work before the next is made. One of them can take longer
-  than the first fill did, so a run that has something to close wants a few times that.
+  than the first fill did.
+- **It is over when it brings next to nothing.** A sweep is as many tries as connections may move. The run ends with the first
+  one that brings less than 0.1% of what the board's copper costs, and while something is open not before a negotiation has
+  been refused on the board that stands. `--improve SECONDS` or `--tries N` takes the place of that end, and `--tries 0` is
+  the first fill alone.
 - **What a drawing refutes stays known.** A gap between coppers that stand, where the room rules find room and the
   drawing does not, is a cut from then on, unless the board that stands is itself too full there by the count: it is legal
   as drawn, and stays legal by its count.
 - **Chance says where to look, never what is true.** The place, the number and the order are drawn at random; whether
-  the board is legal, whole and cheaper is found out from the board as drawn. The core has no clock: what a try does follows
-  from the seed (`--order`) and the tries before it, so `--tries N` makes the same board again, on any machine.
+  the board is legal, whole and cheaper is found out from the board as drawn. The core has no clock: what a try does, and
+  where the run is over, follows from the seed (`--order`) and the tries before it, so the same order makes the same board
+  again, on any machine. Only `--improve` stops where the machine is by then.
 
 ## Measured (board1)
 
@@ -133,8 +137,7 @@ The narrower widths of the first fill stay, and at the end a wire narrower than 
 - **Vary a track's width** along its length: a wire has one width, so a cluster that `complete` redraws is at its
   class's width or, where that does not fit somewhere, at its router's narrowest from end to end (measured above:
   one Power run on twelve boards). The router narrows in mid-route as well as into pads, so the remedy is a
-  width at every crossing (room rules, drawing and check), not a neck at the ends. Until then `route` has a
-  temporary way out: a board that is not whole is routed again from the least width up.
+  width at every crossing (room rules, drawing and check), not a neck at the ends.
 - **Prove room everywhere before drawing.** A cut from a corner to any other corner or to the inside of a wall is a
   place the sketch can ask and price (`Sketch.cut`), but beyond the mesh's own sides it asks only those at which a
   drawing has fallen short.

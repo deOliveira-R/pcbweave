@@ -1,4 +1,5 @@
-"""A board's open connections routed with the router's wires, through all the layers (`topo.route`)."""
+"""A board's open connections routed with the router's wires, through all the layers (`topo.route`): what holds with either
+router, whether the one move follows the first fill or not. (The move: test_moves.py.)"""
 import math
 
 import pytest
@@ -7,7 +8,6 @@ from pcbweave.geometry import Kernel
 from pcbweave.geometry.items import Rules
 from pcbweave.schemas.technology import TREE_CHAIN, TREE_FREE, TREE_STAR
 from pcbweave.topo import core, weave
-from pcbweave.topo import route as topo_route
 from pcbweave.topo.replay import unjoined
 from pcbweave.topo.route import _shape, route
 from tests.geometry.conftest import make_board, track
@@ -44,15 +44,6 @@ def test_an_open_connection_with_room_is_closed_on_its_layer():
     assert legal(done, b) and unjoined(after(done, b)) == {}
 
 
-def test_the_routers_track_across_the_way_moves_and_no_via_is_drilled():
-    theirs = track("A", FRONT, (10, 4), (10, 16), locked=False)
-    b = board([theirs], {"B": 1}, A1=(10, 4, "A"), A2=(10, 16, "A"), B1=(8, 10, "B"), B2=(12, 10, "B"))
-    done = route(b)
-    assert done["closed"] == {"B": 1} and not done["added_vias"]
-    assert theirs in done["removed"] and theirs not in done["tracks"]
-    assert legal(done, b) and unjoined(after(done, b)) == {}
-
-
 def test_a_walled_in_pad_is_reached_through_new_vias():
     b = walled(2.0)
     done = route(b)
@@ -84,34 +75,6 @@ def test_a_connection_too_wide_for_a_gap_goes_in_at_the_widest_step_that_passes(
     assert {t["width"] for t in done["tracks"] if t["net"] == "B"} == {0.35}
     assert done["thin"] == pytest.approx(sum(math.dist(t["start"], t["end"]) for t in done["tracks"] if t["net"] == "B"))
     assert legal(done, b) and unjoined(after(done, b)) == {}
-
-
-@pytest.mark.parametrize("out, kept, runs", [((0, 0), 0, 1), ((2, 1), 1, 2), ((2, 0), 1, 2), ((1, 1), 0, 2), ((1, 2), 0, 2)])
-def test_a_board_that_is_not_whole_is_routed_again_from_the_least_width_and_the_one_with_fewer_out_kept(out, kept, runs, monkeypatch):
-    asked = []
-
-    def once(*a, narrow=False):
-        asked.append(narrow)
-        return {"run": len(asked) - 1}, out[len(asked) - 1], True
-    monkeypatch.setattr(topo_route, "_route", once)
-    assert route({}) == {"run": kept} and asked == [False, True][:runs]
-
-
-def test_a_board_whose_connections_all_start_at_the_least_width_is_not_routed_twice(monkeypatch):
-    asked = []
-    monkeypatch.setattr(topo_route, "_route", lambda *a, narrow=False: asked.append(narrow) or ({}, 1, False))
-    route({})
-    assert asked == [False]
-
-
-def test_a_board_routed_from_the_least_width_gets_its_classes_widths_where_they_fit():
-    # nothing is in the way of B (Power, 0.5 mm): sought at the least width, it ends as wide as its class
-    b = make_board({ref: part(*at) for ref, at in dict(B1=(4, 10, "B"), B2=(16, 10, "B")).items()}, size=(20.0, 20.0),
-                   classes={"B": "Power"})
-    b["unrouted"] = {"B": 1}
-    done, missing, wide = topo_route._route(b, None, None, None, None, narrow=True)
-    assert not missing and wide and done["thin"] == 0.0
-    assert {t["width"] for t in done["tracks"]} == {0.5} and legal(done, b)
 
 
 def test_a_wire_of_the_routers_taken_out_is_sought_again(weaving, monkeypatch):
@@ -167,32 +130,14 @@ def test_a_connection_taken_out_that_stays_out_is_said_open_in_the_end(weaving, 
                 bad.setdefault(li, []).append((wid, (10.0, 10.0)))
         return failed, over, bad
     monkeypatch.setattr(weaving, "settle", settle)
-    monkeypatch.setattr(weaving, "close", lambda self, *a, **k: [])     # (and the last try finds nothing)
-    done = route(b)
+    done = route(b, tries=0)
     assert done["closed"] == {} and [len(v) for v in done["open"].values()] == [1]
     assert any("taken out" in n for n in done["notes"]["B"]) and "no way found" in done["notes"]["B"][-1]
 
 
-def test_a_connection_the_negotiation_left_out_goes_in_at_the_end_where_the_board_has_room_for_it(weaving, monkeypatch):
-    # the negotiation's drawings are said to fall short on the open connection, so it ends out; the board as it
-    # stands at the end has room for it, and the last try puts it in
-    b = board([], {"B": 1}, B1=(4, 10, "B"), B2=(16, 10, "B"))
-    real = weaving.settle
-
-    def settle(self, *a, **k):
-        failed, over, bad = real(self, *a, **k)
-        for c, ws in self.wires.items():
-            for li, wid in ws:
-                bad.setdefault(li, []).append((wid, (10.0, 10.0)))
-        return failed, over, bad
-    monkeypatch.setattr(weaving, "settle", settle)
-    done = route(b)
-    assert done["closed"] == {"B": 1} and legal(done, b) and unjoined(after(done, b)) == {}
-
-
 def test_a_wire_goes_round_another_nets_mask_opening():
     import copy
-    plain = board([], {"B": 1}, B1=(4, 10, "B"), B2=(16, 10, "B"), C1=(10, 11.2, "C"))
+    plain = board([], {"B": 1}, B1=(7, 10, "B"), B2=(13, 10, "B"), C1=(10, 11.2, "C"))
     b = copy.deepcopy(plain)
     b["parts"]["C1"]["pads"][0]["mask_opening"] = {FRONT: 1.0}       # far wider than the clearance
     straight, done = route(plain), route(b)

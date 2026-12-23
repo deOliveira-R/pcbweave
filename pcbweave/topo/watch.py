@@ -3,7 +3,7 @@
 A watcher is called with the `Weave` and the router's message at every step the `Weave` reports (`route(...,
 watch=...)`). It only reads.
 
-    Trace:   at every round, drawing, descent pass and closing: how far the board is from legal, what it costs, which
+    Trace:   at every round, drawing and gain of the one move: how far the board is from legal, what it costs, which
              connections changed since the step before, and whether the board was in this very state before (a
              negotiation that cycles shows as states met again).
     Ledger:  after every negotiation round, who pays: each net's true cost (mm as drawn and VIA_COST a via), the price
@@ -23,8 +23,8 @@ import time
 from .draw import draw
 from .sketch import ROOM_EPS, VIA_COST
 
-TRACED = ("round", "drawing", "descent", "closing", "move")     # the first word of the messages a Trace records
-LEGAL_STEPS = ("drawing", "descent", "move")            # steps after which a board with no place too full has an energy
+TRACED = ("round", "drawing", "move")                   # the first word of the messages a Trace records
+LEGAL_STEPS = ("drawing", "move")                       # steps after which a board with no place too full has an energy
 ROUND = "round"                                         # the first word of the message that ends a negotiation round
 NAMES_KEPT = 40                 # changed connections named in a trace record (chosen: enough to see who cycles; the
 #                                 count is always whole)
@@ -49,26 +49,11 @@ def state(w):
             for c, ws in w.wires.items()}
 
 
-class Routings:
-    """Which routing of the board a step belongs to: `route` may do a board twice, each time with a `Weave` of its own,
-    and what a watcher remembers of the first says nothing about the second."""
-
-    def __init__(self):
-        self.count, self.weave = 0, None
-
-    def new(self, w):
-        """Is this the first step of a routing?"""
-        if w is self.weave:
-            return False
-        self.count, self.weave = self.count + 1, w
-        return True
-
-
 class _Lines:
     """A watcher that writes one JSON record a line to a file, flushed at once (a run that is stopped keeps them)."""
 
     def __init__(self, path):
-        self.file, self.start, self.routings = open(path, "w"), time.time(), Routings()
+        self.file, self.start = open(path, "w"), time.time()
 
     def write(self, record):
         self.file.write(json.dumps(record) + "\n")
@@ -84,13 +69,11 @@ class Trace(_Lines):
         what = kind(message)
         if what not in TRACED:
             return
-        if self.routings.new(w):
-            self.last, self.seen = {}, {}
         now = state(w)
         changed = sorted(c for c in set(now) | set(self.last) if now.get(c) != self.last.get(c))
         key = hashlib.sha1(repr(sorted(now.items())).encode()).hexdigest()[:STATE_KEY_LENGTH]
         overfull = sum(len(sk.overfull()) for sk in w.sketches)
-        record = {"step": self.step, "routing": self.routings.count, "s": round(time.time() - self.start, 1), "what": message.split(":")[0].strip(),
+        record = {"step": self.step, "s": round(time.time() - self.start, 1), "what": message.split(":")[0].strip(),
                   "in": len(now), "out": len(w.out()), "overfull": overfull,
                   "vias": sum(len(v) for v in w.planted.values()),
                   "sides": sum(len(path) for wires, _ in now.values() for _, path in wires),
@@ -112,8 +95,6 @@ class Ledger(_Lines):
     def __call__(self, w, message):
         if kind(message) != ROUND:
             return
-        if self.routings.new(w):
-            self.last = {}
         cost, paid, vias = collections.Counter(), collections.Counter(), collections.Counter()
         for c, planted in w.planted.items():
             vias[net_of(c)] += len(planted)
@@ -137,7 +118,7 @@ class Ledger(_Lines):
         now = state(w)
         moved = collections.Counter(net_of(c) for c in now if now[c] != self.last.get(c))
         self.last = now
-        self.write({"s": round(time.time() - self.start), "routing": self.routings.count, "what": message.split(":")[0].strip(),
+        self.write({"s": round(time.time() - self.start), "what": message.split(":")[0].strip(),
                     "present": w.sketches[0].present, "overfull": overfull,
                     "cost": {n: round(v, 1) for n, v in cost.items()}, "paid": {n: round(v, 1) for n, v in paid.items()},
                     "vias": dict(vias), "moved": dict(moved), "remembered": remembered, "remembered_idle": idle,
@@ -158,11 +139,7 @@ def read(path):
 def show_trace(records):
     lines = ["%4s %6s %-12s %3s %3s %5s %4s %5s %5s %5s %4s %7s  %s" % (
         "step", "s", "what", "in", "out", "over", "vias", "sides", "cuts", "rips", "chg", "energy", "state met at")]
-    routing = 1
     for r in records:
-        if r.get("routing", routing) != routing:
-            routing = r["routing"]
-            lines.append("routing %d of the board, from the least width" % routing)
         lines.append("%4d %6.0f %-12s %3d %3d %5d %4d %5d %5d %5d %4d %7s  %s" % (
             r["step"], r["s"], r["what"][:12], r["in"], r["out"], r["overfull"], r["vias"], r["sides"], r["cuts"],
             r["rips"], r["changed"], r.get("energy", ""), "" if r["seen_at"] is None else "step %d" % r["seen_at"]))

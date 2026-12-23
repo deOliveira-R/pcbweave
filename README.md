@@ -24,7 +24,8 @@ uv tool install git+https://github.com/deOliveira-R/pcbweave     # the `pcbweave
 ```
 
 The router's inner loop is compiled while installing, which needs a Rust compiler ([rustup.rs](https://rustup.rs)) and takes
-about a minute. Without one the package installs too and routes with the Python router: the same copper, much slower.
+about a minute. Without one the package installs too and routes with the Python router: much slower, and only the first of
+two steps, a legal board that is not made shorter and may lack connections the second step would close.
 `route` says which of the two it uses. Having installed Rust later, install again (`uv tool install --reinstall ...`).
 
 The router's result depends on the code, so a project that must get the same board from the same inputs installs a
@@ -65,7 +66,8 @@ One command, one step per sub-command (`pcbweave STEP --help`):
 pcbweave snapshot export BOARD.kicad_pcb -o WORK/snapshot.json --technology baseline_4layer,small_via_050 --intent BOARD.toml
 pcbweave report WORK/snapshot.json --out WORK
 pcbweave route WORK/snapshot.json -o WORK/routed.json
-pcbweave route WORK/snapshot.json -o WORK/routed.json --improve 60      # a better board for a minute more (compiled router)
+pcbweave route WORK/snapshot.json -o WORK/routed.json --improve 60      # for a minute, not until it brings next to nothing
+pcbweave route WORK/snapshot.json -o WORK/routed.json --tries 0         # the first fill alone: a legal board, soon
 ```
 
 The router against a designer's own routing, on any routed KiCad board: its rules are read from the project file beside

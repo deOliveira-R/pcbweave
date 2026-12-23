@@ -63,9 +63,9 @@ it (`pcbweave/topo/watch.py`).
 
 `route_task.sh` assumes only what an array queue gives a task: its number in `JOB_TASK` (from 1) and a folder
 `JOB_OUT` that is brought back. The machine needs Python 3.13 and pcbweave installed at the commit under test, and
-the DATASET folder; it needs no KiCad. The router draws no random numbers and measures no time: every board routed both
-on a queue and on a laptop so far came out the same, copper for copper. With `--improve SECONDS` it does both: the seed of
-`--order` fixes what is drawn, but where it stops is a matter of the machine. `--tries N` stops at the same try everywhere.
+the DATASET folder; it needs no KiCad. The seed of `--order` fixes what the router draws at random, and it measures no time:
+every board routed both on a queue and on a laptop so far came out the same, copper for copper. Only with
+`--improve SECONDS` where it stops is a matter of the machine.
 
 Check that every task came back before judging: a machine that is lost returns nothing, and `judge_fetched.sh` only
 sees what is there.

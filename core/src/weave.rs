@@ -1,7 +1,8 @@
-//! `topo/weave.py`: connections negotiated through the layers, then moved one by one to a board of less energy.
+//! `topo/weave.py`: connections negotiated through the layers.
 //! A connection's number is its rank (`Order`), so the order wherever one is needed is the order of the numbers.
 use crate::board::{Far, Layer, Name, Named, Ob, Place, ROOM_EPS, W, nm};
 use crate::draw::{Lines, Memo, draw, shortfalls};
+use crate::moves::Run;
 use crate::nets::Net;
 use crate::num::{P, Sum, dist, max, min, point_segment};
 use crate::remesh::{Planted, plant, uproot};
@@ -20,10 +21,7 @@ const DRAW_ROUNDS: usize = 8;
 const BLOCK: f64 = 5.0;
 const BLOCK_REACH: f64 = 0.5;
 const KEPT_DRAWINGS: usize = 2;
-const ENERGY_EPS: f64 = 1e-6;
-const DESCENT_PASSES: usize = 8;
 const MAX_VIAS: usize = 4;
-const CLOSE_ROUNDS: usize = 3;
 
 pub struct Drill { pub sites: Vec<P>, pub radius: f64, pub clearance: f64, pub shapes: Vec<Ob> }
 /// `src`, `dst`, `drill.sites`: what it joins and where it may change layer (the one move gives it others: `aim`).
@@ -47,20 +45,19 @@ pub struct Board {
 }
 type Short = Vec<(u32, P, f64)>;
 struct Drawing { lines: Lines, length: f64, short: Option<(f64, Short)> }
-type Box4 = (f64, f64, f64, f64);
 /// Asked before the negotiation puts a connection in: it may give it other ends; false: it is not wanted any more.
 pub type Ends<'a> = &'a mut dyn FnMut(&mut Weave, i32) -> bool;
 pub type Over = Vec<(Place, f64)>;
 
 pub struct Weave {
-    pub b: Board, pub conns: Vec<Conn>, pub dear: FxHashMap<(u64, u64), f64>, pub news: BTreeSet<i32>, pub rips: usize, pub rounds: usize,
+    pub b: Board, pub conns: Vec<Conn>, pub dear: FxHashMap<(u64, u64), f64>, pub rips: usize, pub rounds: usize,
     /// the nets whose connections the one move may move, and which of them each connection is of (`nets.rs`)
     pub nets: Vec<Net>, pub in_net: Vec<Option<usize>>,
     /// ways are measured by their lines pulled tight (`length.rs`): in the one move
     pub tight: bool,
-    /// how much of the last negotiation's work the other tries have not matched yet (`moves.rs`)
-    pub owed: u64,
-    kept: Option<Board>, memo: Vec<Memo>, drawings: Vec<VecDeque<(u64, Drawing)>>, pub log: Box<dyn Fn(&Weave, &str)>,
+    /// what a run of the one move remembers from one call to the next (`moves.rs`)
+    pub run: Run,
+    memo: Vec<Memo>, drawings: Vec<VecDeque<(u64, Drawing)>>, pub log: Box<dyn Fn(&Weave, &str)>,
     /// work done, for tests that count it: searches, states taken from their heaps, boards copied (`work()` adds the drawing's)
     pub work: [u64; 3],
     /// each layer's fields as they were last told across the border (`ffi::state` tells only those that changed)
@@ -76,9 +73,9 @@ impl Weave {
         let mut in_net = vec![None; nc];
         for (n, net) in nets.iter().enumerate() { for c in &net.conns { in_net[*c as usize] = Some(n) } }
         Weave {
-            nets, in_net, tight: false, owed: 0,
+            nets, in_net, tight: false, run: Run::default(),
             b: Board { layers, wires, widths, planted: vec![vec![]; nc], at_via: vec![FxHashMap::default(); nl], soft: vec![FxHashMap::default(); nl] },
-            conns, dear: FxHashMap::default(), news: BTreeSet::new(), rips: 0, rounds: 0, kept: None, memo: (0..nl).map(|_| Memo::default()).collect(),
+            conns, dear: FxHashMap::default(), rips: 0, rounds: 0, memo: (0..nl).map(|_| Memo::default()).collect(),
             drawings: (0..nl).map(|_| VecDeque::new()).collect(), log: Box::new(|_, _| ()), work: [0; 3], told: std::cell::RefCell::new(vec![FxHashMap::default(); nl]),
         }
     }
@@ -218,13 +215,13 @@ impl Weave {
     }
 
     /// Put one connection in; the connections it pushed out.
-    pub fn place(&mut self, name: i32, rip: bool, drill: bool) -> Vec<i32> {
+    pub fn place(&mut self, name: i32, rip: bool) -> Vec<i32> {
         let mut via: Option<Vec<(usize, u32)>> = None;              // (once a leg is in, it goes on from the via that leg ends on)
         let (mut out, mut barred, mut crowd): (Vec<i32>, Vec<u32>, Vec<(u32, f64)>) = (vec![], vec![], vec![]);
         for _ in 0..MAX_TRIES * (MAX_VIAS + 1) {
             let c = &self.conns[name as usize];
             let (src, dst) = (via.clone().unwrap_or_else(|| c.src.clone()), c.dst.clone());
-            let sites = if drill { self.sites(name, &barred, &crowd) } else { vec![] };
+            let sites = self.sites(name, &barred, &crowd);
             let Some(got) = self.seek(name, None, &src, &dst, &sites, rip) else { break };
             if !got.ripped.is_empty() {
                 if !self.push(name, &got.ripped, &mut out) { break }
@@ -234,7 +231,6 @@ impl Weave {
             let li = *li;
             let Some((site, stands)) = got.drilled.first() else {
                 if !self.add(name, li, steps) { break }
-                self.news.insert(name);
                 return out;
             };
             let (site, at) = (sites[*site].id, sites[*site].at);
@@ -316,7 +312,7 @@ impl Weave {
             let before = (self.missing(), self.rips);
             while !queue.is_empty() && self.rips < MAX_RIPS {
                 let name = queue.pop_front().unwrap();
-                if !self.is_in(name) && ends(self, name) { queue.extend(self.place(name, true, true)) }
+                if !self.is_in(name) && ends(self, name) { queue.extend(self.place(name, true)) }
             }
             let failed = self.missing();
             over = self.overfull();
@@ -339,7 +335,7 @@ impl Weave {
             for at in crowded { *self.dear.entry(at).or_insert(0.0) += HISTORY }
             queue = failed.into();
             for name in again {
-                if self.is_in(name) { self.take_out(name, false); if ends(self, name) { queue.extend(self.place(name, true, true)) } }
+                if self.is_in(name) { self.take_out(name, false); if ends(self, name) { queue.extend(self.place(name, true)) } }
             }
         }
         over
@@ -372,89 +368,6 @@ impl Weave {
         (0..self.b.layers.len()).all(|li| self.b.layers[li].overfull().is_empty() && self.drawn(li, Some(slack)).short.as_ref().unwrap().1.is_empty())
     }
     pub fn lines(&mut self) -> Vec<Lines> { (0..self.b.layers.len()).map(|li| self.drawn(li, None).lines.clone()).collect() }
-
-    fn boxes(names: &[i32], wires: &[Vec<(usize, u32)>], lines: &[Lines], out: &mut Vec<Box4>) {
-        for name in names {
-            let mut b: Option<Box4> = None;
-            for (li, wid) in &wires[*name as usize] {
-                for p in lines[*li][*wid as usize].as_ref().unwrap().iter() {
-                    let o = b.unwrap_or((p.0, p.1, p.0, p.1));
-                    b = Some((min(o.0, p.0), min(o.1, p.1), max(o.2, p.0), max(o.3, p.1)));
-                }
-            }
-            out.extend(b);
-        }
-    }
-
-    /// One trial of `descend`: the energy after it if it stays (the boxes of what it moved go to `changes`).
-    fn trial(&mut self, name: i32, energy: f64, slack: f64, push: bool, changes: &mut Vec<Box4>) -> Option<f64> {
-        if self.kept.is_none() { self.kept = Some(self.b.clone()); self.work[2] += 1 }
-        let rips = self.rips;
-        let (wires, lines) = (self.b.wires.clone(), self.lines());
-        self.take_out(name, false);
-        let mut pushed = self.place(name, push, !push);
-        let mut whole = self.is_in(name);
-        for other in &pushed {
-            if whole && !self.is_in(*other) { self.place(*other, false, true); whole = self.is_in(*other) }
-        }
-        self.rips = rips;
-        if whole {
-            let now = self.energy().0;
-            if now < energy - ENERGY_EPS && self.legal(slack) {
-                pushed.sort_unstable();
-                pushed.insert(0, name);
-                self.kept = None;
-                Self::boxes(&pushed, &wires, &lines, changes);
-                let lines = self.lines();
-                Self::boxes(&pushed, &self.b.wires, &lines, changes);
-                return Some(now);
-            }
-        }
-        self.b = self.kept.clone().unwrap();
-        self.work[2] += 1;
-        None
-    }
-
-    pub fn descend(&mut self, slack: f64, news: Option<&[i32]>) -> usize {
-        for l in &mut self.b.layers { l.present = PRESENT_MAX }
-        self.kept = None;
-        let (mut energy, mm, vias) = self.energy();
-        self.say(format!("descent from energy {energy:.0} ({mm:.0} mm, {vias} vias)"));
-        let (mut kept, mut changes): (usize, Vec<Box4>) = (0, vec![]);
-        let mut seen: Vec<Option<usize>> = vec![None; self.conns.len()];
-        if let Some(news) = news {
-            let mut news = news.to_vec();
-            news.sort_unstable();
-            news.dedup();
-            let lines = self.lines();
-            Self::boxes(&news, &self.b.wires, &lines, &mut changes);
-            for c in 0..self.conns.len() as i32 { if self.is_in(c) && news.binary_search(&c).is_err() { seen[c as usize] = Some(0) } }
-        }
-        for n in 0..DESCENT_PASSES {
-            let (mut moved, mut trials) = (0, 0);
-            let mut order: Vec<i32> = (0..self.conns.len() as i32).filter(|c| self.is_in(*c)).collect();
-            order.sort_by_key(|c| (std::cmp::Reverse(self.b.planted[*c as usize].len()), *c));
-            for name in order {
-                if self.conns[name as usize].drill.is_none() { continue }
-                if let Some(s) = seen[name as usize] {
-                    let (lines, mut b) = (self.lines(), vec![]);
-                    Self::boxes(&[name], &self.b.wires, &lines, &mut b);
-                    let b = b[0];
-                    if !changes[s..].iter().any(|a| a.0 <= b.2 && b.0 <= a.2 && a.1 <= b.3 && b.1 <= a.3) { continue }
-                }
-                trials += 1;
-                let ways: &[bool] = if self.b.planted[name as usize].is_empty() { &[false] } else { &[true, false] };
-                for push in ways { if let Some(e) = self.trial(name, energy, slack, *push, &mut changes) { energy = e; moved += 1 } }
-                seen[name as usize] = Some(changes.len());
-            }
-            kept += moved;
-            let (e, mm, vias) = self.energy();
-            self.say(format!("descent {n}: {trials} connections tried, {moved} moves kept, energy {e:.0} ({mm:.0} mm, {vias} vias)"));
-            if moved == 0 { break }
-        }
-        self.kept = None;
-        kept
-    }
 
     fn learn(&mut self, lines: &[Lines], bad: &[Short]) -> BTreeSet<i32> {
         let (mut again, mut named, mut unnamed) = (BTreeSet::new(), 0, 0);
@@ -494,15 +407,15 @@ impl Weave {
 
     /// `Weave.in_the_way`.
     pub fn in_the_way(&mut self, name: i32) -> Vec<i32> {
-        let (b, dear, rips, news) = (self.b.clone(), std::mem::take(&mut self.dear), self.rips, self.news.clone());
+        let (b, dear, rips) = (self.b.clone(), std::mem::take(&mut self.dear), self.rips);
         for l in &mut self.b.layers { l.present = PRESENT; l.history.clear(); l.rips.clear(); l.blocked.clear() }
-        let mut who: BTreeSet<i32> = self.place(name, true, true).into_iter().collect();
+        let mut who: BTreeSet<i32> = self.place(name, true).into_iter().collect();
         if self.is_in(name) {
             let over = self.overfull();
             for (li, o) in over.iter().enumerate() { for (p, _) in o { who.extend(self.takers(li, *p)) } }
         }
         who.remove(&name);
-        (self.b, self.dear, self.rips, self.news, self.kept) = (b, dear, rips, news, None);
+        (self.b, self.dear, self.rips) = (b, dear, rips);
         who.into_iter().collect()
     }
     /// `Weave.widen`.
@@ -510,45 +423,10 @@ impl Weave {
         let before = std::mem::replace(&mut self.b.widths[name as usize], width);
         let was: Vec<(usize, u32, f64)> = self.b.wires[name as usize].iter().map(|(li, wid)| (*li, *wid, self.b.layers[*li].wire(*wid).width)).collect();
         for (li, wid, _) in &was { self.b.layers[*li].widen(*wid, width) }
-        self.kept = None;
         if self.legal(slack) { return true }
         self.b.widths[name as usize] = before;
         for (li, wid, w) in &was { self.b.layers[*li].widen(*wid, *w) }
         false
-    }
-
-    pub fn close(&mut self, slack: f64) -> Vec<i32> {
-        for l in &mut self.b.layers { l.present = PRESENT_MAX; l.rips.clear() }
-        let mut got = vec![];
-        for name in self.out() {
-            for push in [false, true] {
-                let (before, rips) = (self.b.clone(), self.rips);
-                self.work[2] += 1;
-                let pushed = self.place(name, push, true);
-                let mut whole = self.is_in(name);
-                for other in pushed { if whole && !self.is_in(other) { self.place(other, false, true); whole = self.is_in(other) } }
-                for _ in 0..if whole { CLOSE_ROUNDS } else { 0 } {
-                    let over = self.overfull();
-                    let mut crowd: BTreeSet<i32> = over.iter().enumerate().flat_map(|(li, o)| o.iter().flat_map(|p| self.takers(li, p.0)).collect::<Vec<_>>()).collect();
-                    if crowd.is_empty() {
-                        let lines = self.lines();
-                        let bad = self.shorts(&lines, slack);
-                        if bad.iter().all(|b| b.is_empty()) { break }
-                        crowd = self.learn(&lines, &bad);
-                    }
-                    for other in crowd {
-                        self.take_out(other, false);
-                        self.place(other, false, true);
-                        whole = whole && self.is_in(other);
-                    }
-                }
-                self.rips = rips;
-                if whole && self.legal(slack) { got.push(name); break }
-                self.b = before;
-            }
-        }
-        self.say(format!("closing: {} of {} connections that were out put in", got.len(), got.len() + self.out().len()));
-        got
     }
 
     pub fn settle(&mut self, slack: f64, ends: Ends) -> (Vec<Over>, Vec<Short>) {

@@ -9,11 +9,12 @@ connections left open per net, "notes": what the router says of a net}. Progress
 --intent gives the parts whose pads need more than the class clearance ([[rules.pad_clearance]]), --pad-clearance
 one value for every part; a part that has both keeps the larger.
 --order shuffles the order the connections are taken in (it means nothing: the spread over seeds is the chance
-in a result). --improve finishes the board by the one move (`topo.route`) for so many seconds of processor time.
-Where that stops is a matter of the machine; the same --order with --tries and the number it says it made ("N tries
-made") makes the same board again on any machine. --trace and --ledger write what the board is at
-each step of the run, to diagnose it (`topo.watch`), and --frames the board itself at each step,
-to be played in ParaView (`topo.frames`)."""
+in a result). After the first fill the one move makes the board better until that brings next to nothing (`topo.route`;
+it needs the compiled router). --improve lets it go on for so many seconds of processor time, --tries for so many tries;
+--tries 0 is the first fill alone. The same --order makes the same board on any machine, but with --improve, which stops
+where the machine is by then: --tries with the number it says it made ("N tries made") makes that board again.
+--trace and --ledger write what the board is at each step of the run, to diagnose it (`topo.watch`), and --frames the
+board itself at each step, to be played in ParaView (`topo.frames`)."""
 import argparse
 import json
 import sys
@@ -45,10 +46,8 @@ def main(argv=None):
     ap.add_argument("--order", metavar="SEED", help="take the connections in a shuffled order that SEED fixes "
                                                     "(default: by name)")
     ap.add_argument("--improve", type=float, metavar="SECONDS",
-                    help="after the first fill take a few connections out and put them in again, over and over, for so many "
-                         "seconds of processor time, in place of the finishing passes (needs the compiled router)")
-    ap.add_argument("--tries", type=int, metavar="N", help="the same for N tries at most: with the same --order the same "
-                                                           "board on any machine")
+                    help="make the board better for so many seconds of processor time (default: until that brings next to nothing)")
+    ap.add_argument("--tries", type=int, metavar="N", help="make it better for N tries at most (0: the first fill alone)")
     ap.add_argument("--trace", metavar="FILE", help="a line a step: how far from legal, what changed, states met again")
     ap.add_argument("--ledger", metavar="FILE", help="a line a negotiation round: each net's cost and the price it pays")
     ap.add_argument("--frames", metavar="FOLDER", help="the board at each step, in this new folder, for ParaView (`topo.frames`)")

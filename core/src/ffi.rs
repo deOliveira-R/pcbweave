@@ -87,16 +87,16 @@ fn state(w: &Weave) -> Value {
         "layers": layers, "wires": w.b.wires,
         "planted": w.b.planted.iter().map(|vs| vs.iter().map(|v| json!([v.at, v.radius, v.planted.iter().map(|p| json!([p.k, p.centre, p.corners])).collect::<Vec<_>>()])).collect::<Vec<_>>()).collect::<Vec<_>>(),
         "dear": w.dear.iter().map(|((x, y), v)| json!([f64::from_bits(*x), f64::from_bits(*y), v])).collect::<Vec<_>>(),
-        "widths": w.b.widths, "news": w.news, "rips": w.rips, "rounds": w.rounds, "work": w.work(),
+        "widths": w.b.widths, "rips": w.rips, "rounds": w.rounds, "work": w.work(),
     })
 }
 
 #[derive(Deserialize)]
-struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] names: Option<Vec<i32>>, #[serde(default)] width: f64, #[serde(default)] watch: bool,
+struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] width: f64, #[serde(default)] watch: bool,
     #[serde(default)] seed: u64, #[serde(default)] first: u64, #[serde(default)] most: u64 }
 pub type Log = extern "C" fn(*const c_char);
 /// What is said across the border: raised with every change of it, here and in `topo/core.py` (`PROTOCOL`).
-pub const PROTOCOL: u32 = 8;
+pub const PROTOCOL: u32 = 9;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;
@@ -108,12 +108,10 @@ fn call(w: &mut Weave, c: Call, log: Log) -> Value {
         "state" => state(w),
         "out" => json!(w.out()),
         "take_out" => { w.take_out(c.name, false); Value::Null }
-        "place" => json!(w.place(c.name, true, true)),
+        "place" => json!(w.place(c.name, true)),
         "settle" => { let (over, bad) = w.settle(c.slack, &mut |_, _| true); json!([w.b.layers.iter().zip(&over).map(|(l, o)| places(l, o)).collect::<Vec<_>>(), bad]) }
         "standing" => { let (over, bad) = (w.over(), w.bad(c.slack)); json!([w.b.layers.iter().zip(&over).map(|(l, o)| places(l, o)).collect::<Vec<_>>(), bad]) }
         "legal" => json!(w.legal(c.slack)),
-        "descend" => json!(w.descend(c.slack, c.names.as_deref())),
-        "close" => json!(w.close(c.slack)),
         "in_the_way" => json!(w.in_the_way(c.name)),
         "set_width" => { w.b.widths[c.name as usize] = c.width; Value::Null }
         "widen" => json!(w.widen(c.name, c.width, c.slack)),

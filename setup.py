@@ -1,7 +1,7 @@
 """Builds the compiled core (`core/`, Rust) with the package; everything else is in pyproject.toml.
 
-Where there is no Rust compiler the package installs without the core and routes with the Python router: the same
-copper, much slower. A compiler that is there and fails stops the installation."""
+Where there is no Rust compiler the package installs without the core and routes with the Python router: much slower,
+and only the first fill (`topo/route.py`). A compiler that is there and fails stops the installation."""
 import pathlib
 import shutil
 import subprocess
@@ -19,8 +19,8 @@ class Build(build_py):
     def run(self):
         super().run()
         if not CARGO:
-            print("pcbweave: no Rust compiler (cargo) found: installed WITHOUT the compiled router, routing will be slow. "
-                  "Install Rust (https://rustup.rs) and install pcbweave again.", file=sys.stderr)
+            print("pcbweave: no Rust compiler (cargo) found: installed WITHOUT the compiled router, routing will be slow and stop at its "
+                  "first step. Install Rust (https://rustup.rs) and install pcbweave again.", file=sys.stderr)
             return
         subprocess.run([CARGO, "build", "--release", "--locked"], cwd=CORE, check=True)
         if not self.editable_mode:          # (an editable installation finds it where cargo leaves it)

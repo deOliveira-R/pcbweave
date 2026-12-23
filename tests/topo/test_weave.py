@@ -342,61 +342,8 @@ def test_random_pairs_are_woven_through_two_layers(seed):
     legal(sketches)
 
 
-def test_descent_keeps_the_boards_legal_and_only_lowers_their_energy():
-    saved, fewer = 0.0, 0
-    for seed in range(6):
-        sketches, conns, drills = pairs(seed)
-        said = []
-        w = Weave(sketches, conns, drills, said.append)
-        assert not any(w.settle(TOL))
-        before = w.energy()
-        moves = w.descend(TOL)
-        after = w.energy()
-        assert not w.out() and (after[0] < before[0] if moves else after == before)
-        energies = [float(m.split("energy ")[1].split()[0]) for m in said if m.startswith("descent")]
-        assert energies == sorted(energies, reverse=True)
-        for sk in sketches:
-            sk.check()
-        legal(sketches)
-        saved, fewer = saved + before[0] - after[0], fewer + before[2] - after[2]
-    assert saved > 0 and fewer >= 0             # (over six boards some move is found; no via is added)
-
-
-@pytest.mark.parametrize("reach, again", [(8.0, []), (0.5, ["A"])])
-def test_the_descent_tries_a_connection_again_only_when_a_kept_move_changed_copper_in_its_box(reach, again):
-    # A at the left and B at the right of the board, each a straight wire. A is tried first and refused. B's trial
-    # is made to stay, and to say it moved copper from x = `reach` to B: A is tried again only if that reaches its
-    # box, and B's own move is no news to B
-    obs = [pad(1, 2, "A"), pad(1, 8, "A"), pad(9, 2, "B"), pad(9, 8, "B")]
-    sketches = [Sketch(Layer(obs, BOARD, edge_clearance=C)), Sketch(Layer([], BOARD, edge_clearance=C))]
-    conns = {"A": ("A", W, C, [(0, 0)], [(0, 1)]), "B": ("B", W, C, [(0, 2)], [(0, 3)])}
-    w = Weave(sketches, conns, {"A": drill("A"), "B": drill("B")})
-    assert not any(w.settle(TOL))
-    tried = []
-
-    def move(name, energy, slack, push):
-        tried.append(name)
-        return (energy - 1.0, [(reach, 2.0, 9.0, 8.0)]) if tried == ["A", "B"] else None
-    w._move = move
-    w.descend(TOL, passes=3)
-    assert tried[:2] == ["A", "B"] and tried[2:] == again
-
-
-def test_a_descent_told_what_is_new_first_tries_that_and_what_has_copper_in_its_box():
-    # A at the left, B at the right, C beside B: with B the news, C (its box meets B's) is tried and A is not
-    obs = [pad(1, 2, "A"), pad(1, 8, "A"), pad(8, 2, "B"), pad(8, 8, "B"), pad(9, 4, "C"), pad(7, 6, "C")]
-    sketches = [Sketch(Layer(obs, BOARD, edge_clearance=C)), Sketch(Layer([], BOARD, edge_clearance=C))]
-    conns = {n: (n, W, C, [(0, 2 * k)], [(0, 2 * k + 1)]) for k, n in enumerate("ABC")}
-    w = Weave(sketches, conns, {n: drill(n) for n in "ABC"})
-    assert not any(w.settle(TOL)) and w.news == set("ABC")
-    tried = []
-    w._move = lambda name, energy, slack, push: tried.append(name)
-    w.descend(TOL, news={"B"})
-    assert sorted(set(tried)) == ["B", "C"]
-
-
 def test_a_search_prices_room_only_on_ways_that_can_still_matter(monkeypatch):
-    """Work, counted: how often the room of a place is added up while three boards are woven and descended. A way to a
+    """Work, counted: how often the room of a place is added up while three boards are woven. A way to a
     state already reached for less is dropped before its room is priced."""
     asked, need = [0], Sketch._need
 
@@ -408,5 +355,4 @@ def test_a_search_prices_room_only_on_ways_that_can_still_matter(monkeypatch):
         sketches, conns, drills = pairs(seed)
         w = Weave(sketches, conns, drills)
         w.settle(TOL)
-        w.descend(TOL)
-    assert asked[0] < 70_000            # (measured: 65 thousand, 75 thousand when every way is priced)
+    assert asked[0] < 27_500            # (measured: 25.6 thousand, 29.6 thousand when every way is priced)

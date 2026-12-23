@@ -10,15 +10,14 @@ import pytest
 from pcbweave.geometry import Kernel
 from pcbweave.geometry.items import Rules
 from pcbweave.schemas.technology import TREE_CHAIN, TREE_STAR
-from pcbweave.topo import core
-from pcbweave.topo import route as topo_route
-from pcbweave.topo import watch
+from pcbweave.topo import core, watch
 from pcbweave.topo.board import SURPLUS
 from pcbweave.topo.check import shortfalls
 from pcbweave.topo.draw import draw
 from pcbweave.topo.replay import unjoined
 from pcbweave.topo.route import route
 from pcbweave.topo.sketch import VIA_COST
+from pcbweave.topo.weave import Order
 from tests.geometry.conftest import track, via
 from tests.topo.test_complete import FRONT, board
 from tests.topo.test_core import EASY, ENDS_NARROW, IN_THE_WAY, MANY_ROUNDS, NO_ROOM, crowded, seen
@@ -27,7 +26,8 @@ pytestmark = pytest.mark.skipif(not core.there(), reason="the compiled core is n
 
 TRIES = 60          # (enough for gains on every board here; a try of theirs takes some ms)
 CHEAPER_NOT_WHOLE = (9, 14, 2, 1.0, 6.0, 11.0)      # a board of `crowded` on which a negotiation is kept and something stays open
-OPEN_COST, THIN_COST = 1000.0, 1.0      # (as core/src/moves.rs)
+ANOTHER_DUE = (7, 14, 2, 1.0, 6.0, 11.0)            # and one on which a sweep brings nothing before the next negotiation is due
+OPEN_COST, THIN_COST, LEAST_OF_A_SWEEP = 1000.0, 1.0, 1e-3      # (as core/src/moves.rs)
 BACK = "B.Cu"
 
 
@@ -42,7 +42,7 @@ def filled(b, order, monkeypatch):
             nets.extend(k["nets"])
             made(self, *a, **k)
         m.setattr(core.Weave, "__init__", init)
-        route(b, order=order, tries=0)
+        route(b, order=order)
     return got[0], {c: widths for cs, _, widths in nets for c in cs}
 
 
@@ -140,12 +140,55 @@ def test_a_seed_and_a_number_of_tries_fix_the_board_however_the_calls_are_cut(mo
     assert route(b, order=6, tries=TRIES)["tracks"] != first["tracks"]
 
 
+@pytest.mark.parametrize("spec", [EASY, MANY_ROUNDS, CHEAPER_NOT_WHOLE, ANOTHER_DUE])
+def test_a_run_is_over_with_the_first_sweep_that_brings_next_to_nothing(spec, monkeypatch):
+    """A sweep: as many tries as there are connections. While something is open the run is not over before a negotiation has
+    been refused on the board that stands."""
+    b, seed = crowded(*spec), Order(spec[0]).number()
+    w, _ = filled(b, spec[0], monkeypatch)
+    sweep, said, asked, over, waited, n = len(w.connections), [], False, False, 0, 0
+    w.log = said.append
+    began = w._call("improve", slack=SURPLUS, most=0)["cost"]
+    while not over:
+        said.clear()
+        got = one(w, n, seed)
+        n += 1
+        asked = not got["kept"] and (asked or any(m.startswith("round 0") for m in said))
+        if n % sweep == 0:
+            quiet = began - got["cost"] < LEAST_OF_A_SWEEP * (got["cost"] - OPEN_COST * got["wanted"])
+            over = quiet and (asked or not got["wanted"])
+            waited += quiet and not over
+            began = got["cost"]
+        assert got["over"] == over
+    assert n > sweep and bool(waited) == (spec is ANOTHER_DUE)
+    assert filled(b, spec[0], monkeypatch)[0].improve(seed, slack=SURPLUS) == n
+
+
+def test_route_ends_where_the_run_is_over_unless_it_is_told_where(monkeypatch):
+    b, said = crowded(*EASY), []
+    done = route(b, order=EASY[0], log=said.append)
+    w, _ = filled(b, EASY[0], monkeypatch)
+    seed, sweep = Order(EASY[0]).number(), len(w.connections)
+    n = w.improve(seed, slack=SURPLUS)
+    assert "%d tries made" % n in said and done == route(b, order=EASY[0], tries=n)
+    assert filled(b, EASY[0], monkeypatch)[0].improve(seed, tries=n + sweep, slack=SURPLUS) == n + sweep
+
+
 def test_the_tries_end_with_the_time_they_were_given(monkeypatch):
     w, _ = filled(crowded(*EASY), EASY[0], monkeypatch)
     now, a_look = [0.0], 1.0            # (a clock that goes on by a second at each look)
     monkeypatch.setattr(core.time, "process_time", lambda: now.__setitem__(0, now[0] + a_look) or now[0])
     monkeypatch.setattr(core, "TRIES_A_CALL", 1)
     assert w.improve(seed=1, seconds=5.0) == 4 and w.improve(seed=1, seconds=5.0, tries=2) == 2
+
+
+def test_the_routers_track_across_the_way_moves_and_no_via_is_drilled():
+    # (the first fill goes under it, through two vias)
+    theirs = track("A", FRONT, (10, 4), (10, 16), locked=False)
+    b = board([theirs], {"B": 1}, A1=(10, 4, "A"), A2=(10, 16, "A"), B1=(8, 10, "B"), B2=(12, 10, "B"))
+    done = route(b)
+    assert done["closed"] == {"B": 1} and not done["added_vias"] and route(b, tries=0)["added_vias"]
+    assert theirs in done["removed"] and theirs not in done["tracks"] and right(done, b)
 
 
 def test_a_board_with_copper_on_it_keeps_what_is_locked_and_moves_the_rest():
@@ -291,14 +334,11 @@ def test_every_gain_is_a_step_for_whoever_watches(tmp_path):
     assert gains == sorted(gains, reverse=True)         # (every wire of this board is as wide as its class asks: the energy is the cost)
 
 
-def test_a_board_the_move_leaves_open_is_not_routed_a_second_time(monkeypatch):
-    asked = []
-    monkeypatch.setattr(topo_route, "_route", lambda *a, narrow=False: asked.append((a[-1], narrow)) or ({}, 1, True))
-    route({}, tries=9)
-    assert asked == [((None, 9), False)]
-
-
 def test_only_the_compiled_router_makes_the_move(monkeypatch):
+    b, said = crowded(*EASY), []
+    first = route(b, order=EASY[0], tries=0)
     monkeypatch.setenv(core.SWITCH, core.OFF)
-    with pytest.raises(core.CoreError, match="one move"):
-        route(crowded(*EASY), tries=1)
+    for asked in {"tries": 1}, {"improve": 1.0}:
+        with pytest.raises(core.CoreError, match="one move"):
+            route(b, **asked)
+    assert route(b, order=EASY[0], log=said.append) == first and any("what the first fill makes it" in m for m in said)

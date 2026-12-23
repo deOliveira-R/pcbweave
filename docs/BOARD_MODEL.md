@@ -119,7 +119,8 @@ made-up boards, and on the benchmark.
    - 1 had two wires side by side up to 0.04 mm too near each other, with room beside them. *Mended*: the drawing kept a
      push for one guessed crossing, the middle of the piece that came too near, and passed it over on a long piece.
    So law 4 is to be read with the margin the copper was made with.
-5. **A trial undone leaves nothing.** *Holds today* (`topo.laws.state`; 180 refused trials on three benchmark boards).
+5. **A trial undone leaves nothing.** *Holds today*: after every refused try on made-up boards (`tests/topo/test_moves.py`),
+   and after 180 refused trials of an earlier router on three benchmark boards.
    After a trial is rolled back, everything a decision can read is equal to what it
    was, bit for bit: meshes, obstacles, wires, prices, vias, the count of rips. (Only memories of work done may differ.
    Taking a via out with `uproot` is a move and not an undoing: the wires are the lines they were, the numbers of the
@@ -127,7 +128,7 @@ made-up boards, and on the benchmark.
    short, now known to be full (`core/src/moves.rs`). They are true of the copper that stands, and the board that stands has
    room at each of them by its own count, so it stays legal.
 
-All but law 3 have tests on made-up boards (`tests/topo/test_laws.py`). Where a law fails on a real board, the failure is
+All but law 3 have tests on made-up boards (`tests/topo/test_laws.py`, law 5 `test_moves.py`). Where a law fails on a real board, the failure is
 written here with its cause before the core is built on it. 
 
 **The judge does not change**: the geometry kernel and KiCad decide whether copper is legal, not the model.
@@ -181,11 +182,11 @@ Inside plant and uproot are the mesh's own steps (a point in, a point out, a sid
 along (`remesh`). They are not offered outside the core.
 
 **Undo.** A trial keeps a copy of the board and, if refused, goes back to it. The design had a journal here (write down what
-a move overwrites, play it back). The copy needs no bookkeeping inside the moves, and was fast enough when measured: the
-descent on the slowest of the nineteen boards fell from 658 s to 17 s with it. A journal is worth building only where a profile
-shows the copying.
+a move overwrites, play it back). The copy needs no bookkeeping inside the moves, and was fast enough when measured: a pass of
+758 trials on the slowest of nineteen boards fell from 658 s in Python to 17 s with it. A journal is worth building only where
+a profile shows the copying.
 
-**The one move** of the finishing (`core/src/moves.rs`, `pcbweave route --improve`) is made of these: a few connections taken
+**The one move** (`core/src/moves.rs`), which follows the first fill, is made of these: a few connections taken
 out (their wires removed, their vias uprooted, and with a via whatever else ended on it), put in again, and undone where
 the board does not cost less. What a net is there, and how long a way, is told in `pcbweave/topo/README.md`.
 
@@ -197,10 +198,10 @@ Rule: **the result is the same for any number of cores.** Work may be done at th
 order one core would take them.
 
 - **Whole runs side by side** (orders, boards): as today, one core each. Always the best use when there are many runs.
-- **Trials of the descent.** A trial is take out, search, draw, compare, and most are refused: 674 of 758 on the slowest
-  board when this was written. (Measured again with the core, more trials are kept and the gain is 1.7 to 2.4 times on the
-  descent with 4 cores at best: ROUTER_NOTES, "Where the time goes".) So the next N trials are tried at once, each on its own copy of the board. The first in order that is kept is
-  kept; what was tried after it on the old board is thrown away and tried again. The copper is that of one core.
+- **Tries of the one move.** A try is take out, search, draw, compare, and most are refused: 89 of 100 in 146 runs of the
+  benchmark. So the next N are tried at once, each on its own copy of the board. The first in order that is kept is kept;
+  what was tried after it on the old board is thrown away and tried again. The copper is that of one core. Reckoned from the
+  logs of those runs, 4 at once need 3.3 times fewer rounds and 8 at once 5.2 times (ROUTER_NOTES, "Where the time goes").
 - **Searches of the negotiation.** Each changes the board for the next, so they are tried ahead in the same way: a search
   notes the triangles and prices it read, and its result stands if none of them has changed when its turn comes. What this
   gains is not known and is measured before it is built.
@@ -224,17 +225,18 @@ Two moves made at once on one shared board are left out on purpose: the result w
 
 ## 8. How it is built
 
-The whole negotiation is in the core: mesh, layers, wires, vias, search, drawing, checks, negotiation, descent and closing.
+The whole negotiation is in the core: mesh, layers, wires, vias, search, drawing, checks, prices.
 It was moved at once and not in steps, because a profile showed the search and the drawing sharing the time in proportions
 that change from board to board, and because a state that lives on both sides has to be handed over at every step.
 Python sets the board up, hands it over once, and draws the result. Of the setup, the core also builds each layer
 (`core/src/lay.rs`, as `Layer.__init__`) and finds where a via may stand (`core/src/ground.rs`, as `via.Ground.sites`
 with the kernel's rule for a via); the board's items are still made in Python.
 
-- **The Python router stays as the reference.** It is what the core must do, and what runs where the core is not built.
-  `tests/topo/test_core.py` routes small crowded boards with both and compares the whole state after every step. On the
-  benchmark the core gives the copper of the Python router on all 120 runs (twenty boards, six orders), to the last bit,
-  also between macOS on arm64 (the core) and Linux on x86-64 (the Python).
+- **The Python router stays as the reference for the first fill.** It is what the core must do there, and what runs, as far
+  as it goes, where the core is not built: the board is then what the first fill makes it. `tests/topo/test_core.py` fills
+  small crowded boards with both and compares the whole state after every step. On the benchmark the core gave the copper of
+  the Python router on all 120 runs (twenty boards, six orders), to the last bit, also between macOS on arm64 (the core) and
+  Linux on x86-64 (the Python).
 - **The one move has no Python twin**, by decision (December 2026): a second copy proves that two programs agree, at the price
   of writing everything twice. It is held to laws instead, checked with the Python drawing, checks and kernel, which know
   nothing of it (`tests/topo/test_moves.py`).
