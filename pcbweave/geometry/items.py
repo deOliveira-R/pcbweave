@@ -209,9 +209,9 @@ def pad_core(part, pad):
 
 
 def hole_core(part, pad):
-    """(core kind, core, radius) of a pad's drilled hole (centred on the pad: the snapshot has no drill offset)."""
+    """(core kind, core, radius) of a pad's drilled hole."""
     w, h = pad["drill"]["size"]
-    cx, cy = pad["x"], pad["y"]
+    cx, cy = S.hole_at(part, pad)
     if pad["drill"]["shape"] == "circle" or w == h:
         return "point", (cx, cy), min(w, h) / 2.0
     put = _pad_frame(cx, cy, S.pad_angle(part, pad))

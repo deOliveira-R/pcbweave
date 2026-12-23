@@ -36,8 +36,13 @@ def courtyard_box(fp):
             pcbnew.ToMM(bb.GetRight() - pos.x), pcbnew.ToMM(bb.GetBottom() - pos.y))
 
 
+def middle(pad):
+    """The middle of the pad's copper, where KiCad joins tracks: a footprint may shift it from the pad's position."""
+    return pad.ShapePos(pad.GetPrincipalLayer())
+
+
 def pad_xy(pad):
-    p = pad.GetPosition()
+    p = middle(pad)
     return pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)
 
 
@@ -60,7 +65,7 @@ def part_entry(fp, fixed=False, groups=None, edge_margin=1.0, both_faces=None, o
         fp.SetOrientationDegrees(rot)
         box = courtyard_box(fp)
         g = dict(box=[round(v, 4) for v in box],
-                 pads=[[mm(q.GetPosition().x - pos.x), mm(q.GetPosition().y - pos.y)] for q in pads])
+                 pads=[[mm(middle(q).x - pos.x), mm(middle(q).y - pos.y)] for q in pads])
         back = [q.GetBoundingBox() for q in pads if q.IsOnLayer(other)]
         if back and both_faces and other_face_copper and not fixed:
             g["copper_other_face"] = [round(v, 4) for v in (

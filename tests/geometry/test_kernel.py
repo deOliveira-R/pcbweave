@@ -94,6 +94,17 @@ def test_circle_and_oval(sign):
     check(k.via(at(end, unit(axis(45.0, 1, 1)), 0.3 + r + CL + sign * DELTA), vt, "B"), sign * DELTA, sign > 0)
 
 
+def test_a_hole_may_stand_off_the_middle_of_the_copper():
+    pad = make_pad("1", "A", "rect", (1.0, 0.5), at=(0.4, -0.3), rotation=20.0, kind="pth",
+                   drill={"shape": "circle", "size": [0.3, 0.3], "at": [0.1, -0.2]})
+    k = Kernel(board_with(pad, face="B", rotation=90.0), TECH)
+    part = k.board.snapshot["parts"]["P1"]
+    hole, = k.board.holes
+    assert hole.core == pytest.approx(S.to_board(part, (0.1, -0.2)))
+    x0, y0, x1, y1 = k.board.pad_items[("P1", 0)].bbox
+    assert ((x0 + x1) / 2, (y0 + y1) / 2) == pytest.approx(S.to_board(part, (0.4, -0.3)))
+
+
 def test_custom_shape_uses_its_outline():
     tri = [[0.0, -0.5], [0.6, 0.5], [-0.6, 0.5]]
     pad = make_pad("1", "A", "custom", (1.2, 1.0), outline=tri)

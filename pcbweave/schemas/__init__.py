@@ -148,6 +148,7 @@ def _snapshot_layers(s, tech):
 
 
 def _snapshot_part(S, ref, p, known):
+    from ..geometry.items import EXACT_SHAPES
     out = []
     if p["courtyard"] != S.canonical(p["courtyard"]):
         out.append("%s: courtyard not in canonical form (pcbweave.snapshot.canonical)" % ref)
@@ -167,6 +168,10 @@ def _snapshot_part(S, ref, p, known):
         bx, by = S.to_board(p, q["at"])
         if abs(bx - q["x"]) > FRAME_TOL or abs(by - q["y"]) > FRAME_TOL:
             out.append("%s: board position %s is not the frame rule's %s" % (name, [q["x"], q["y"]], [bx, by]))
+        if q["layers"] and q["shape"] in EXACT_SHAPES:
+            middle = [(min(c) + max(c)) / 2.0 for c in zip(*q["outline"])]
+            if any(abs(m - a) > FRAME_TOL for m, a in zip(middle, q["at"])):
+                out.append("%s: the middle of its copper is %s, not 'at' %s: export the board again" % (name, middle, q["at"]))
         if not set(q["layers"]) <= known:
             out.append("%s: unknown layers %s" % (name, q["layers"]))
         if q["kind"] in COPPER_PAD_KINDS:

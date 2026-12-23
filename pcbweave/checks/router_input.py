@@ -230,8 +230,9 @@ class KeepoutMap:
         """Remember that a part's keep-out surrounds one of its drilled pads (the keep-out KiCad draws round a hole)."""
         if k.owner is None or k.owner not in self.snapshot["parts"]:
             return
-        for i, pad in enumerate(self.snapshot["parts"][k.owner]["pads"]):
-            if pad["drill"] and S.inside((pad["x"], pad["y"]), k.polygon):
+        part = self.snapshot["parts"][k.owner]
+        for i, pad in enumerate(part["pads"]):
+            if pad["drill"] and S.inside(S.hole_at(part, pad), k.polygon):
                 self.hole[id(k)] = (i, pad)
                 return
 

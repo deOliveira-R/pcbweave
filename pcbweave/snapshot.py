@@ -115,6 +115,12 @@ def pad_outline(part, pad):
     return [list(to_board(part, p)) for p in pad["outline"]]
 
 
+def hole_at(part, pad):
+    """Where a drilled pad's hole is on the board: in the middle of its copper, unless the footprint shifts that."""
+    at = pad["drill"].get("at")
+    return (pad["x"], pad["y"]) if at is None else to_board(part, at)
+
+
 def canonical(polygon):
     """A polygon in the snapshot's canonical form: positive shoelace area (x right, y down: clockwise on screen) and
     starting at its smallest (x, y) vertex, compared on a CANONICAL_GRID grid. The exporter writes every part polygon

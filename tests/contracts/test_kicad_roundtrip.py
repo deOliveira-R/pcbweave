@@ -26,6 +26,7 @@ OWN_FOOTPRINTS = FIXTURES / "footprints/custom.pretty"     # the custom footprin
 GRID_TOL = schemas.FRAME_TOL     # mm: KiCad's 1 nm grid, rounded once each way
 SCRAMBLE = (1.0, -0.5, 90.0)        # mm, mm, degrees added to every part before the original placement is written back
 FLIP_EVERY = 3
+SHIFT = (0.3, -0.1)                 # mm in the pad's own frame: how far its copper is shifted
 ESCAPE = 1.15                       # mm from a QFN pad's centre straight out of the row: clear of the neighbouring pads
 
 
@@ -109,6 +110,29 @@ def test_a_moved_part_lands_where_the_frame_rule_says(work):
             # KiCad keeps positions on a 1 nm grid: at 45 degrees a pad lands up to a nanometre or two off the exact rule
             assert g["layers"] == w["layers"] and close(g["x"], w["x"]) and close(g["y"], w["y"])
             assert close(g["at"][0], w["at"][0]) and close(g["at"][1], w["at"][1])
+
+
+def test_a_pad_is_where_its_copper_is(work):
+    """A footprint may shift a pad's copper from the pad's position (KiCad's pad offset): 'at' goes with the copper, the
+    hole stays, and nothing else of the snapshot changes."""
+    d, src, a = work
+    out = board_copy(d / "shifted")
+    K.run(pathlib.Path(__file__).with_name("kicad_shift_pads.py"), src, out, *SHIFT)
+    b = S.export(out, d / "shifted.json", TECH)                 # (the export validates: the copper's middle is at 'at')
+    seen = collections.Counter()
+    for ref, part in a["parts"].items():
+        for i, (old, new) in enumerate(zip(part["pads"], b["parts"][ref]["pads"], strict=True)):
+            if new == old:
+                continue
+            seen[part["face"], old["kind"]] += 1
+            want = S.local_to_board(SHIFT, old["x"], old["y"], S.pad_angle(part, old), "F")
+            assert close(new["x"], want[0]) and close(new["y"], want[1]), (ref, i)
+            if new["drill"]:
+                hole = S.hole_at(part, new)
+                assert close(hole[0], old["x"]) and close(hole[1], old["y"]), (ref, i)
+            same = dict(new, at=old["at"], x=old["x"], y=old["y"], outline=old["outline"], drill=old["drill"])
+            assert same == old, (ref, i)
+    assert {("F", "smd"), ("B", "smd"), ("F", "pth")} <= set(seen), seen
 
 
 @pytest.mark.parametrize("fixture_board", [BOARD, BOARD2], ids=["board1", "board2"])

@@ -84,6 +84,8 @@ WALL = read(FIXTURES / "synthetic/locked_wall.json")
     (lambda d: d.update(technology={"base": "baseline_4layer", "options": ["no_such_option"]}), "technology"),
     (lambda d: d.pop("vias"), "'vias' is a required property"),
     (lambda d: d["parts"]["U1"]["courtyard"].reverse(), "courtyard not in canonical form"),
+    (lambda d: d["parts"]["U1"]["pads"][0].update(outline=[[x + 0.3, y] for x, y in d["parts"]["U1"]["pads"][0]["outline"]]),
+     "the middle of its copper is"),
 ])
 def test_snapshot_rejects(fn, words):
     rejects("snapshot", mutate(SYN, fn), words)

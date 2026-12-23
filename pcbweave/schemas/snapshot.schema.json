@@ -512,7 +512,7 @@
     },
     "at": {
      "$ref": "urn:pcbweave:common#/$defs/point",
-     "description": "pad centre, LIBRARY frame"
+     "description": "the middle of the pad's copper (for an npth pad: of its hole), LIBRARY frame"
     },
     "x": {
      "type": "number",
@@ -554,6 +554,10 @@
          },
          "minItems": 2,
          "maxItems": 2
+        },
+        "at": {
+         "$ref": "urn:pcbweave:common#/$defs/point",
+         "description": "where the hole is, LIBRARY frame: only where the footprint shifts the pad's copper off it"
         }
        }
       }

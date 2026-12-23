@@ -173,14 +173,18 @@ def pad_entry(B, q, part):
     angle = q.GetOrientationDegrees()
     local_rot = angle - part["rotation"] if part["face"] == "F" else part["rotation"] - angle
     size = q.GetSize(lay)
+    # a footprint may shift the copper from the pad's position, which is then only where the hole is
+    hole = S.to_local(part, xy(q.GetPosition()))
+    at = hole if npth else S.to_local(part, xy(q.ShapePos(lay)))
     drill = None
     ds = q.GetDrillSize()
     if ds.x > 0 and ds.y > 0:
         drill = dict(shape="circle" if q.GetDrillShape() == pcbnew.PAD_DRILL_SHAPE_CIRCLE else "oval",
                      size=[mm(ds.x), mm(ds.y)])
+        if hole != at:
+            drill["at"] = list(hole)
     ps = q.GetEffectivePolygon(lay, pcbnew.ERROR_INSIDE)      # for an unplated hole: the hole
     poly = S.canonical([S.to_local(part, p) for p in chain(ps.COutline(0))]) if ps.OutlineCount() else []
-    at = S.to_local(part, xy(q.GetPosition()))
     entry = dict(number=q.GetNumber(), net=net_name(q), kind=KINDS[q.GetAttribute()], shape=SHAPES[q.GetShape(lay)],
                  size=[mm(size.x), mm(size.y)], rotation=S.norm_angle(local_rot), at=list(at), x=0.0, y=0.0,
                  layers=layers, drill=drill, outline=poly)

@@ -160,9 +160,10 @@ treats only locked copper as fixed. Not exported: silkscreen, text, fab drawings
 **A pad:** `number` (string, may be empty or repeat), `net` (or `null`), `kind` (`"smd"`, `"pth"`, `"npth"` an
 unplated hole that blocks every layer, `"connector"` an SMD contact without paste such as a test-probe contact),
 `shape` (`circle`, `rect`, `oval`, `roundrect`, `trapezoid`, `chamfered_rect`, `custom`), `size` `[w, h]` in the pad's
-own frame, `rotation` (library frame), `at` (centre, library frame), `x`, `y` (centre on the board: always
-`to_board(part, at)`), `layers` (copper layers as placed; empty for `npth`), `drill` (`null` or
-`{"shape": "circle"/"oval", "size": [w, h]}`), `outline` (the copper shape as a polygon in the library frame, arcs
+own frame, `rotation` (library frame), `at` (the middle of its copper, library frame: where KiCad joins tracks; for `npth`, of
+the hole), `x`, `y` (the same on the board: always `to_board(part, at)`), `layers` (copper layers as placed; empty for
+`npth`), `drill` (`null` or `{"shape": "circle"/"oval", "size": [w, h]}`, and `"at"`, where the hole is in the library frame,
+only where the footprint shifts the copper off it), `outline` (the copper shape as a polygon in the library frame, arcs
 flattened; for `npth`, the hole), `other_face` (true for an `smd` or `connector` pad whose copper the footprint puts
 on the face opposite to its part: board1's J205 sits on F with its solder tabs on B.Cu; false for every other pad).
 Use `outline` for geometry, custom shapes included. Straight sides are exact. Round ones are pieces that KiCad puts up to its

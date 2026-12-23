@@ -138,6 +138,12 @@ Results on private boards are left out: everything below can be repeated with th
   connection out were whole with it. The price was track below its class's width: 37% to 58% of it on f-91w, 47% to 53%
   on ISM01, 22% on tGB-prog. Such a board mostly looked cheaper (by up to 17%), because mm and vias do not count width; the
   number of the one move does. That closes such boards at their width, so the way out is gone.
+- **A pad whose copper is not at its position.** A footprint may shift a pad's copper (KiCad's pad offset), and KiCad joins
+  tracks at the middle of the copper. The snapshot wrote the position as the pad's middle, so everything saw the copper of a
+  circle, oval, rectangle or rounded rectangle in the wrong place. One of 52 boards has such a part (the loudspeaker of
+  laptimer58_Chickadee). Where the designer put it, it never showed. With the part elsewhere 24 of 32 routed boards had a track
+  that ended beside the pad or copper too near to it. `at` is the middle of the copper now and a hole that stands off it says
+  so: 32 of 32 have no error. The validator refuses a snapshot made before.
 - **Tees.** A branch is a whole wire that lies on a wire of its net up to the copper both end on: no new kind of
   wire end. A net class has a tree shape (`free`, `star`, `chain`); free is the default, power classes are stars.
 
