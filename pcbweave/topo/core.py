@@ -16,9 +16,10 @@ import json
 import os
 import pathlib
 import sys
+import time
 
 from ..geometry.items import PAD, SURFACE_KINDS
-from . import weave
+from . import via, weave
 from .layer import COPPER, GONE, Obstacle
 from .mesh import Mesh
 from .sketch import VIA, Wire, _stamps, via_name
@@ -29,8 +30,9 @@ NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sy
 # in the package where it was installed, in the source tree where it was built (`setup.py`; `cargo build --release`)
 PLACES = (pathlib.Path(__file__).resolve().parent / NAME, pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME)
 NONE = 2 ** 32 - 1              # the core's "no such point"
-PROTOCOL = 7                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
+PROTOCOL = 8                    # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
 FNV = (0xcbf29ce484222325, 0x100000001b3, 2 ** 64)      # FNV-1a, 64 bits: its offset basis, its prime, its size (as `core/build.rs`)
+TRIES_A_CALL = 10               # tries of `improve` between two looks at the clock (chosen: a try takes 1/100 to 1/3 s)
 _Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
 _lib = None
 
@@ -149,21 +151,26 @@ def _places(over):
 
 
 class Weave(weave.Weave):
-    def __init__(self, sketches, connections, drill=None, log=None, rank=None, watched=False):
-        """As `weave.Weave`. watched: the sketches are brought up to date before every message to `log`."""
+    def __init__(self, sketches, connections, drill=None, log=None, rank=None, watched=False, nets=()):
+        """As `weave.Weave`. watched: the sketches are brought up to date before every message to `log`. nets: what
+        `improve` may move, [(the names of the connections that join a net, its parts as [(layer index, obstacle index)],
+        the widths its wires may have, widest first)]."""
         super().__init__(sketches, connections, drill, log, rank)
         self.watched = watched
+        self.may_move = bool(nets)
         self._order = sorted(connections, key=self.rank)
         self._number = {c: i for i, c in enumerate(self._order)}
-        nets = _Names()
+        numbers = _Names()
         conns = []
         for c in self._order:
             net, width, clearance, src, dst = connections[c]
             d = self.drill.get(c)
-            conns.append({"net": nets[net], "width": width, "clearance": clearance, "src": src, "dst": dst, "drill": None if d is None else {
-                "sites": d.sites, "radius": d.radius, "clearance": d.clearance, "shapes": [_obstacle(ob, nets) for ob in d.make((0.0, 0.0))]}})
-        raw = json.dumps({"layers": [_layer(sk, nets, self._number) for sk in sketches], "conns": conns}).encode()
-        self._nets = {i: n for n, i in nets.items()}
+            conns.append({"net": numbers[net], "width": width, "clearance": clearance, "src": src, "dst": dst, "drill": None if d is None else {
+                "sites": d.sites, "radius": d.radius, "clearance": d.clearance, "shapes": [_obstacle(ob, numbers) for ob in d.make((0.0, 0.0))]}})
+        raw = json.dumps({"layers": [_layer(sk, numbers, self._number) for sk in sketches], "conns": conns,
+                          "nets": [{"conns": [self._number[c] for c in names], "parts": parts, "widths": widths, "sites": via.SITE_COUNT}
+                                   for names, parts, widths in nets]}).encode()
+        self._nets = {i: n for n, i in numbers.items()}
         self._core = _library().weave_new(raw, len(raw))
         if not self._core:
             raise CoreError("core: the board was not understood")
@@ -186,7 +193,7 @@ class Weave(weave.Weave):
                     self.log(m["message"])
             except BaseException as e:      # (none can pass through the core: it is raised when the core is back)
                 failed.append(e)
-        raw = json.dumps(dict(args, call=call, watch=self.watched, widths=[self.connections[c][1] for c in self._order])).encode()
+        raw = json.dumps(dict(args, call=call, watch=self.watched)).encode()
         n = ctypes.c_size_t()
         at = _lib.weave_call(self._core, raw, len(raw), _Log(log), ctypes.byref(n))
         got = json.loads(ctypes.string_at(at, n.value))
@@ -216,6 +223,8 @@ class Weave(weave.Weave):
                 for li, (k, _, corners) in enumerate(ps):
                     self.soft[li][k] = c
                     self.at_via[li].update({q: (c, at) for q in corners})
+        for c, width in zip(self._order, state["widths"]):
+            super().set_width(c, width)
         self.dear = {(x, y): v for x, y, v in state["dear"]}
         self.news = {name(i) for i in state["news"]}
         self.rips, self.rounds, self.work = state["rips"], state["rounds"], state["work"]
@@ -304,8 +313,40 @@ class Weave(weave.Weave):
     def in_the_way(self, name):
         return [self._order[i] for i in self._call("in_the_way", name=self._number[name])]
 
-    def widen(self, name, slack=0.0):
-        return self._change("widen", name=self._number[name], slack=slack)
+    def set_width(self, name, width):
+        super().set_width(name, width)
+        self._call("set_width", name=self._number[name], width=width)
+
+    def widen(self, name, width, slack=0.0):
+        return self._change("widen", name=self._number[name], width=width, slack=slack)
+
+    # ------------------------------------------------------------------------------- what only the compiled router does
+
+    def improve(self, seed, seconds=None, tries=None, slack=0.0):
+        """The one move (`core/src/moves.rs`), made over and over: until `seconds` of processor time are over or `tries` tries
+        are made, whichever comes first (None: that one does not end it), or at once where nothing may move. Returns how
+        many were made: with that number as `tries` the same seed makes the same board again, on any machine. Every gain
+        is a message to `log`."""
+        start, made = time.process_time(), 0
+        while self.may_move and (tries is None or made < tries) and (seconds is None or time.process_time() - start < seconds):
+            most = TRIES_A_CALL if tries is None else min(TRIES_A_CALL, tries - made)
+            now = self._call("improve", slack=slack, seed=seed, first=made, most=most)
+            made += now["made"]
+            if now["kept"]:
+                if self.watched:
+                    self._take(self._call("state"))
+                if self.log:
+                    self.log("move %d: %d open, cost %.1f (%.1f mm, %d vias, %.1f mm below full width)"
+                             % (made, now["wanted"], now["cost"], now["mm"], now["vias"], now["thin"]))
+        self._take(self._call("state"))
+        if self.log:
+            self.log("%d tries made" % made)
+        return made
+
+    def missing(self):
+        """The connections still wanted: of a net that `improve` may move as many of its own that are out as it has
+        pieces less one, whichever those are; of the others all that are out."""
+        return [self._order[i] for i in self._call("missing")]
 
 
 # ------------------------------------------------------------------------------------------------- where a via may stand

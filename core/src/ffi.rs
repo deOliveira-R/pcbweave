@@ -1,5 +1,6 @@
 //! The core as Python sees it (`topo/core.py`): a board handed over as JSON (numbers come back exactly), calls by name.
 use crate::board::{E, Layer, Name, Named, Ob, Owner, Place};
+use crate::nets::{Copper, Net};
 use crate::num::P;
 use crate::weave::{Conn, Drill, Over, Weave};
 use serde::Deserialize;
@@ -20,8 +21,11 @@ struct RawLayer {
 struct RawDrill { sites: Vec<P>, radius: f64, clearance: f64, shapes: Vec<RawOb> }
 #[derive(Deserialize)]
 struct RawConn { net: i32, width: f64, clearance: f64, src: Vec<(usize, u32)>, dst: Vec<(usize, u32)>, drill: Option<RawDrill> }
+/// `sites`: how many of its places for a via one search is told of.
 #[derive(Deserialize)]
-struct Raw { layers: Vec<RawLayer>, conns: Vec<RawConn> }
+struct RawNet { conns: Vec<i32>, parts: Vec<Vec<Copper>>, widths: Vec<f64>, sites: usize }
+#[derive(Deserialize)]
+struct Raw { layers: Vec<RawLayer>, conns: Vec<RawConn>, nets: Vec<RawNet> }
 
 impl From<RawLayer> for Layer {
     fn from(r: RawLayer) -> Layer {
@@ -83,15 +87,16 @@ fn state(w: &Weave) -> Value {
         "layers": layers, "wires": w.b.wires,
         "planted": w.b.planted.iter().map(|vs| vs.iter().map(|v| json!([v.at, v.radius, v.planted.iter().map(|p| json!([p.k, p.centre, p.corners])).collect::<Vec<_>>()])).collect::<Vec<_>>()).collect::<Vec<_>>(),
         "dear": w.dear.iter().map(|((x, y), v)| json!([f64::from_bits(*x), f64::from_bits(*y), v])).collect::<Vec<_>>(),
-        "news": w.news, "rips": w.rips, "rounds": w.rounds, "work": w.work(),
+        "widths": w.b.widths, "news": w.news, "rips": w.rips, "rounds": w.rounds, "work": w.work(),
     })
 }
 
 #[derive(Deserialize)]
-struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] names: Option<Vec<i32>>, #[serde(default)] widths: Vec<f64>, #[serde(default)] watch: bool }
+struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] names: Option<Vec<i32>>, #[serde(default)] width: f64, #[serde(default)] watch: bool,
+    #[serde(default)] seed: u64, #[serde(default)] first: u64, #[serde(default)] most: u64 }
 pub type Log = extern "C" fn(*const c_char);
 /// What is said across the border: raised with every change of it, here and in `topo/core.py` (`PROTOCOL`).
-pub const PROTOCOL: u32 = 7;
+pub const PROTOCOL: u32 = 8;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;
@@ -99,7 +104,6 @@ fn call(w: &mut Weave, c: Call, log: Log) -> Value {
         let m = json!({"message": m, "state": watch.then(|| state(w))}).to_string();
         log(CString::new(m).unwrap().as_ptr());
     });
-    for (conn, width) in w.conns.iter_mut().zip(&c.widths) { conn.width = *width }
     match c.call.as_str() {
         "state" => state(w),
         "out" => json!(w.out()),
@@ -111,7 +115,10 @@ fn call(w: &mut Weave, c: Call, log: Log) -> Value {
         "descend" => json!(w.descend(c.slack, c.names.as_deref())),
         "close" => json!(w.close(c.slack)),
         "in_the_way" => json!(w.in_the_way(c.name)),
-        "widen" => json!(w.widen(c.name, c.slack)),
+        "set_width" => { w.b.widths[c.name as usize] = c.width; Value::Null }
+        "widen" => json!(w.widen(c.name, c.width, c.slack)),
+        "improve" => json!(w.improve(c.slack, c.seed, c.first, c.most)),
+        "missing" => json!(w.missing()),
         "lines" => json!(w.lines()),
         x => panic!("no call {x}"),
     }
@@ -131,11 +138,14 @@ fn caught(e: Box<dyn std::any::Any + Send>) -> String {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn weave_new(p: *const u8, n: usize) -> *mut Weave {
     let raw: Raw = match serde_json::from_slice(unsafe { std::slice::from_raw_parts(p, n) }) { Ok(r) => r, Err(e) => { eprintln!("weave_new: {e}"); return std::ptr::null_mut() } };
-    let conns = raw.conns.into_iter().map(|c| Conn {
-        net: c.net, width: c.width, clearance: c.clearance, src: c.src, dst: c.dst,
+    let widths = raw.conns.iter().map(|c| c.width).collect();
+    let conns: Vec<Conn> = raw.conns.into_iter().map(|c| Conn {
+        net: c.net, clearance: c.clearance, src: c.src, dst: c.dst,
         drill: c.drill.map(|d| Drill { sites: d.sites, radius: d.radius, clearance: d.clearance, shapes: d.shapes.into_iter().map(Ob::from).collect() }),
     }).collect();
-    Box::into_raw(Box::new(Weave::new(raw.layers.into_iter().map(Layer::from).collect(), conns)))
+    let layers: Vec<Layer> = raw.layers.into_iter().map(Layer::from).collect();
+    let nets = raw.nets.into_iter().map(|n| Net::new(n.conns, n.parts, n.widths, n.sites, &layers, &conns)).collect();
+    Box::into_raw(Box::new(Weave::new(layers, conns, widths, nets)))
 }
 /// # Safety
 /// `w` came from `weave_new`; `p` points to `n` bytes of JSON; the bytes returned go back to `weave_bytes_free`.

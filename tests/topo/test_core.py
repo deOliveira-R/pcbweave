@@ -307,8 +307,5 @@ def test_asking_who_is_in_the_way_and_a_widening_that_fails_leave_the_board_as_i
     assert out and any(w.in_the_way(c) for c in out)
     assert seen(w) == before
     for c in sorted(w.wires, key=w.rank):
-        was = w.connections[c]
-        w.connections[c] = (was[0], TOO_WIDE) + was[2:]
-        assert not w.widen(c, SURPLUS)
-        w.connections[c] = was
+        assert not w.widen(c, TOO_WIDE, SURPLUS)
     assert seen(w) == before and legal and w.legal(SURPLUS)

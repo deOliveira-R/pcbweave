@@ -1,9 +1,12 @@
 pub mod num;
 pub mod board;
 pub mod remesh;
+pub mod length;
 pub mod search;
 pub mod draw;
 pub mod weave;
+pub mod nets;
+pub mod moves;
 pub mod ground;
 pub mod lay;
 pub mod ffi;

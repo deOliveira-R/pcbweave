@@ -69,6 +69,9 @@ pub fn rem(x: f64, y: f64) -> f64 { remainder(x, y) }
 pub type P = (f64, f64);
 pub fn dist(a: P, b: P) -> f64 { hypot(a.0 - b.0, a.1 - b.1) }
 
+/// > 0 where the way a, b, c turns left at b.
+pub fn turn(a: P, b: P, c: P) -> f64 { (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0) }
+
 /// The point of segment a-b nearest p.
 pub fn foot(p: P, a: P, b: P) -> P {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);

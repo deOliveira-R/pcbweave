@@ -25,6 +25,7 @@ wires: they are not cut, they pass round it (see "Vias").
 | `follow` | A wire laid along a line already drawn (a router's track): an exact walk through the mesh. A finished board is taken over in seconds, with nothing to decide |
 | `weave` | All the connections of a board negotiated together through all its layers: a connection is wires on one or more layers and the vias between them, ripped and put back whole; then the descent (each connection sought again while the board gets cheaper) and the closing of what was left out |
 | `route` | A snapshot's open connections routed whole (`pcbweave route`): the layers as sketches, the connections of each net, the negotiation, the width ladder for what finds no way and for what is in its way, the widths given back, the copper drawn |
+| `core` | The compiled router (`core/`) as a `weave.Weave`: the same steps and the same copper, and the one move, which only it makes |
 | `laws` | What the sketch and its drawing owe each other (`docs/BOARD_MODEL.md`), as questions: does a line pass the copper its wire passes, is a board put back as it was |
 | `frames` | A run as a film for ParaView, one VTU file a step (`pcbweave route --frames FOLDER`) |
 | `picture` | A layer as SVG: the mesh, the copper, the wires as drawn, their crossings, and where room is short |
@@ -72,6 +73,27 @@ failed, overfull, lines, short = settle(sk, conns, slack=board.SURPLUS)
   negotiates again a layer the via made too full. The copper is taken only if every layer comes out legal by
   the kernel; a track of the router's that the via pushed aside, or that comes too near it, is drawn anew.
 
+## The one move (`pcbweave route --improve SECONDS`, the compiled router only)
+
+When the negotiation has filled the board once, a few connections come out and go in again one after the other, each
+the cheapest way that makes nothing else give way, and the board stays so where it then costs less (ruin and recreate:
+Schrimpf and others, 2000). Made over and over, this one step shortens the board, closes what is open and widens what is
+narrow (`core/src/moves.rs`). It takes the place of the descent, the closing and the second routing from the least width.
+The narrower widths of the first fill stay, and at the end a wire that is still narrow is made wider where it lies.
+
+- **One number.** A board costs its mm of wire, `VIA_COST` a via, 1 a mm of wire narrower than its net may be, and 1000 a
+  connection it still lacks. The number never rises, and there is nothing else that is made small.
+- **A net is what hangs together of it** (`core/src/nets.rs`). The copper that stands falls into parts, and the
+  connections join them, any to any; a wire may end on a via that another connection of its net drilled. What a net lacks
+  is one connection less than it has pieces, whichever of its connections are out.
+- **A way is as long as its line pulled tight** round the corners it has passed (`core/src/length.rs`). The negotiation
+  counts through the middles of the mesh's sides, which on an open board are far from where the wire will lie.
+- **What a drawing refutes stays known.** A gap between coppers that stand, where the room rules find room and the
+  drawing does not, is a cut from then on.
+- **Chance says where to look, never what is true.** The place, the number and the order are drawn at random; whether
+  the board is legal, whole and cheaper is found out from the board as drawn. The core has no clock: a try depends on the
+  board, the seed (`--order`) and its own number, so `--tries N` makes the same board again, on any machine.
+
 ## Measured (board1)
 
 - **The rules against boards known to be legal.** Every run of three campaigns on board1 (88 boards, 264 layers, about
@@ -101,7 +123,8 @@ failed, overfull, lines, short = settle(sk, conns, slack=board.SURPLUS)
   or not. Nor does it take out a via of the router's that a better way would not need.
 - **Vias that do not span the board** (blind, buried, micro): a new via stands on every layer.
 - **Share a via between a plane and two faces on purpose**: a new via joins what its legs join.
-- **Tees.** A net is joined pad to pad; a wire does not end on another wire.
+- **End a wire on a wire.** A branch is a wire laid on a wire of its net as far as the copper they both end on; the place
+  where they part has no name, and no width of its own.
 - **Vary a track's width** along its length: a wire has one width, so a cluster that `complete` redraws is at its
   class's width or, where that does not fit somewhere, at its router's narrowest from end to end (measured above:
   one Power run on twelve boards). The router narrows in mid-route as well as into pads, so the remedy is a

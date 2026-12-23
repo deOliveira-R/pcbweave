@@ -2,15 +2,16 @@
 //! A connection's number is its rank (`Order`), so the order wherever one is needed is the order of the numbers.
 use crate::board::{Far, Layer, Name, Named, Ob, Place, ROOM_EPS, W, nm};
 use crate::draw::{Lines, Memo, draw, shortfalls};
+use crate::nets::Net;
 use crate::num::{P, Sum, dist, max, min, point_segment};
 use crate::remesh::{Planted, plant, uproot};
 use crate::search::{Ask, CUT_REACH, Found, Site, VIA_COST, search};
 use rustc_hash::FxHashMap;
 use std::collections::{BTreeSet, VecDeque};
 
-const PRESENT: f64 = 3.0;
+pub const PRESENT: f64 = 3.0;
 const GROWTH: f64 = 1.5;
-const PRESENT_MAX: f64 = 1000.0;
+pub const PRESENT_MAX: f64 = 1000.0;
 const HISTORY: f64 = 1.0;
 const MAX_ROUNDS: usize = 30;
 const MAX_RIPS: usize = 5000;
@@ -25,7 +26,8 @@ const MAX_VIAS: usize = 4;
 const CLOSE_ROUNDS: usize = 3;
 
 pub struct Drill { pub sites: Vec<P>, pub radius: f64, pub clearance: f64, pub shapes: Vec<Ob> }
-pub struct Conn { pub net: i32, pub width: f64, pub clearance: f64, pub src: Vec<(usize, u32)>, pub dst: Vec<(usize, u32)>, pub drill: Option<Drill> }
+/// `src`, `dst`, `drill.sites`: what it joins and where it may change layer (the one move gives it others: `aim`).
+pub struct Conn { pub net: i32, pub clearance: f64, pub src: Vec<(usize, u32)>, pub dst: Vec<(usize, u32)>, pub drill: Option<Drill> }
 #[derive(Clone)]
 pub struct Via { pub at: P, pub radius: f64, pub planted: Vec<Planted> }
 
@@ -36,6 +38,8 @@ pub struct Board {
     /// connection -> its wires (layer, wire); none: it is out
     pub wires: Vec<Vec<(usize, u32)>>,
     pub planted: Vec<Vec<Via>>,
+    /// connection -> how wide its wires are, or are sought where it is out
+    pub widths: Vec<f64>,
     /// per layer: point of a via's outline -> (its connection, where the via stands)
     pub at_via: Vec<FxHashMap<u32, (i32, P)>>,
     /// per layer: obstacle of a via -> its connection
@@ -48,21 +52,28 @@ pub type Over = Vec<(Place, f64)>;
 
 pub struct Weave {
     pub b: Board, pub conns: Vec<Conn>, pub dear: FxHashMap<(u64, u64), f64>, pub news: BTreeSet<i32>, pub rips: usize, pub rounds: usize,
+    /// the nets whose connections the one move may move, and which of them each connection is of (`nets.rs`)
+    pub nets: Vec<Net>, pub in_net: Vec<Option<usize>>,
+    /// ways are measured by their lines pulled tight (`length.rs`): in the one move
+    pub tight: bool,
     kept: Option<Board>, memo: Vec<Memo>, drawings: Vec<VecDeque<(u64, Drawing)>>, pub log: Box<dyn Fn(&Weave, &str)>,
     /// work done, for tests that count it: searches, states taken from their heaps, boards copied (`work()` adds the drawing's)
     pub work: [u64; 3],
     /// each layer's fields as they were last told across the border (`ffi::state` tells only those that changed)
     pub told: std::cell::RefCell<Vec<FxHashMap<String, String>>>,
 }
-fn spot(p: P) -> (u64, u64) { ((p.0 + 0.0).to_bits(), (p.1 + 0.0).to_bits()) }
+pub fn spot(p: P) -> (u64, u64) { ((p.0 + 0.0).to_bits(), (p.1 + 0.0).to_bits()) }
 
 impl Weave {
-    pub fn new(layers: Vec<Layer>, conns: Vec<Conn>) -> Self {
+    pub fn new(layers: Vec<Layer>, conns: Vec<Conn>, widths: Vec<f64>, nets: Vec<Net>) -> Self {
         let (nl, nc) = (layers.len(), conns.len());
         let mut wires = vec![vec![]; nc];
         for (li, l) in layers.iter().enumerate() { for (wid, w) in l.wires.iter().enumerate() { if let Some(w) = w { wires[w.conn as usize].push((li, wid as u32)) } } }
+        let mut in_net = vec![None; nc];
+        for (n, net) in nets.iter().enumerate() { for c in &net.conns { in_net[*c as usize] = Some(n) } }
         Weave {
-            b: Board { layers, wires, planted: vec![vec![]; nc], at_via: vec![FxHashMap::default(); nl], soft: vec![FxHashMap::default(); nl] },
+            nets, in_net, tight: false,
+            b: Board { layers, wires, widths, planted: vec![vec![]; nc], at_via: vec![FxHashMap::default(); nl], soft: vec![FxHashMap::default(); nl] },
             conns, dear: FxHashMap::default(), news: BTreeSet::new(), rips: 0, rounds: 0, kept: None, memo: (0..nl).map(|_| Memo::default()).collect(),
             drawings: (0..nl).map(|_| VecDeque::new()).collect(), log: Box::new(|_, _| ()), work: [0; 3], told: std::cell::RefCell::new(vec![FxHashMap::default(); nl]),
         }
@@ -72,7 +83,10 @@ impl Weave {
     pub fn is_in(&self, c: i32) -> bool { !self.b.wires[c as usize].is_empty() }
     pub fn out(&self) -> Vec<i32> { (0..self.conns.len() as i32).filter(|c| !self.is_in(*c)).collect() }
 
+    /// A connection out, and with it every other that ends on a via of its own. (These form no ring: each went in after the
+    /// one it ends on, and goes out with it.)
     pub fn take_out(&mut self, name: i32, pushed: bool) {
+        for other in self.hanging(name) { self.take_out(other, pushed) }
         let b = &mut self.b;
         for (li, wid) in std::mem::take(&mut b.wires[name as usize]) { b.layers[li].remove(wid) }
         for via in std::mem::take(&mut b.planted[name as usize]) {
@@ -108,14 +122,14 @@ impl Weave {
     }
 
     fn seek(&mut self, name: i32, only: Option<usize>, src: &[(usize, u32)], dst: &[(usize, u32)], sites: &[Site], rip: bool) -> Option<Found> {
-        let c = &self.conns[name as usize];
+        let (c, width) = (&self.conns[name as usize], self.b.widths[name as usize]);
         let range = only.map_or(0..self.b.layers.len(), |li| li..li + 1);
         for l in &mut self.b.layers[range.clone()] { l.prune_cuts() }
         let via = c.drill.as_ref().map_or((0.0, 0.0), |d| (d.radius, d.clearance));
         self.work[0] += 1;
         search(&Ask {
-            layers: &self.b.layers[range.clone()], name, probe: W { net: c.net, width: c.width, clearance: c.clearance }, sources: src, targets: dst, sites, via, rip,
-            soft: &self.b.soft[range],
+            layers: &self.b.layers[range.clone()], name, probe: W { net: c.net, width, clearance: c.clearance }, sources: src, targets: dst, sites, via, rip,
+            soft: &self.b.soft[range], tight: self.tight,
         }, &mut self.work[1])
     }
 
@@ -129,7 +143,7 @@ impl Weave {
         };
         pts.iter().filter_map(|q| self.b.at_via[li].get(q).copied()).collect()
     }
-    fn takers(&self, li: usize, place: Place) -> Vec<i32> {
+    pub fn takers(&self, li: usize, place: Place) -> Vec<i32> {
         let l = &self.b.layers[li];
         l.at(place).into_iter().map(|w| l.wire(w).conn).chain(self.vias_at(li, place).into_iter().map(|v| v.0)).collect()
     }
@@ -146,7 +160,7 @@ impl Weave {
     fn add(&mut self, name: i32, li: usize, steps: &[(u32, Option<u32>)]) -> bool {
         let c = &self.conns[name as usize];
         let sides: Vec<u32> = steps.iter().map(|s| s.0).collect();
-        let Ok(wid) = self.b.layers[li].add(c.net, name, c.width, c.clearance, &sides, steps[0].1.unwrap()) else { return false };
+        let Ok(wid) = self.b.layers[li].add(c.net, name, self.b.widths[name as usize], c.clearance, &sides, steps[0].1.unwrap()) else { return false };
         self.b.wires[name as usize].push((li, wid));
         true
     }
@@ -164,7 +178,7 @@ impl Weave {
 
     fn crowd(&self, name: i32, planted: &[Planted]) -> f64 {
         let c = &self.conns[name as usize];
-        let pitch = c.width + c.clearance;
+        let pitch = self.b.widths[name as usize] + c.clearance;
         let mut total = 0.0;
         for (l, p) in self.b.layers.iter().zip(planted) {
             let mut short: Vec<(Named, f64)> = vec![];
@@ -259,7 +273,7 @@ impl Weave {
         Ob::new(o.poly.iter().map(|p| (p.0 + at.0, p.1 + at.1)).collect(), o.net, o.cl, o.copper, vec![at], o.grow, vec![])
     }
 
-    fn cuts(&mut self, li: usize, at: P) -> Vec<(u32, Far)> {
+    pub fn cuts(&mut self, li: usize, at: P) -> Vec<(u32, Far)> {
         let l = &mut self.b.layers[li];
         let t = l.locate(nm(at));
         let l = &self.b.layers[li];
@@ -485,12 +499,13 @@ impl Weave {
         who.into_iter().collect()
     }
     /// `Weave.widen`.
-    pub fn widen(&mut self, name: i32, slack: f64) -> bool {
-        let width = self.conns[name as usize].width;
+    pub fn widen(&mut self, name: i32, width: f64, slack: f64) -> bool {
+        let before = std::mem::replace(&mut self.b.widths[name as usize], width);
         let was: Vec<(usize, u32, f64)> = self.b.wires[name as usize].iter().map(|(li, wid)| (*li, *wid, self.b.layers[*li].wire(*wid).width)).collect();
         for (li, wid, _) in &was { self.b.layers[*li].widen(*wid, width) }
         self.kept = None;
         if self.legal(slack) { return true }
+        self.b.widths[name as usize] = before;
         for (li, wid, w) in &was { self.b.layers[*li].widen(*wid, *w) }
         false
     }

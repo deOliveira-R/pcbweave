@@ -183,6 +183,10 @@ a move overwrites, play it back). The copy needs no bookkeeping inside the moves
 descent on the slowest of the nineteen boards fell from 658 s to 17 s with it. A journal is worth building only where a profile
 shows the copying.
 
+**The one move** of the finishing (`core/src/moves.rs`, `pcbweave route --improve`) is made of these: a few connections taken
+out (their wires removed, their vias uprooted, and with a via whatever else ended on it), put in again, and undone where
+the board does not cost less. What a net is there, and how long a way, is told in `pcbweave/topo/README.md`.
+
 **Asking** changes nothing and needs only a frozen state: search, room, draw, check.
 
 ## 6. Several cores (to build)
@@ -229,6 +233,9 @@ with the kernel's rule for a via); the board's items are still made in Python.
   `tests/topo/test_core.py` routes small crowded boards with both and compares the whole state after every step. On the
   benchmark the core gives the copper of the Python router on all 120 runs (twenty boards, six orders), to the last bit,
   also between macOS on arm64 (the core) and Linux on x86-64 (the Python).
+- **The one move has no Python twin**, by decision (December 2026): a second copy proves that two programs agree, at the price
+  of writing everything twice. It is held to laws instead, checked with the Python drawing, checks and kernel, which know
+  nothing of it (`tests/topo/test_moves.py`).
 - **The border** is a plain C library with JSON across it (`core/src/ffi.rs`, called with `ctypes`): it does not depend on the
   version of Python, and numbers come back exactly. `PCBWEAVE_CORE=off` chooses the Python router.
   After a call that changes the board Python's copy is brought up to date. Of each layer the core tells only the fields

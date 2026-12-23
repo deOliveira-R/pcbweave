@@ -23,8 +23,8 @@ import time
 from .draw import draw
 from .sketch import ROOM_EPS, VIA_COST
 
-TRACED = ("round", "drawing", "descent", "closing")     # the first word of the messages a Trace records
-LEGAL_STEPS = ("drawing", "descent")                    # steps after which a board with no place too full has an energy
+TRACED = ("round", "drawing", "descent", "closing", "move")     # the first word of the messages a Trace records
+LEGAL_STEPS = ("drawing", "descent", "move")            # steps after which a board with no place too full has an energy
 ROUND = "round"                                         # the first word of the message that ends a negotiation round
 NAMES_KEPT = 40                 # changed connections named in a trace record (chosen: enough to see who cycles; the
 #                                 count is always whole)

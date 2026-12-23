@@ -1,7 +1,7 @@
 //! Copper from a sketch, and whether it is legal: `topo/draw.py` and `topo/check.py` (what a drawing is, and why it is
 //! repeated, is told there).
 use crate::board::{Join, Layer, NONE, Ob, W, X, inside};
-use crate::num::{P, dist, foot, hypot, max, min, point_segment, rem, round6};
+use crate::num::{P, dist, foot, hypot, max, min, point_segment, rem, round6, turn};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -135,7 +135,6 @@ fn offsets(ws: &[W], first: impl Fn(usize) -> f64) -> Vec<f64> {
 }
 
 fn funnel(start: P, end: P, portals: &[(P, P)]) -> Vec<(P, i64, bool)> {
-    let turn = |a: P, b: P, c: P| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
     let same = |a: P, b: P| (a.0 - b.0).abs() < SAME && (a.1 - b.1).abs() < SAME;
     let n = portals.len() as i64 + 1;
     let mut out = vec![];

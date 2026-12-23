@@ -26,6 +26,8 @@ are.
 5. TEMPORARY: a board that is not whole is routed once more, every open connection from the board's least width
    (`route`). A wire has one width here; copper has one at every place it passes. When a wire has that too, this
    goes.
+6. With `improve` or `tries`: after the first fill (`Weave.settle` and the narrower widths of point 3) the one move
+   (`core.Weave.improve`) in place of the passes that follow it there and of point 5. In the compiled router only.
 """
 from __future__ import annotations
 
@@ -90,14 +92,20 @@ class _Make:
                          (NEW_VIA, self.serial[0]), core=[tuple(xy)], grow=ob.grow) for ob in self.shapes]
 
 
-def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
+def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improve=None, tries=None):
     """The board routed; where that leaves a connection out, routed again with every open connection sought at the
     board's least width first and made wider where it then lies. Of the two the one that leaves fewer out is kept, and
     the first where they leave as many: its wires are as wide as their classes ask wherever they can be.
     TEMPORARY (the module's point 5): narrow wires close boards that wide ones do not, at the price of tracks below
-    their class's width (`thin`), and a board that is whole at first is never touched by it."""
-    done, missing, wide = _route(snapshot, pad_clearance, log, watch, order)
-    if missing and wide:
+    their class's width (`thin`), and a board that is whole at first is never touched by it.
+
+    improve, tries: the one move instead (point 6), for so many seconds of processor time or so many tries, whichever
+    is over first (None: that one does not end it)."""
+    moves = None if improve is None and tries is None else (improve, tries)
+    if moves and not core.there():
+        raise core.CoreError("route: only the compiled router makes the one move, and it is not installed or is switched off")
+    done, missing, wide = _route(snapshot, pad_clearance, log, watch, order, moves)
+    if missing and wide and not moves:
         if log:
             log("%d connections out: the board again, every open connection from the least width" % missing)
         again, still, _ = _route(snapshot, pad_clearance, log, watch, order, narrow=True)
@@ -108,9 +116,9 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None):
     return done
 
 
-def _route(snapshot, pad_clearance, log, watch, order, narrow=False):
+def _route(snapshot, pad_clearance, log, watch, order, moves=None, narrow=False):
     """One routing of the board: (what `route` returns, how many connections are out, whether any open one was sought
-    wider than the board's least width first). narrow: none is."""
+    wider than the board's least width first). moves: (seconds, tries) of the one move, or None. narrow: none is."""
     fixed, problems, ways, clusters = replay.split(snapshot, pad_clearance)
     kernel = Kernel(fixed, copper="all", pad_clearance=pad_clearance)
     R = kernel.rules
@@ -126,7 +134,7 @@ def _route(snapshot, pad_clearance, log, watch, order, narrow=False):
             ends[c] = [[sk.layer.obstacles[k].key for k in ks] for ks in (src, dst)]
     index = [{ob.key: i for i, ob in enumerate(sk.layer.obstacles)} for sk in sketches]
     full, found, key = replay.parts(snapshot, pad_clearance)
-    on = lambda items: [(li, index[li][key(it)]) for li, name in enumerate(names) for it in items if name in it.layers]
+    on = lambda items, key=key: [(li, index[li][key(it)]) for li, name in enumerate(names) for it in items if name in it.layers]
     ground = via.Ground(snapshot, pad_clearance)
     drill, opens, shape, serial = {}, {}, {}, [0]
 
@@ -198,12 +206,28 @@ def _route(snapshot, pad_clearance, log, watch, order, narrow=False):
     for c, (src, dst) in ends.items():
         if all(k in item for k in src + dst):
             may_drill(c, conns[c][0], conns[c][2], [item[k] for k in src], [item[k] for k in dst])
+
+    def movable():
+        """What `core.Weave.improve` may move: [(connections, parts, widths)]. All connections of a net, the router's wires
+        too, over the parts of its copper that stands: each may join any of them. Where a class gives its nets a shape
+        each connection is alone with its own two ends."""
+        of = {}
+        for c in conns:
+            of.setdefault(opens.get(c, conns[c][0]), []).append(c)
+        _, standing, its_key = replay.parts(fixed, pad_clearance)
+        out, least = [], R.min_track_width
+        for net, cs in ((net, of[net]) for net in standing if net in of):
+            together, alone = [(cs, [on(p, its_key) for p in standing[net]])], [([c], conns[c][3:5]) for c in cs]
+            for whose, ps in together if R.tree(net) == TREE_FREE else alone:
+                most = max(conns[c][1] for c in whose)
+                out.append((whose, ps, width_ladder(most, least) + [min(most, least)]))
+        return out
     if log:
         log("%d connections, %d open; %d may drill" % (len(conns), len(opens), len(drill)))
     if log:
         log("with the compiled router" if core.there() else "with the Python router (slow: the compiled one is not installed, or is switched off)")
     if core.there():
-        w = core.Weave(sketches, conns, drill, log, Order(order), watched=watch is not None)
+        w = core.Weave(sketches, conns, drill, log, Order(order), watched=watch is not None, nets=movable() if moves else ())
     else:
         w = Weave(sketches, conns, drill, log, Order(order))
     if watch:                           # (every step the Weave reports is shown to the watcher: `topo.watch`)
@@ -261,12 +285,15 @@ def _route(snapshot, pad_clearance, log, watch, order, narrow=False):
         for c in give:
             w.take_out(c)
         for c in thin + give:
-            conns[c] = (conns[c][0], width) + conns[c][2:]
+            w.set_width(c, width)
         if log:
             log("%d connections sought again, %d of them at %.2f mm, and %d in their way"
                 % (len(out), len(thin), width, len(give)))
         settle()
-    if w.legal(board.SURPLUS):          # (with what was not legal taken out, where anything was)
+    legal = w.legal(board.SURPLUS)      # (with what was not legal taken out, where anything was)
+    if legal and moves:
+        w.improve(w.rank.number(), *moves, slack=board.SURPLUS)
+    elif legal:
         w.descend(board.SURPLUS, news=w.news)   # (a router's wire with nothing new near it stays as it is)
         # what is still out is tried on the board the descent left, which has room the negotiation's did not;
         # what goes in is news to the descent
@@ -280,13 +307,7 @@ def _route(snapshot, pad_clearance, log, watch, order, narrow=False):
     if w.legal(board.SURPLUS):
         back = 0
         for c in sorted((c for c in opens if c in w.wires and conns[c][1] < widest[c]), key=w.rank):
-            was = conns[c]
-            for width in width_ladder(widest[c], was[1]):
-                conns[c] = (was[0], width) + was[2:]
-                if w.widen(c, board.SURPLUS):
-                    back += 1
-                    break
-                conns[c] = was
+            back += any(w.widen(c, width, board.SURPLUS) for width in width_ladder(widest[c], conns[c][1]))
         if log and back:
             log("%d connections made wider again where they lie" % back)
     tracks = [t for t in snapshot["tracks"] if t["locked"]]
@@ -296,26 +317,30 @@ def _route(snapshot, pad_clearance, log, watch, order, narrow=False):
     added_vias = []
     for c, at in sorted(w.vias.items()):
         added_vias += [dict(drill[c].via, at=[p[0], p[1]]) for p in at]
-    closed, left = {}, {}
+    closed, left, missing = {}, {}, set(w.missing())
     for c, net in opens.items():
         if c in w.wires:
             closed[net] = closed.get(net, 0) + 1
             below = " (below its class's %.2f mm)" % R.track_width(net) if conns[c][1] < R.track_width(net) else ""
             notes.setdefault(net, []).append("%s: in at %.2f mm%s, %s" % (c, conns[c][1], below, ", ".join(
                 ["%s" % names[li] for li, _ in w.wires[c]] + ["via (%.2f, %.2f)" % p for p in w.vias.get(c, [])])))
-        else:
+        elif c in missing:
             notes.setdefault(net, []).append("%s: no way found" % c)
             left.setdefault(net, []).append(c)
+        else:
+            closed[net] = closed.get(net, 0) + 1
+            notes.setdefault(net, []).append("%s: not needed, its net hangs together without it" % c)
     for c in w.out():
         if c not in opens:
-            notes.setdefault(conns[c][0], []).append("%s: the router's wire is out, and the net open there" % c)
+            notes.setdefault(conns[c][0], []).append("%s: the router's wire is out, and the net %s" % (
+                c, "open there" if c in missing else "hangs together without it"))
     was = [t for t in snapshot["tracks"] if not t["locked"]]
     added = tracks[len(snapshot["tracks"]) - len(was):]
     thin = sum(math.dist(t["start"], t["end"]) for t in added if t["width"] < R.track_width(t["net"]))
     return {"tracks": tracks, "removed": was, "added": added,
             "vias": snapshot["vias"] + added_vias, "added_vias": added_vias, "closed": closed, "open": left, "notes": notes,
             "thin": thin,               # (mm of the router's track below its class's width)
-            "layers": {name: {"base": "legal"} for name in names}}, len(w.out()), wide
+            "layers": {name: {"base": "legal"} for name in names}}, len(missing), wide
 
 
 def check(sk):

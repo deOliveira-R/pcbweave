@@ -65,6 +65,7 @@ One command, one step per sub-command (`pcbweave STEP --help`):
 pcbweave snapshot export BOARD.kicad_pcb -o WORK/snapshot.json --technology baseline_4layer,small_via_050 --intent BOARD.toml
 pcbweave report WORK/snapshot.json --out WORK
 pcbweave route WORK/snapshot.json -o WORK/routed.json
+pcbweave route WORK/snapshot.json -o WORK/routed.json --improve 60      # a better board for a minute more (compiled router)
 ```
 
 The router against a designer's own routing, on any routed KiCad board: its rules are read from the project file beside

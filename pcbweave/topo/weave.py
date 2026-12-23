@@ -80,6 +80,10 @@ class Order:
             return name
         return hashlib.sha256(("%s:%s" % (self.seed, name)).encode()).hexdigest()
 
+    def number(self):
+        """A number of 64 bits that the seed fixes, for what draws random ones (`core.Weave.improve`)."""
+        return int.from_bytes(hashlib.sha256(str(self.seed).encode()).digest()[:8], "big")
+
 
 class Weave:
     def __init__(self, sketches, connections, drill=None, log=None, rank=None):
@@ -110,6 +114,10 @@ class Weave:
     @property
     def vias(self):
         return {name: [at for at, _, _ in vs] for name, vs in self.planted.items()}
+
+    def missing(self):
+        """The connections the board still lacks."""
+        return self.out()
 
     def out(self):
         return sorted((c for c in self.connections if c not in self.wires), key=self.rank)
@@ -583,17 +591,23 @@ class Weave:
         self.rips, self.news, self.dear, self._board = rips, news, dear, None
         return sorted(who - {name}, key=self.rank)
 
-    def widen(self, name, slack=0.0):
-        """Make a connection that is in as wide as `connections` now says, where it lies. It stays so if the board
-        is then legal; if not, its wires are as wide as they were. Returns whether it stays."""
-        was = [(li, wid, self.sketches[li].wires[wid].width) for li, wid in self.wires[name]]
+    def set_width(self, name, width):
+        """How wide a connection is put in from now on. Its wires that lie stay as they are (`widen` changes those)."""
+        self.connections[name] = (self.connections[name][0], width) + tuple(self.connections[name][2:])
+
+    def widen(self, name, width, slack=0.0):
+        """A connection that is in made so wide where it lies. Returns whether it stays so: if the board is then legal;
+        if not, all is as it was."""
+        before, was = self.connections[name][1], [(li, wid, self.sketches[li].wires[wid].width) for li, wid in self.wires[name]]
+        self.set_width(name, width)
         for li, wid, _ in was:
-            self.sketches[li].widen(wid, self.connections[name][1])
+            self.sketches[li].widen(wid, width)
         self._board = None
         if self.legal(slack):
             return True
-        for li, wid, width in was:
-            self.sketches[li].widen(wid, width)
+        self.set_width(name, before)
+        for li, wid, mm in was:
+            self.sketches[li].widen(wid, mm)
         return False
 
     def settle(self, slack=0.0, rounds=DRAW_ROUNDS):

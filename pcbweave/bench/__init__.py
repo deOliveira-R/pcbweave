@@ -95,16 +95,18 @@ def prepare(reference, job, margins="board"):
     return doc
 
 
-def route(job, mask=False, watch=False, order=None):
+def route(job, mask=False, watch=False, order=None, improve=None, tries=None):
     """The job's bare snapshot routed whole: out.json and route.log. mask: other nets' copper also keeps out of
     every pad's solder-mask opening where that is wider than the clearance (KiCad's solder_mask_bridge check).
     watch: the run's records too, trace.jsonl and ledger.jsonl (`topo.watch`). order: a seed for the order the
-    connections are taken in (`topo.weave.Order`).
+    connections are taken in (`topo.weave.Order`). improve, tries: the one move for so many seconds or tries
+    (`topo.route`).
     Returns the router's exit code: 0 when every connection closed."""
     job = pathlib.Path(job)
     out = _fresh(job / "out.json")
     more = ["--trace", _fresh(job / "trace.jsonl"), "--ledger", _fresh(job / "ledger.jsonl")] if watch else []
-    more += ["--order", order] if order is not None else []
+    for option, value in (("--order", order), ("--improve", improve), ("--tries", tries)):
+        more += [option, value] if value is not None else []
     if mask:
         opening = json.loads((job / "job.json").read_text())["mask_opening"]
         more += ["--pad-clearance", opening] if opening > 0 else []

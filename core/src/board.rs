@@ -1,7 +1,7 @@
 //! One copper layer: the triangulation (`topo/mesh.py`), what stands on it (`topo/layer.py`) and the wires
 //! (`topo/sketch.py`), as flat tables. A point, a wire and an obstacle have the numbers they have in Python;
 //! a triangle and a side have numbers of their own, which nothing may depend on.
-use crate::num::{P, Sum, dist, max, min, point_segment};
+use crate::num::{P, Sum, dist, max, min, point_segment, turn};
 use rustc_hash::FxHashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -353,6 +353,11 @@ impl Layer {
         self.obs.push(Arc::new(ob));
         k
     }
+    /// The obstacles whose copper a wire ends on that ends at a side.
+    pub fn coppers_at(&self, e: u32) -> impl Iterator<Item = u32> {
+        self.et[e as usize].into_iter().filter(|t| *t != NONE).flat_map(|t| self.solid_at(Some(t))).filter(|k| **k >= 0).map(|k| *k as u32)
+            .filter(move |k| self.ends.get(k).is_some_and(|es| es.contains(&e)))
+    }
     pub fn disown(&mut self, k: u32, centre: u32, corners: &[u32]) {
         for i in 0..corners.len() {
             let (u, v) = (corners[i], corners[(i + 1) % corners.len()]);
@@ -535,7 +540,6 @@ impl Layer {
 
     // ------------------------------------------------------------------------------------------ straight cuts
 
-    fn hand(a: P, b: P, p: P) -> f64 { (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0) }
     /// Where the cut from u meets its far end (`Sketch._far`).
     fn far(&self, u: u32, v: Far) -> Option<P> {
         let (a, b) = match v { Far::Point(v) => return Some(self.xy[v as usize]), Far::Wall(a, b) => (self.xy[a as usize], self.xy[b as usize]) };
@@ -546,7 +550,7 @@ impl Layer {
     pub fn strip(&self, u: u32, v: Far) -> Option<Strip> {
         let (a, b) = (self.xy[u as usize], self.far(u, v)?);
         if matches!(v, Far::Point(v) if self.has_side(u, v)) { return None }
-        let hand = |i: u32| Self::hand(a, b, self.xy[i as usize]);
+        let hand = |i: u32| turn(a, b, self.xy[i as usize]);
         for x in self.around(u) {
             let Some(t) = self.side(u, x) else { continue };
             if !self.free(t) { continue }
@@ -602,8 +606,8 @@ impl Layer {
     pub fn beyond(&self, t: u32, at: P, v: u32, bands: &Bands) -> Option<Between> {
         let b = self.xy[v as usize];
         let q = self.tris[t as usize];
-        let hand = |i: u32| Self::hand(at, b, self.xy[i as usize]);
-        let off = |a: u32, c: u32, p: P| Self::hand(self.xy[a as usize], self.xy[c as usize], p);
+        let hand = |i: u32| turn(at, b, self.xy[i as usize]);
+        let off = |a: u32, c: u32, p: P| turn(self.xy[a as usize], self.xy[c as usize], p);
         let hs = q.map(hand);
         if hs.contains(&0.0) { return None }
         let mut door = None;
