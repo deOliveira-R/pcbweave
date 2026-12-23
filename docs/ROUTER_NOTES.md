@@ -459,7 +459,9 @@ on the 13 boards compared.
   that is below. And the first could lock itself: a gap that a refused try had taught it could be too full on the board that
   stands, and then no board was legal any more. Two of its 146 runs ended 11 and 21% above what they reach without that.
   (Of the runs counted here, four were made with the third version and 142 with the second. The two differ only where the
-  first fill leaves something open, which it does in those four.)
+  first fill leaves something open, which it does in those four. What stands now is a fourth, which shares the work between
+  negotiations and other tries differently, see below. It makes the same tries in all 146: the four were compared try for
+  try, and in the others nothing is negotiated.)
 - **What each definition is worth** (one left out at a time, from an empty board, 33 boards, one run each): a net as the
   pieces that hang together 1.7% in the sum, a way as long as its line pulled tight 1.2%. Remembering the gaps a drawing
   refuted decides whether five boards are whole (38 connections open without it, 2 with it) and is worth 0.2% on the
@@ -502,9 +504,14 @@ nothing gives way did not always close it (of seven such orders three were not w
   each, and one more that can only take the first, so all have to move on by one. Tries in which nothing gives way do not
   find that for six wires in 600 tries. One negotiation does for 13, and three for 14.
 - **Where something can never go in, the negotiations are for nothing**, and a run does not know that it is so. One of them
-  can take longer than the first fill did. So after each, kept or not, the other tries get as much work. Against the same
-  runs without negotiations that costs 0.4% on six real boards with one pad walled in (four orders, 100 s, as many open in
-  all 24), and 0.8% on 80 small boards without room for everything (30 s; 355 open in the sum, 359 without; at 10 s 1.3%).
+  can take longer than the first fill did. So after each, kept or not, the other tries look at as many states. Against the
+  same runs without negotiations that costs 0.4% on six real boards with one pad walled in (four orders, 100 s, as many open
+  in all 24). On 80 small made-up boards without room for everything it was 1.3% at 10 s (366 open in the sum, 365 without),
+  and 0.8 and 1.0% in two runs of 30 s (355 open, 359 without). About half of the last is time lost: one board where the
+  negotiation closes a connection at once and leaves time for 89 other tries, and the tries that are missing on the others.
+  For the rest no cause was found: a first negotiation that closes nothing and is kept looked like one on ten boards, but in
+  31 fresh draws of it the board is 8% ahead at once and level after 250 other tries (-0.1% +- 0.7, single ones from 7%
+  cheaper to 15% dearer).
   Two other balances were tried, at 10 s. Where the other tries get their work only after a negotiation that came to nothing,
   the small boards end 2.5% dearer, six of 66 by 8 to 36%: one that makes the board a little cheaper and closes nothing is a
   gain, and the next followed at once. Where they also get as much as the first fill took, before the first negotiation, the

@@ -72,8 +72,9 @@ impl Weave {
             let rng = &mut Rng::new(seed, first + made);
             let wanted: Vec<i32> = self.missing().into_iter().filter(|c| self.in_net[*c as usize].is_some()).collect();
             let done = self.work[1];
-            // (after every negotiation the other tries get as much work as it took, and then the next is made on the board they
-            // leave: which of the two kinds a board needs is not known, and so neither can take more than its half)
+            // (after every negotiation the other tries look at as many states as it did, and then the next is made on the board
+            // they leave: which of the two kinds a board needs is not known, so in the long run each gets half of the states.
+            // The first comes before anything is owed, and one of them has no bound but those of `settle`)
             if !wanted.is_empty() && self.owed == 0 {
                 kept = self.negotiated(&wanted, slack, cost, rng);
                 self.owed = self.work[1] - done;
