@@ -589,8 +589,8 @@ nothing gives way did not always close it (of seven such orders three were not w
 - **Where something can never connect** (six real boards with one pad walled in, as above) the run ends with the first sweep
   that brings under 0.1%: a negotiation has been refused by then each time.
 - **A board that comes nearly done is laid anew in part, unless its copper is locked.** Six routed boards with one or four
-  nets opened again: all whole, in 3.7 to 10.5 times the time of the passes, and 2.2% cheaper than they came. A fifth of the
-  copper of the other nets (10 to 30%) lies over 0.5 mm elsewhere afterwards, 8% over 2 mm; with the passes it was 5 and 1%.
+  nets opened again: all whole, in 4.2 to 8.5 times the time of the passes, and 2.1% cheaper than they came. A fifth of the
+  copper of the other nets (10 to 34%) lies over 0.5 mm elsewhere afterwards, 8% over 2 mm; with the passes it was 5 and 1%.
   Every wire that may move is weighed against the board's cost, so what is to stay has to be locked.
 
 The rest was measured on six to twenty boards with 300 processor seconds a run; each idea was written down with its prediction
@@ -616,6 +616,27 @@ first.
   connections of two trees is then a guess that is hardly ever right.
 - **Vias stand on a raster.** Each via slid to its best place with all else standing: 0.14% in the sum of the twenty
   boards, 0.4 to 0.7% on four dense ones.
+
+### On boards nobody had looked at
+
+The 18 boards of `bench/lists/corpus_held.txt` were kept for one question: does the claim hold that the one move, given as
+much processor time as the passes over fresh orders, ends about 3% cheaper and is whole wherever they are? What would count as a
+yes was written down before any of them was routed. Two were left out by a rule of the same page (one run of the passes takes over 40
+minutes); 16 in three orders each remain. (The version before the margin went.)
+
+- **Not confirmed, by the letter.** On one board, which cannot be whole with the margin, the move left 107 connections open over
+  its three orders and the passes 105. On another it was 1 and 3. In all 120 and 120.
+- **The rest held, but the gain is smaller than on the benchmark.** The 14 boards that both left whole are 4.0% cheaper in the
+  sum, but two large ones carry that. The median board is 1.3% cheaper (1.5 to 3.5% had been foretold), and none is over 1% dearer.
+  Where the move ends by itself, against one run of the passes: 2.4% in the sum of the 11 smaller boards, 2.0% the median, for 2.4
+  times the time. So on a board that nothing was tuned on, half of what the benchmark says is to be expected.
+- **Why half**: what the move can take away is what a board's routing costs beyond its airwires (its cost less the shortest tree
+  of straight lines of every net). Of that it takes a fifth: 20% on the benchmark, 18% on the unseen boards, and over 46 boards the gain
+  follows it with a rank correlation of 0.92. The unseen boards have less of it, 17% of their cost and not 25%.
+- **KiCad** finds nothing beyond the designer's board on 21 of the 48 runs of the move and on 19 of the passes. What it finds is
+  always of something the router was never told (item 18 below).
+
+These 18 are ordinary boards from now on. The next claim needs new ones.
 
 ## Open, in the order it was meant to be done
 
@@ -679,8 +700,15 @@ first.
     question as the pad cut in two: where on its pad may a wire end. The amounts fit this exactly; that the drawn ends
     stand at the middle is read from the code and not checked on the drawings. The change is not tried. On four other
     boards it is rare: another point of the pad would do for 58 of 2958 short pieces.
-18. **Copper drawn as a graphic** (a logo in a footprint on a copper layer) is not in the snapshot, so the router does
-    not know it: one clearance error in KiCad on TK44, in one order of six (two in each of two orders with the one move).
+18. **What a board has and a snapshot does not say.** On 49 boards (the 33 of the benchmark and 16 of the 18 above) every error
+    that KiCad finds beyond the designer's own is of one of these, or of a rules file (item 20), a pour, or a via type with a ring
+    below the board's own minimum:
+    - a clearance that a pad has for itself: 1.2 mm round a mounting hole where the router leaves 0.2 (23 to 39 errors a run on
+      one board, 4 on another);
+    - text and graphics on a copper layer: a logo on TK44, a jumper's label on one board (1 to 3 a run each);
+    - an opening drawn as a graphic on a mask layer (3 a run on one board);
+    - a net that KiCad names `unconnected-(...)` and that still has two pads: on one board the designer joined them, the router is
+      not told that they belong together.
 19. **By how much a narrow mm is worse** than one of its net's width is chosen (it counts 1 more), not measured.
 20. **A board's own rules in a `.kicad_dru` are not read**: the technology has to say them. Two of the 33 benchmark boards have such
     a file, and KiCad finds more on them than on the designer's board (on one the file asks 0.254 mm to holes without copper

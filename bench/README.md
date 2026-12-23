@@ -25,7 +25,8 @@ both faces, tangled wiring, dense, via-heavy, fine pitch with several widths, fo
 outlines, differential pairs, power, through-hole and easy ones, over all sizes.
 
 - `lists/corpus_work.txt` (17): to work on.
-- `lists/corpus_held.txt` (18): held out. Run it to confirm a result, never to find one, or it is no longer unseen.
+- `lists/corpus_held.txt` (18): was held out, and used for one confirmation on 23 December 2026 (`docs/ROUTER_NOTES.md`, "On boards
+  nobody had looked at"). Ordinary boards since: the next confirmation needs new ones.
 
 Forty were picked and five could not be prepared: two split an inner plane between several nets, one has a paste margin
 that differs by axis, one an outline that is not closed, one zones on no copper layer. Custom rules (`.kicad_dru`) go
