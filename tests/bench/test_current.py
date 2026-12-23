@@ -31,6 +31,15 @@ def test_a_class_takes_from_the_default_what_it_does_not_state_and_never_less_th
     assert found["Default"]["via"] == (0.7, 0.3)
 
 
+def test_a_length_is_the_whole_nanometres_kicad_keeps_however_the_file_writes_it():
+    """A class as wide as the board's least track is not 3e-17 mm wider: its tracks would all count as too narrow."""
+    written = copy.deepcopy(PROJECT)
+    written["board"]["design_settings"]["rules"].update(min_track_width=0.19999999999999998, min_clearance=0.15000000000000002)
+    own = current.rules(written)
+    assert own.classes["Default"]["track_width"] == own.minimums["min_track_width"] == 0.2
+    assert own.classes["Default"]["clearance"] == 0.15
+
+
 def test_the_boards_own_minimums_stand_in_the_technology_and_a_minimum_of_0_is_the_bases():
     base = T.load_file(rules.BASE, T.PACKAGE_TECH_DIR)["rules"]
     r = rules.technology(current.rules(PROJECT), rules.copper_layers(BOARD))["rules"]
