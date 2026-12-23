@@ -5,7 +5,7 @@
 //! from any piece to any other and end on any copper there, a via that another connection drilled too. So what a net
 //! still lacks is one connection less than it has pieces, whichever of its connections are out.
 use crate::board::Layer;
-use crate::moves::Rng;
+use crate::chance::Rng;
 use crate::num::{P, dist, min, point_segment};
 use crate::weave::{Conn, Weave, spot};
 use rustc_hash::FxHashMap;

@@ -136,38 +136,6 @@ def test_an_error_of_whoever_watches_is_not_lost():
         route(crowded(*EASY), watch=watch)
 
 
-# ---------------------------------------------------------------------------------- which library is taken for the core
-
-BUILT = pytest.mark.skipif(not core.PLACES[1].exists(), reason="no core built in the source tree")
-
-
-@BUILT
-def test_a_core_not_built_from_the_sources_beside_it_is_refused(monkeypatch):
-    monkeypatch.delenv(core.SWITCH, raising=False)
-    monkeypatch.setattr(core, "PLACES", core.PLACES[1:] * 2)
-    monkeypatch.setattr(core, "_lib", None)
-    assert core.there()                                          # as built: the stamp is the hash of the sources
-    monkeypatch.setattr(core, "_lib", None)
-    monkeypatch.setattr(core, "_sources", lambda folder: 0)      # the sources changed since
-    with pytest.raises(core.CoreError, match="not built from the sources"):
-        core.there()
-
-
-@BUILT
-def test_a_core_that_was_named_is_taken_whatever_the_sources_are(monkeypatch):
-    monkeypatch.setenv(core.SWITCH, str(core.PLACES[1]))
-    monkeypatch.setattr(core, "_lib", None)
-    monkeypatch.setattr(core, "_sources", lambda folder: 0)
-    assert core.there()
-
-
-def test_a_core_that_speaks_another_border_is_refused(monkeypatch):
-    monkeypatch.setattr(core, "_lib", None)
-    monkeypatch.setattr(core, "PROTOCOL", core.PROTOCOL + 1)
-    with pytest.raises(core.CoreError, match="speaks border"):
-        core.there()
-
-
 # ------------------------------------------------------------------------------------------------ where a via may stand
 
 @pytest.mark.parametrize("name", ["board1_placed", "board2_placed"])

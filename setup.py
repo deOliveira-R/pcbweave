@@ -11,7 +11,7 @@ from setuptools import Distribution, setup
 from setuptools.command.build_py import build_py
 
 CORE = pathlib.Path(__file__).resolve().parent / "core"
-NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sys.platform, "libpcbweave_core.so")  # (as topo/core.py)
+NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sys.platform, "libpcbweave_core.so")  # (as pcbweave/compiled.py)
 CARGO = shutil.which("cargo") or shutil.which("cargo", path=str(pathlib.Path.home() / ".cargo" / "bin"))
 
 
@@ -24,7 +24,7 @@ class Build(build_py):
             return
         subprocess.run([CARGO, "build", "--release", "--locked"], cwd=CORE, check=True)
         if not self.editable_mode:          # (an editable installation finds it where cargo leaves it)
-            shutil.copy2(CORE / "target" / "release" / NAME, pathlib.Path(self.build_lib) / "pcbweave" / "topo" / NAME)
+            shutil.copy2(CORE / "target" / "release" / NAME, pathlib.Path(self.build_lib) / "pcbweave" / NAME)
 
 
 class Compiled(Distribution):

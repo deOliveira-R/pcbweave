@@ -149,20 +149,23 @@ class Board:
         g = self.grid
         return round((cx - (b[0] + b[2]) / 2) / g) * g, round((cy - (b[1] + b[3]) / 2) / g) * g
 
+    def stands_on(self, i, rot):
+        """The grounds part i stands on in this rotation, each with the box that counts there, seen from the part's
+        place: its courtyard on its own face, its other-face copper on the other, and its room where the board ends."""
+        g = self.P[i]["geom"][str(rot)]
+        on = [(self.ground[i], self.geom[i][rot][0])]
+        if self.other_ground[i] is not None:
+            on.append((self.other_ground[i], g["copper_other_face"]))
+        if self.room_ground is not None and "room" in g:
+            on.append((self.room_ground, g["room"]))
+        return on
+
     def ground_cost(self, i, x=None, y=None, rot=None):
-        """Forbidden area under part i (mm^2): its courtyard on its own face, its other-face copper on the other,
-        and its room where the board ends."""
-        c = self.ground[i].cost(self.box(i, x, y, rot))
+        """Forbidden area under part i (mm^2), on all the grounds it stands on."""
         x = self.x[i] if x is None else x
         y = self.y[i] if y is None else y
-        g = self.P[i]["geom"][str(self.rot[i] if rot is None else rot)]
-        if self.other_ground[i] is not None:
-            k = g["copper_other_face"]
-            c += self.other_ground[i].cost((x + k[0], y + k[1], x + k[2], y + k[3]))
-        if self.room_ground is not None and "room" in g:
-            k = g["room"]
-            c += self.room_ground.cost((x + k[0], y + k[1], x + k[2], y + k[3]))
-        return c
+        return sum(ground.cost((x + k[0], y + k[1], x + k[2], y + k[3]))
+                   for ground, k in self.stands_on(i, self.rot[i] if rot is None else rot))
 
     def forbidden(self, i, x=None, y=None, rot=None):
         """What part i may not cover at (x, y, rot), others where they stand (mm^2): forbidden ground and reserved

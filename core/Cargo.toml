@@ -2,7 +2,7 @@
 name = "pcbweave-core"
 version = "0.1.0"
 edition = "2024"
-description = "The topological router's inner loop: the board of pcbweave/topo, move for move"
+description = "The inner loops of pcbweave: the topological router (the board of pcbweave/topo, move for move) and the placer"
 license = "MIT"
 
 [lib]

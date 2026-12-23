@@ -10,6 +10,7 @@
 //! board is legal, whole and cheaper is found out from the board as drawn. There is no clock here: what a try does, and
 //! where a run is over, follows from the seed and the tries before it, so a run can be made again, try for try.
 use crate::board::{Far, ROOM_EPS};
+use crate::chance::Rng;
 use crate::draw::Lines;
 use crate::num::{P, dist, min, point_segment};
 use crate::weave::{PRESENT, PRESENT_MAX, Weave};
@@ -37,25 +38,6 @@ const NET_FIRST: usize = 3;
 /// with the order its connections are taken in. Measured: docs/ROUTER_NOTES.md, "What ends a run".)
 const LEAST_OF_A_SWEEP: f64 = 1e-3;
 
-/// Random numbers that a seed and a number fix (SplitMix64: Steele, Lea and Flood, 2014).
-pub struct Rng(u64);
-fn mix(mut x: u64) -> u64 {
-    x = (x ^ (x >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
-    x = (x ^ (x >> 27)).wrapping_mul(0x94D049BB133111EB);
-    x ^ (x >> 31)
-}
-impl Rng {
-    fn new(seed: u64, number: u64) -> Rng { Rng(mix(mix(seed) ^ number)) }
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E3779B97F4A7C15);
-        mix(self.0)
-    }
-    pub fn below(&mut self, n: usize) -> usize { (self.next() % n as u64) as usize }
-    fn one_in(&mut self, n: usize) -> bool { self.below(n) == 0 }
-    fn one_of<T: Copy>(&mut self, all: &[T]) -> Option<T> { if all.is_empty() { None } else { Some(all[self.below(all.len())]) } }
-    /// From 0 to 1.
-    fn part(&mut self) -> f64 { (self.next() >> 11) as f64 / (1u64 << 53) as f64 }
-}
 fn between(a: P, b: P, t: f64) -> P { (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1)) }
 
 /// What `improve` did and what the board then is: tries made, whether the last one stays, whether the run is over by its own

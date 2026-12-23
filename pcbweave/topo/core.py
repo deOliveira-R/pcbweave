@@ -5,98 +5,23 @@ move, which only the core makes.
 
 The board is handed over once, whole. After a call that changes it the core's board is written back into the Python
 sketches, so whatever reads them (a drawing, a picture, a watcher, a test) reads the board as it is. `topo/weave.py` is
-what the core must do: the same copper, to the last bit (`tests/topo/test_core.py`).
-
-The core is a plain library with a few functions and JSON between (`core/src/ffi.rs`): nothing of it depends on the
-version of Python, and numbers come back exactly."""
+what the core must do: the same copper, to the last bit (`tests/topo/test_core.py`)."""
 from __future__ import annotations
 
-import ctypes
 import json
-import os
-import pathlib
-import sys
 import time
 
+from .. import compiled
+from ..compiled import OFF, SWITCH, CoreError, there
 from ..geometry.items import PAD, SURFACE_KINDS
 from . import via, weave
 from .layer import COPPER, GONE, Obstacle
 from .mesh import Mesh
 from .sketch import VIA, Wire, _stamps, via_name
 
-SWITCH = "PCBWEAVE_CORE"        # the environment variable: "off" is the Python router, a path is that library
-OFF = "off"
-NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sys.platform, "libpcbweave_core.so")
-# in the package where it was installed, in the source tree where it was built (`setup.py`; `cargo build --release`)
-PLACES = (pathlib.Path(__file__).resolve().parent / NAME, pathlib.Path(__file__).resolve().parents[2] / "core" / "target" / "release" / NAME)
+__all__ = ["OFF", "SWITCH", "CoreError", "Ground", "Weave", "build", "there"]
 NONE = 2 ** 32 - 1              # the core's "no such point"
-PROTOCOL = 10                   # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
-FNV = (0xcbf29ce484222325, 0x100000001b3, 2 ** 64)      # FNV-1a, 64 bits: its offset basis, its prime, its size (as `core/build.rs`)
 TRIES_A_CALL = 10               # tries of `improve` between two looks at the clock (chosen: a try takes 1/100 to 1/3 s)
-_Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
-_lib = None
-
-
-class CoreError(RuntimeError):
-    """The core stopped: what Python would have raised there, or a fault of its own."""
-
-
-def _sources(folder):
-    """The hash of the core's sources in `folder`, as `core/build.rs` stamps it into the library built from them."""
-    h, prime, size = FNV
-    for path in [folder / n for n in ("build.rs", "Cargo.toml", "Cargo.lock")] + sorted(folder.glob("src/*.rs")):
-        for b in path.relative_to(folder).as_posix().encode() + path.read_bytes():
-            h = (h ^ b) * prime % size
-    return h
-
-
-def _load(where, sources=None):
-    """The library at `where`, if it speaks this border and was built from the sources in the folder `sources`, where
-    one is given. One that is not is refused, loudly: with the Python router in its place nobody would see that the
-    core was not run."""
-    lib = ctypes.CDLL(where)
-    try:
-        lib.weave_protocol.restype, lib.weave_sources.restype = ctypes.c_uint32, ctypes.c_uint64
-        spoken = lib.weave_protocol()
-    except AttributeError:          # (a library from before the border had a number)
-        spoken = 0
-    if spoken != PROTOCOL:
-        raise CoreError(f"core: {where} speaks border {spoken}, this package {PROTOCOL}: build the core again (cargo build --release in core/)")
-    if sources and lib.weave_sources() != _sources(sources):
-        raise CoreError(f"core: {where} is not built from the sources beside it: cargo build --release in core/")
-    lib.weave_new.restype = ctypes.c_void_p
-    lib.weave_new.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
-    lib.weave_call.restype = ctypes.c_void_p
-    lib.weave_call.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, _Log, ctypes.POINTER(ctypes.c_size_t)]
-    lib.weave_bytes_free.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
-    lib.weave_free.argtypes = [ctypes.c_void_p]
-    lib.ground_new.restype = ctypes.c_void_p
-    lib.ground_new.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
-    lib.ground_call.restype = ctypes.c_void_p
-    lib.ground_call.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
-    lib.ground_free.argtypes = [ctypes.c_void_p]
-    lib.layer_build.restype = ctypes.c_void_p
-    lib.layer_build.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
-    return lib
-
-
-def _library():
-    global _lib
-    named = os.environ.get(SWITCH)
-    where = named or next((str(p) for p in PLACES if p.exists()), "")
-    if where == OFF:
-        return None
-    if _lib is None:
-        if not os.path.exists(where):
-            return None
-        # (a library that was named is taken as it is; the one in the source tree has its sources beside it)
-        _lib = _load(where, None if named or where != str(PLACES[1]) else PLACES[1].parents[2])
-    return _lib
-
-
-def there():
-    """Is there a compiled core to use?"""
-    return _library() is not None
 
 
 class _Names(dict):
@@ -163,17 +88,14 @@ class Weave(weave.Weave):
             d = self.drill.get(c)
             conns.append({"net": numbers[net], "width": width, "clearance": clearance, "src": src, "dst": dst, "drill": None if d is None else {
                 "sites": d.sites, "radius": d.radius, "clearance": d.clearance, "shapes": [_obstacle(ob, numbers) for ob in d.make((0.0, 0.0))]}})
-        raw = json.dumps({"layers": [_layer(sk, numbers, self._number) for sk in sketches], "conns": conns,
-                          "nets": [{"conns": [self._number[c] for c in names], "parts": parts, "widths": widths, "sites": via.SITE_COUNT}
-                                   for names, parts, widths in nets]}).encode()
+        self._core = compiled.hold("weave_new", {
+            "layers": [_layer(sk, numbers, self._number) for sk in sketches], "conns": conns,
+            "nets": [{"conns": [self._number[c] for c in names], "parts": parts, "widths": widths, "sites": via.SITE_COUNT} for names, parts, widths in nets]})
         self._nets = {i: n for n, i in numbers.items()}
-        self._core = _library().weave_new(raw, len(raw))
-        if not self._core:
-            raise CoreError("core: the board was not understood")
 
     def __del__(self):
         if getattr(self, "_core", None):
-            _lib.weave_free(self._core)
+            compiled.let_go("weave_free", self._core)
 
     def _call(self, call, **args):
         failed = []
@@ -189,16 +111,11 @@ class Weave(weave.Weave):
                     self.log(m["message"])
             except BaseException as e:      # (none can pass through the core: it is raised when the core is back)
                 failed.append(e)
-        raw = json.dumps(dict(args, call=call, watch=self.watched)).encode()
-        n = ctypes.c_size_t()
-        at = _lib.weave_call(self._core, raw, len(raw), _Log(log), ctypes.byref(n))
-        got = json.loads(ctypes.string_at(at, n.value))
-        _lib.weave_bytes_free(at, n.value)
-        if failed:
-            raise failed[0]
-        if "error" in got:
-            raise CoreError(got["error"])
-        return got["ok"]
+        try:
+            return compiled.ask("weave_call", dict(args, call=call, watch=self.watched), self._core, log=compiled.Log(log))
+        finally:
+            if failed:
+                raise failed[0]
 
     def _change(self, call, **args):
         got = self._call(call, **args)
@@ -350,43 +267,31 @@ class Ground:
         self._layer = {name: i for i, name in enumerate(b.layers)}
         mask = lambda layers: sum(1 << self._layer[name] for name in layers)
         item = lambda it: dict(_core_of(it), net=self._nets[it.net], layers=mask(it.layers))
-        raw = json.dumps({
+        self._core = compiled.hold("ground_new", {
             "copper": [dict(item(it), cl=it.clearance, open=[it.opening.get(name, 0.0) for name in b.layers] if it.opening else [],
                             surface=it.kind == PAD and it.info in SURFACE_KINDS) for it in b.copper],
             "holes": [item(h) for h in b.holes], "keepouts": [item(z) for z in b.keepouts if "vias" in z.info],
             "paste": [item(p) for p in b.paste], "edges": [item(e) for e in b.edges], "outline": b.outline, "cutouts": b.cutouts,
             "reach": R.reach, "hole_clearance": R.hole_clearance, "hole_to_hole": R.hole_to_hole, "edge": R.edge, "plan": R.plan,
-            "xs": xs, "ys": ys}).encode()
-        self._core = _library().ground_new(raw, len(raw))
-        if not self._core:
-            raise CoreError("core: the board's copper was not understood")
+            "xs": xs, "ys": ys})
 
     def __del__(self):
         if getattr(self, "_core", None):
-            _lib.ground_free(self._core)
+            compiled.let_go("ground_free", self._core)
 
     def _via(self, via_type, net):
         r, hole, span, in_pad = self.kernel.board.via_geometry(via_type)
         return {"net": self._nets[net], "cq": self.kernel.rules.clearance(net), "r": r, "hole": hole, "span": [self._layer[name] for name in span],
                 "in_pad": in_pad}
 
-    def _call(self, **ask):
-        raw, n = json.dumps(ask).encode(), ctypes.c_size_t()
-        at = _lib.ground_call(self._core, raw, len(raw), ctypes.byref(n))
-        got = json.loads(ctypes.string_at(at, n.value))
-        _lib.weave_bytes_free(at, n.value)
-        if "error" in got:
-            raise CoreError(got["error"])
-        return got["ok"]
-
     def legal(self, points, via_type, net):
         """`Kernel.via_legal` at each of the points."""
-        return self._call(legal=[self._via(via_type, net), points])
+        return compiled.ask("ground_call", {"legal": [self._via(via_type, net), points]}, self._core)
 
     def sites(self, via_type, net, apart, source, targets, barred, others, count):
-        return [tuple(p) for p in self._call(sites={"via": self._via(via_type, net), "apart": apart, "source": [_core_of(it) for it in source],
-                                                    "targets": [_core_of(it) for it in targets], "others": [_core_of(it) for it in others],
-                                                    "barred": [tuple(p) for p in barred], "count": count})]
+        return [tuple(p) for p in compiled.ask("ground_call", {"sites": {
+            "via": self._via(via_type, net), "apart": apart, "source": [_core_of(it) for it in source], "targets": [_core_of(it) for it in targets],
+            "others": [_core_of(it) for it in others], "barred": [tuple(p) for p in barred], "count": count}}, self._core)]
 
 
 # ------------------------------------------------------------------------------------------------------ a layer is built
@@ -397,13 +302,7 @@ def build(layer):
     if not there():
         return False
     nets = _Names()
-    raw, n = json.dumps({"obs": [_obstacle(ob, nets) for ob in layer.obstacles], "rims": [r.polygon for r in layer.rims]}).encode(), ctypes.c_size_t()
-    at = _lib.layer_build(raw, len(raw), ctypes.byref(n))
-    got = json.loads(ctypes.string_at(at, n.value))
-    _lib.weave_bytes_free(at, n.value)
-    if "error" in got:
-        raise CoreError(got["error"])
-    b = got["ok"]
+    b = compiled.ask("layer_build", {"obs": [_obstacle(ob, nets) for ob in layer.obstacles], "rims": [r.polygon for r in layer.rims]})
     layer.mesh = m = Mesh.__new__(Mesh)
     m.points, m.n = [tuple(p) for p in b["points"]], b["n"]
     m.side = {tuple(e): tuple(t) for e, t in b["sides"]}

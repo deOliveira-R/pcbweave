@@ -1,6 +1,6 @@
 # The placer (package `pcbweave.placer`)
 
-Automatic PCB part placement by energy minimisation, in pure Python.
+Automatic PCB part placement by energy minimisation: in Python, stage by stage, and as one search in the compiled core.
 
 Airwires are springs. Pulled by them, parts that share many nets come together, so a board's functional groups
 (supply, MCU, interfaces, …) assemble by themselves. Simulated annealing then refines the layout against an energy
@@ -20,7 +20,7 @@ round mechanical features, rules about noisy and sensitive circuits, and studies
 
 ## Install
 
-Part of pcbweave (see the top-level README). The placer itself uses the standard library only. Its KiCad adapter
+Part of pcbweave (see the top-level README). Its KiCad adapter
 runs in KiCad's own Python (it needs `pcbnew`); the rest runs anywhere.
 
 ## Use
@@ -104,6 +104,14 @@ Plane nets (e.g. GND on an inner plane) carry no airwire. A part with copper on 
    none, every part is placed again, largest first, each at the legal spot nearest to it (repack); then a
    zero-temperature polish.
 
+## The compiled search
+
+`search.run(board, seed, work)` puts all of this in one step, in the compiled core (`core/src/place/`): parts come off the
+board and go back where they cost least, by chance while it is warm, and the placement is legal at every moment, so nothing
+is spread, penalised or repaired. It knows the energy's wirelength (straight, not at 45°), springs, bands, separation and
+crossings, and every rule for the ground; prices, reserved sites and rooms not yet. It is not behind `study` yet. What it
+gives and where its constants come from: [docs/PLACER_NOTES.md](../../docs/PLACER_NOTES.md).
+
 ## What experiments have shown
 
 On two real 4-layer boards of about 100 parts each, filling 41 % and 51 % of their legal area:
@@ -122,7 +130,7 @@ On two real 4-layer boards of about 100 parts each, filling 41 % and 51 % of the
 
 ```
 pcbweave/placer/         geometry, problem, ground, terms, board, springs, anneal, legalize, pipeline, study,
-                         metrics, plot, __main__ (command line)
+                         metrics, plot, search (the compiled one), __main__ (command line)
 pcbweave/placer/kicad/   export (board -> problem), route (compare placements by routing), strip
 tests/placer/            synthetic boards only
 examples/placer/         a small synthetic board and a study

@@ -1,4 +1,5 @@
 pub mod num;
+pub mod chance;
 pub mod board;
 pub mod remesh;
 pub mod length;
@@ -9,4 +10,5 @@ pub mod nets;
 pub mod moves;
 pub mod ground;
 pub mod lay;
+pub mod place;
 pub mod ffi;

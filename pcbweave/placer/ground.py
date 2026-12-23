@@ -5,7 +5,10 @@ parts' courtyards (grown by the gap).
 """
 from __future__ import annotations
 
+import functools
 import math
+
+import numpy as np
 
 
 class Ground:
@@ -87,6 +90,23 @@ class Ground:
         g = self.g
         return (math.ceil((r[0] - self.x0) / g - 0.5), math.ceil((r[1] - self.y0) / g - 0.5),
                 math.floor((r[2] - self.x0) / g - 0.5), math.floor((r[3] - self.y0) / g - 0.5))
+
+    @functools.cached_property
+    def _sums(self):
+        return np.array(self.S, dtype=np.int64)
+
+    def free(self, box, xs, ys):
+        """Where `cost` is 0, for many places at once: a table of truth, a row a y of `ys`, for the box as seen from the place."""
+        g = self.g
+
+        def cells(at, low, high, origin, n):
+            first, end = np.ceil((at + low - origin) / g - 0.5).astype(int), np.floor((at + high - origin) / g - 0.5).astype(int) + 1
+            return np.clip(first, 0, n), np.clip(end, 0, n), (first >= 0) & (end <= n), first >= end
+        x0, x1, in_x, none_x = cells(xs, box[0], box[2], self.x0, self.nx)
+        y0, y1, in_y, none_y = cells(ys, box[1], box[3], self.y0, self.ny)
+        S = self._sums
+        covered = S[np.ix_(y1, x1)] - S[np.ix_(y0, x1)] - S[np.ix_(y1, x0)] + S[np.ix_(y0, x0)]
+        return (covered == 0) & in_x[None, :] & in_y[:, None] | none_x[None, :] | none_y[:, None]
 
     def cost(self, r):
         """Forbidden area (mm^2) under the box; cells beyond the map count as forbidden."""

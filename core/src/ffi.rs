@@ -1,4 +1,5 @@
-//! The core as Python sees it (`topo/core.py`): a board handed over as JSON (numbers come back exactly), calls by name.
+//! The core as Python sees it (`compiled.py`; the router: `topo/core.py`, the placer: `placer/search.py`): a board handed over as
+//! JSON (numbers come back exactly), calls by name.
 use crate::board::{E, Layer, Name, Named, Ob, Owner};
 use crate::nets::{Copper, Net};
 use crate::num::P;
@@ -88,8 +89,8 @@ fn state(w: &Weave) -> Value {
 struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name: i32, #[serde(default)] width: f64, #[serde(default)] watch: bool,
     #[serde(default)] seed: u64, #[serde(default)] first: u64, #[serde(default)] most: u64 }
 pub type Log = extern "C" fn(*const c_char);
-/// What is said across the border: raised with every change of it, here and in `topo/core.py` (`PROTOCOL`).
-pub const PROTOCOL: u32 = 10;
+/// What is said across the border: raised with every change of it, here and in `compiled.py` (`PROTOCOL`).
+pub const PROTOCOL: u32 = 11;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;
@@ -197,4 +198,15 @@ pub unsafe extern "C" fn layer_build(p: *const u8, n: usize, out: *mut usize) ->
     let raw: RawBuild = match serde_json::from_slice(unsafe { std::slice::from_raw_parts(p, n) }) { Ok(r) => r, Err(e) => return give(json!({"error": e.to_string()}), out) };
     let obs: Vec<Ob> = raw.obs.into_iter().map(Ob::from).collect();
     match catch_unwind(AssertUnwindSafe(|| crate::lay::build(&obs, &raw.rims))) { Ok(v) => give(json!({"ok": v}), out), Err(e) => give(json!({"error": caught(e)}), out) }
+}
+
+#[derive(Deserialize)]
+struct RawPlace { problem: crate::place::problem::Problem, ask: crate::place::run::Ask }
+/// A run of the placer (`place::run`). The bytes returned go back to `weave_bytes_free`.
+/// # Safety
+/// `p` points to `n` bytes of JSON.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn place_run(p: *const u8, n: usize, out: *mut usize) -> *mut u8 {
+    let raw: RawPlace = match serde_json::from_slice(unsafe { std::slice::from_raw_parts(p, n) }) { Ok(r) => r, Err(e) => return give(json!({"error": e.to_string()}), out) };
+    match catch_unwind(AssertUnwindSafe(|| crate::place::run::run(raw.problem, &raw.ask))) { Ok(v) => give(json!({"ok": v}), out), Err(e) => give(json!({"error": caught(e)}), out) }
 }
