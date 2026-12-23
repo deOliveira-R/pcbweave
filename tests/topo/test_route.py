@@ -135,6 +135,26 @@ def test_a_wire_of_the_routers_taken_out_is_sought_again(weaving, monkeypatch):
     assert any("taken out" in n for n in done["notes"]["A"]) and not any("is out" in n for n in done["notes"]["A"])
 
 
+def test_a_wire_of_the_routers_that_was_narrowed_gets_its_width_back_where_it_fits(weaving, monkeypatch):
+    # every drawing is said to fall short on the router's wire (A) as wide as it is: it goes in narrower, and lies free
+    theirs = track("A", FRONT, (4, 4), (16, 4), locked=False)
+    b = board([theirs], {"B": 1}, A1=(4, 4, "A"), A2=(16, 4, "A"), B1=(4, 10, "B"), B2=(16, 10, "B"))
+    real, narrow = weaving.settle, []
+
+    def settle(self, *a, **k):
+        failed, over, bad = real(self, *a, **k)
+        for li, wid in (x for c, ws in self.wires.items() if "open" not in c for x in ws):
+            if self.sketches[li].wires[wid].width == theirs["width"]:
+                bad.setdefault(li, []).append((wid, (10.0, 4.0)))
+            else:
+                narrow.append(wid)
+        return failed, over, bad
+    monkeypatch.setattr(weaving, "settle", settle)
+    done = route(b)
+    assert narrow and {t["width"] for t in done["tracks"] if t["net"] == "A"} == {theirs["width"]}
+    assert legal(done, b) and unjoined(after(done, b)) == {}
+
+
 def test_a_connection_taken_out_that_stays_out_is_said_open_in_the_end(weaving, monkeypatch):
     # every drawing is said to fall short on the open connection (B): it is taken out each time, and never in
     b = board([], {"B": 1}, B1=(4, 10, "B"), B2=(16, 10, "B"))
@@ -239,6 +259,21 @@ def test_a_shuffled_order_of_connections_routes_the_board_too():
     assert first["closed"] == {"B": 1, "C": 1, "D": 1} and legal(first, b) and unjoined(after(first, b)) == {}
     assert route(b, order="1")["tracks"] == first["tracks"]
     assert route(b)["closed"] == first["closed"]
+
+
+@pytest.mark.parametrize("options, given", [
+    ([], (None, None, None)), (["--order", "7"], ("7", None, None)), (["--improve", "2.5"], (None, 2.5, None)),
+    (["--order", "7", "--tries", "40"], ("7", None, 40))])
+def test_the_command_says_the_order_and_how_long_the_move_is_made(options, given, tmp_path, monkeypatch):
+    import json
+
+    from pcbweave.topo import __main__ as command
+    (tmp_path / "s.json").write_text(json.dumps({"parts": {}}))
+    asked = []
+    monkeypatch.setattr(command, "route", lambda snapshot, pads, log, watch, *rest: asked.append(rest) or {
+        "tracks": [], "added_vias": [], "closed": {}, "open": {"B": ["B/open/1"]}, "notes": {}, "thin": 0.0})
+    assert command.main([str(tmp_path / "s.json"), "-o", str(tmp_path / "o.json"), *options]) == 1      # (one is open)
+    assert asked == [given]
 
 
 def test_the_command_takes_the_pad_clearances_of_the_boards_description(tmp_path, monkeypatch):

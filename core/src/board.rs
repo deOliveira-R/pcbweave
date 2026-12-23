@@ -371,6 +371,7 @@ impl Layer {
     }
     /// The obstacles and rims that are there (`Layer.standing`).
     pub fn standing(&self) -> impl Iterator<Item = &Arc<Ob>> { self.obs.iter().filter(|o| !o.gone).chain(self.rims.iter()) }
+    pub fn stands(&self, k: u32) -> bool { self.obs.get(k as usize).is_some_and(|o| !o.gone) }
     pub fn outside(&self, e: u32) -> u32 { let [a, b] = self.et[e as usize]; if a != NONE && self.free(a) { a } else { b } }
     fn gap(&self, a: u32, b: u32, z: u32, owners: &[i32]) -> f64 {
         let x = self.xy[a as usize];

@@ -8,7 +8,7 @@
 //! What chance picks (which place, how many, who, in what order) says where to look and never what is true: whether a
 //! board is legal, whole and cheaper is found out from the board as drawn. There is no clock here: a try depends on the
 //! board, the seed and its own number, so a run can be made again, try for try.
-use crate::board::Far;
+use crate::board::{Far, ROOM_EPS};
 use crate::draw::Lines;
 use crate::num::{P, dist, min, point_segment};
 use crate::weave::{PRESENT, PRESENT_MAX, Weave};
@@ -106,7 +106,8 @@ impl Weave {
         let mut net = vec![];
         if open.is_empty() && rng.one_in(NET_FIRST) {
             net = self.net_of(near[0]).unwrap().conns.clone();
-            who = self.net_first(&net, rng);
+            let Some(pushed) = self.net_first(&net, rng) else { self.b = keep; return false };
+            who = pushed;
         }
         for c in &who { self.take_out(*c, false) }
         // (and what ended on a via of theirs)
@@ -119,8 +120,14 @@ impl Weave {
         for c in &who { self.seat(*c, slack, false, rng) }
         if !self.legal(slack) {
             // there is room for each by the rules and not as drawn: the gaps where the drawing falls short are full, and stay
-            // known; then the same again, and each one stays only if the board as drawn is legal with it
-            for (li, u, v) in self.too_narrow(slack) { keep.layers[li].cut(u, v) }
+            // known; then the same again, and each one stays only if the board as drawn is legal with it.
+            // TEMPORARY: not a gap that is too full on the board from before the try. That board is legal as drawn, so there
+            // the count is wrong: it takes a wire that ends on the copper the gap begins at for one that passes. When a wire's
+            // end is tied to its copper and no longer to one side of it (docs/ROUTER_NOTES.md), the question goes.
+            for (li, u, v) in self.too_narrow(slack) {
+                let l = &mut keep.layers[li];
+                if l.cut_short(u, v, &l.cut_ws(u, v)) <= ROOM_EPS { l.cut(u, v) }
+            }
             self.b = keep.clone();
             self.work[2] += 1;
             for c in who.iter().chain(&net) { self.take_out(*c, false) }
@@ -163,7 +170,8 @@ impl Weave {
         near.into_iter().map(|n| n.1).collect()
     }
     /// A net's connections taken out and put in the cheapest ways there are, over what stands there: who has to make way.
-    fn net_first(&mut self, net: &[i32], rng: &mut Rng) -> Vec<i32> {
+    /// None: one that may not move would have to.
+    fn net_first(&mut self, net: &[i32], rng: &mut Rng) -> Option<Vec<i32>> {
         for c in net { self.take_out(*c, false) }
         for l in &mut self.b.layers { l.present = PRESENT; l.rips.clear() }
         let mut all: Vec<i32> = vec![];
@@ -171,8 +179,8 @@ impl Weave {
         for (li, over) in self.over().iter().enumerate() { for (place, _) in over { all.extend(self.takers(li, *place)) } }
         for l in &mut self.b.layers { l.present = PRESENT_MAX; l.rips.clear() }
         let mut who: Vec<i32> = vec![];
-        for c in all { if !who.contains(&c) && !net.contains(&c) && self.in_net[c as usize].is_some() { who.push(c) } }
-        who
+        for c in all { if !who.contains(&c) && !net.contains(&c) { who.push(c) } }
+        who.iter().all(|c| self.in_net[*c as usize].is_some()).then_some(who)
     }
     /// A connection that is out put in where nothing gives way, as wide as it goes in at all. drawn: it stays only if the
     /// board as drawn is legal with it, not only by the rules of room.

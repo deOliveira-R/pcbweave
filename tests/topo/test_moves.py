@@ -3,6 +3,7 @@ kernel, which know nothing of the move. Counted in tries, never by a clock."""
 import json
 import math
 import random
+from itertools import pairwise
 
 import pytest
 
@@ -105,11 +106,11 @@ def test_after_every_try_the_board_is_legal_and_costs_what_is_said_and_never_mor
         got = one(w, n)
         now = cost(w, widths)
         assert now == pytest.approx(got["cost"], abs=1e-6) and got["wanted"] == len(w.missing()) <= start
+        for sk in w.sketches:               # (with the gaps that a try refused left known: the board that stands has room there)
+            assert not sk.overfull() and not shortfalls(sk, draw(sk)[0], SURPLUS)
         if got["kept"]:
             assert now < before
             gains += 1
-            for sk in w.sketches:
-                assert not sk.overfull() and not shortfalls(sk, draw(sk)[0], SURPLUS)
         else:                               # (as it was, but for the gaps now known to be full)
             is_now = seen(w)
             for layers in was["layers"], is_now["layers"]:
@@ -138,11 +139,46 @@ def test_a_seed_and_a_number_of_tries_fix_the_board_however_the_calls_are_cut(mo
     assert route(b, order=6, tries=TRIES)["tracks"] != first["tracks"]
 
 
+def test_the_tries_end_with_the_time_they_were_given(monkeypatch):
+    w, _ = filled(crowded(*EASY), EASY[0], monkeypatch)
+    now, a_look = [0.0], 1.0            # (a clock that goes on by a second at each look)
+    monkeypatch.setattr(core.time, "process_time", lambda: now.__setitem__(0, now[0] + a_look) or now[0])
+    monkeypatch.setattr(core, "TRIES_A_CALL", 1)
+    assert w.improve(seed=1, seconds=5.0) == 4 and w.improve(seed=1, seconds=5.0, tries=2) == 2
+
+
 def test_a_board_with_copper_on_it_keeps_what_is_locked_and_moves_the_rest():
     b = half_done(crowded(*MANY_ROUNDS), 3)
     again = route(b, order=3, tries=TRIES)
     assert all(t in again["tracks"] for t in b["tracks"] if t["locked"]) and all(v in again["vias"] for v in b["vias"])
     assert right(again, b)
+
+
+def corridor():
+    """The plane's pad reaches its via by a wire of the router's, through a corridor of W's copper with one way out. In a
+    niche of it lies a pad of A: it gets out only across that wire, and no via fits. One of the two stays open."""
+    around = [(9.6, 10.4), (6.6, 10.4), (6.6, 10.6), (5.4, 10.6), (5.4, 9.4), (6.6, 9.4), (6.6, 9.6), (9.4, 9.6), (9.4, 8.6),
+              (10.6, 8.6), (10.6, 9.6), (13.4, 9.6)]
+    walls = [track("W", FRONT, p, q) for p, q in [*pairwise(around), ((10.4, 10.4), (13.4, 10.4))]]
+    theirs = [track("GND", FRONT, (6, 10), (14, 10), locked=False), track("A", FRONT, (10, 14), (16, 14), locked=False)]
+    b = board(walls + theirs, {"A": 1}, G=(6, 10, "GND"), A1=(10, 14, "A"), A2=(10, 9.2, "A"), A3=(16, 14, "A"))
+    return dict(b, vias=[via("GND", (14, 10))])
+
+
+@pytest.mark.parametrize("order", [1, 2, 5])        # (with these the first fill leaves the plane's wire in)
+def test_a_wire_that_may_not_move_is_not_pushed_out_and_what_is_open_is_said_whoever_laid_it(order):
+    # the move has no net to put the plane's wire back for. With it out and A in, the board costs less: the wire is long
+    b = corridor()
+    done = route(b, order=order, tries=TRIES)
+    assert sum(math.dist(t["start"], t["end"]) for t in done["tracks"] if t["net"] == "GND") > 7.5
+    # (A's open connection went in between A1 and A3 for the router's wire: what the net lacks has that wire's name now)
+    assert done["open"].keys() == {"A"} and "A" not in done["closed"] and right(done, b)
+    assert any("the router's wire is out, and the net open there" in n for n in done["notes"]["A"])
+
+
+def test_a_wire_of_the_routers_that_the_negotiation_leaves_out_is_said_to_be_open():
+    done = route(corridor(), order=4)
+    assert done["open"].keys() == {"GND"} and done["closed"]["A"] == 1
 
 
 def test_a_board_on_which_nothing_may_move_takes_no_tries(monkeypatch):

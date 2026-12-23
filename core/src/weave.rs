@@ -148,13 +148,15 @@ impl Weave {
         l.at(place).into_iter().map(|w| l.wire(w).conn).chain(self.vias_at(li, place).into_iter().map(|v| v.0)).collect()
     }
 
-    /// others: in order of rank.
+    /// others: in order of rank. A via that goes with them is no end for this one any more (the next via gets its number).
     fn push(&mut self, name: i32, others: &[i32], out: &mut Vec<i32>) -> bool {
         for other in others {
             if *other == name { return false }
             self.take_out(*other, true);
             out.push(*other);
         }
+        let c = &mut self.conns[name as usize];
+        for ends in [&mut c.src, &mut c.dst] { ends.retain(|(li, k)| self.b.layers[*li].stands(*k)) }
         true
     }
     fn add(&mut self, name: i32, li: usize, steps: &[(u32, Option<u32>)]) -> bool {
@@ -213,10 +215,11 @@ impl Weave {
 
     /// Put one connection in; the connections it pushed out.
     pub fn place(&mut self, name: i32, rip: bool, drill: bool) -> Vec<i32> {
-        let mut src = self.conns[name as usize].src.clone();
-        let dst = self.conns[name as usize].dst.clone();
+        let mut via: Option<Vec<(usize, u32)>> = None;              // (once a leg is in, it goes on from the via that leg ends on)
         let (mut out, mut barred, mut crowd): (Vec<i32>, Vec<u32>, Vec<(u32, f64)>) = (vec![], vec![], vec![]);
         for _ in 0..MAX_TRIES * (MAX_VIAS + 1) {
+            let c = &self.conns[name as usize];
+            let (src, dst) = (via.clone().unwrap_or_else(|| c.src.clone()), c.dst.clone());
             let sites = if drill { self.sites(name, &barred, &crowd) } else { vec![] };
             let Some(got) = self.seek(name, None, &src, &dst, &sites, rip) else { break };
             if !got.ripped.is_empty() {
@@ -259,10 +262,10 @@ impl Weave {
             if !self.into(name, li, &from, ks[li], &mut out, rip) {
                 self.take_out(name, false);
                 barred.push(site);
-                src = self.conns[name as usize].src.clone();
+                via = None;
                 continue;
             }
-            src = ks.iter().enumerate().filter(|(lk, _)| *lk != li).map(|(lk, k)| (lk, *k)).collect();
+            via = Some(ks.iter().enumerate().filter(|(lk, _)| *lk != li).map(|(lk, k)| (lk, *k)).collect());
         }
         self.take_out(name, false);
         out

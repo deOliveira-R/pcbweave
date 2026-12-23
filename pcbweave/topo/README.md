@@ -79,7 +79,7 @@ When the negotiation has filled the board once, a few connections come out and g
 the cheapest way that makes nothing else give way, and the board stays so where it then costs less (ruin and recreate:
 Schrimpf and others, 2000). Made over and over, this one step shortens the board, closes what is open and widens what is
 narrow (`core/src/moves.rs`). It takes the place of the descent, the closing and the second routing from the least width.
-The narrower widths of the first fill stay, and at the end a wire that is still narrow is made wider where it lies.
+The narrower widths of the first fill stay, and at the end a wire narrower than it started is made wider where it lies.
 
 - **One number.** A board costs its mm of wire, `VIA_COST` a via, 1 a mm of wire narrower than its net may be, and 1000 a
   connection it still lacks. The number never rises, and there is nothing else that is made small.
@@ -89,7 +89,8 @@ The narrower widths of the first fill stay, and at the end a wire that is still 
 - **A way is as long as its line pulled tight** round the corners it has passed (`core/src/length.rs`). The negotiation
   counts through the middles of the mesh's sides, which on an open board are far from where the wire will lie.
 - **What a drawing refutes stays known.** A gap between coppers that stand, where the room rules find room and the
-  drawing does not, is a cut from then on.
+  drawing does not, is a cut from then on, unless the board that stands is itself too full there by the count: it is legal
+  as drawn, and stays legal by its count.
 - **Chance says where to look, never what is true.** The place, the number and the order are drawn at random; whether
   the board is legal, whole and cheaper is found out from the board as drawn. The core has no clock: a try depends on the
   board, the seed (`--order`) and its own number, so `--tries N` makes the same board again, on any machine.

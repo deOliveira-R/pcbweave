@@ -32,6 +32,7 @@ are.
 from __future__ import annotations
 
 import math
+from collections import Counter
 
 from ..geometry import Kernel
 from ..geometry.primitives import core_distance
@@ -193,8 +194,8 @@ def _route(snapshot, pad_clearance, log, watch, order, moves=None, narrow=False)
         if fits < width:
             conns[c] = (net, fits, clearance, src, dst)
             notes.setdefault(opens[c], []).append("%s: sought at %.2f mm (no wider wire leaves its copper)" % (c, fits))
-    widest = {c: conns[c][1] for c in opens}        # (as wide as each connection starts: what it gets back if it fits)
-    wide = any(x > R.min_track_width for x in widest.values())
+    widest = {c: conns[c][1] for c in conns}        # (as wide as each connection starts: what it gets back if it fits)
+    wide = any(widest[c] > R.min_track_width for c in opens)
     if narrow:
         for c in opens:
             conns[c] = (conns[c][0], min(conns[c][1], R.min_track_width)) + conns[c][2:]
@@ -306,7 +307,7 @@ def _route(snapshot, pad_clearance, log, watch, order, moves=None, narrow=False)
     # stays legal: it was narrowed to find a way, or to let another in, and the room it lacked may be there now
     if w.legal(board.SURPLUS):
         back = 0
-        for c in sorted((c for c in opens if c in w.wires and conns[c][1] < widest[c]), key=w.rank):
+        for c in sorted((c for c in widest if c in w.wires and conns[c][1] < widest[c]), key=w.rank):
             back += any(w.widen(c, width, board.SURPLUS) for width in width_ladder(widest[c], conns[c][1]))
         if log and back:
             log("%d connections made wider again where they lie" % back)
@@ -317,23 +318,32 @@ def _route(snapshot, pad_clearance, log, watch, order, moves=None, narrow=False)
     added_vias = []
     for c, at in sorted(w.vias.items()):
         added_vias += [dict(drill[c].via, at=[p[0], p[1]]) for p in at]
-    closed, left, missing = {}, {}, set(w.missing())
+    missing = set(w.missing())
     for c, net in opens.items():
         if c in w.wires:
-            closed[net] = closed.get(net, 0) + 1
             below = " (below its class's %.2f mm)" % R.track_width(net) if conns[c][1] < R.track_width(net) else ""
             notes.setdefault(net, []).append("%s: in at %.2f mm%s, %s" % (c, conns[c][1], below, ", ".join(
                 ["%s" % names[li] for li, _ in w.wires[c]] + ["via (%.2f, %.2f)" % p for p in w.vias.get(c, [])])))
         elif c in missing:
             notes.setdefault(net, []).append("%s: no way found" % c)
-            left.setdefault(net, []).append(c)
         else:
-            closed[net] = closed.get(net, 0) + 1
             notes.setdefault(net, []).append("%s: not needed, its net hangs together without it" % c)
-    for c in w.out():
-        if c not in opens:
+    laid = [c for c in conns if c not in opens]
+    for c in laid:
+        if c not in w.wires:
             notes.setdefault(conns[c][0], []).append("%s: the router's wire is out, and the net %s" % (
                 c, "open there" if c in missing else "hangs together without it"))
+        elif c in widest and conns[c][1] < widest[c]:
+            notes.setdefault(conns[c][0], []).append("%s: the router's wire is %.2f mm wide, and was %.2f mm" % (c, conns[c][1], widest[c]))
+    # what is open is open whoever laid it: a net's connections stand in for each other, and one that was open may be in
+    # where a wire of the router's was, and that one out
+    left = {}
+    for c in [*opens, *laid]:
+        if c in missing:
+            left.setdefault(opens.get(c, conns[c][0]), []).append(c)
+    closed = Counter(opens.values())
+    closed.subtract({net: len(cs) for net, cs in left.items()})
+    closed = {net: n for net, n in closed.items() if n > 0}
     was = [t for t in snapshot["tracks"] if not t["locked"]]
     added = tracks[len(snapshot["tracks"]) - len(was):]
     thin = sum(math.dist(t["start"], t["end"]) for t in added if t["width"] < R.track_width(t["net"]))

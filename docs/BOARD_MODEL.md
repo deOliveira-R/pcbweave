@@ -123,7 +123,9 @@ made-up boards, and on the benchmark.
    After a trial is rolled back, everything a decision can read is equal to what it
    was, bit for bit: meshes, obstacles, wires, prices, vias, the count of rips. (Only memories of work done may differ.
    Taking a via out with `uproot` is a move and not an undoing: the wires are the lines they were, the numbers of the
-   points are not.)
+   points are not.) One thing stays on purpose: a try of the one move that the drawing refuses leaves the gaps where it fell
+   short, now known to be full (`core/src/moves.rs`). They are true of the copper that stands, and the board that stands has
+   room at each of them by its own count, so it stays legal.
 
 All but law 3 have tests on made-up boards (`tests/topo/test_laws.py`). Where a law fails on a real board, the failure is
 written here with its cause before the core is built on it. 

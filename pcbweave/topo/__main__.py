@@ -10,8 +10,8 @@ connections left open per net, "notes": what the router says of a net}. Progress
 one value for every part; a part that has both keeps the larger.
 --order shuffles the order the connections are taken in (it means nothing: the spread over seeds is the chance
 in a result). --improve finishes the board by the one move (`topo.route`) for so many seconds of processor time.
-Where that stops is a matter of the machine; the same --order with --tries, the number in the last line that
-begins with "move", makes the same board again on any machine. --trace and --ledger write what the board is at
+Where that stops is a matter of the machine; the same --order with --tries and the number it says it made ("N tries
+made") makes the same board again on any machine. --trace and --ledger write what the board is at
 each step of the run, to diagnose it (`topo.watch`), and --frames the board itself at each step,
 to be played in ParaView (`topo.frames`)."""
 import argparse
