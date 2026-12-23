@@ -436,15 +436,25 @@ on the 13 boards compared.
 
 - **Where the gain comes from.** One order of the passes costs 18168 in the sum. All the orders the time allows (2 to 843)
   bring the passes 2.8%, the move from the first of them 5.6%. Track 15823 to 15629 mm, vias 357 to 295. After half the
-  time the move is 2.6% ahead.
-- **Where it gains least** the passes have time for 150 to 300 orders of a board without much in each other's way, and the
-  best of so many is hard to better. On NiMH the passes end at 765 to 766 in every order, and the move's runs stop between 766
-  and 773.
+  time the move is 2.6% ahead on the 118 boards that are whole by then (f-91w is not in two orders: in one its first fill
+  alone takes 181 s).
+- **Against one run of the passes**, which takes 0.3 to 187 s (3.3 in the middle): after the same time the move's boards are
+  1.1% cheaper in the sum, after twice the time 3.5%. It draws level after 0.86 of that time in the middle case; in 41 of
+  the 120 runs it needs longer than the passes, 2.3 times as long at most.
+- **Where it gains least.** On NiMH the passes end at 765 to 766 in every order, and the move's runs stop between 766 and 773:
+  at boards that are one to five nets away from the better one (worked out exactly, see "What ends a run"). Why it gains
+  under 1% on usb_hub was not looked into. How many orders the passes had time for does not explain it: they had 700 on
+  DiffIR, 400 on ottawa-badges and 190 on fancyboard, where the move gains 1.9, 2.2 and 4.1%.
 - **On the hard board the time is short.** `kitspace_f-91w`, order 2: 951 by the passes, 1034 by the move. It was whole after
-  264 of the 300 s; a machine that makes 1.7 times the tries in the time ends the same run at 800.
+  264 of the 300 s; a machine that makes 1.7 times the tries in the time ends the same run at 800 (and the passes at 951
+  again).
 - **KiCad** finds nothing on the 120 boards of a kind that the designer's board and the passes' do not have. On f-91w it
   counts the board's own small vias (55 on the designer's board): 11 beyond those in the sum of six orders, 7 with the passes.
-- **13 other boards, two orders each**: 3.1% less in the sum, each board cheaper (0.4 to 11%), all whole.
+- **13 other boards, two orders each**: 3.1% less in the sum, each board cheaper (0.4 to 11%), and all that was asked for is
+  connected. On twelve of them the nets with a copper pour were left out of the job. What KiCad finds open there is all
+  theirs: 324 places with the passes, 291 with the move, and on one board (IoT12) more with the move, 8 against 3, because
+  its wires shut a pad of the pour in. Neither knows of pours. Other errors beyond the designer's come with both: a logo
+  drawn in copper (item 18), and one board's own rule file, which the router does not read.
 - **The first two versions did not pass.** Both left a connection of f-91w open in an order the passes close; what came of
   that is below. And the first could lock itself: a gap that a refused try had taught it could be too full on the board that
   stands, and then no board was legal any more. Two of its 146 runs ended 11 and 21% above what they reach without that.
@@ -479,17 +489,27 @@ nothing gives way did not always close it (of seven such orders three were not w
 - **The prices wear out before the room does.** To be crossed, a wire asks 4 mm times the square of how often it was pushed,
   and a way that costs over `COST_MAX` (10000) is no way: 50 pushes of one wire reach it. In two fills 153 of 155 failed
   placements failed in the search for that reason. With the pushes forgotten the same search finds a way over 1 to 8 wires.
-- **No ceiling is no cure.** Without it six of seven such orders are whole at once, in 15 to 55 s (50 to 88 s with it, and
+- **No ceiling is no cure.** Without it six of seven such orders are whole at once, in 15 to 55 s (54 to 88 s with it, and
   something open). The seventh does not come to rest: 30 rounds, and 11 open where the ceiling leaves 1. Two wires that can
   only cross never end.
 - **With the prices at their start again** the negotiation, from the board that stands, makes six of the seven whole in 0.3
   to 43 s. So it is one of the move's tries. There a connection may join any piece of its net: the last one of TK44, which
   had no way between its own two ends, goes in at once. All 12 starts known to leave something open (nine of f-91w, two of
-  ISM01, one of TK44) are then whole within 300 s, ten of them 34 s after the fill or sooner, and the seven that could be
-  compared with the version before end 1% cheaper on the average.
+  ISM01, one of TK44) are then whole within 300 s, ten of them 34 s after the fill or sooner. Those that the version before
+  closed as well end about as dear or cheaper: 0.1% above it to 4.6% below in seven runs, 0.2% below to 0.3% above in the
+  three of the benchmark.
 - **It is a chain that is missing.** The smallest case: n wires straight through the first n of n + 1 slots for one wire
-  each, and one more that can only take the first, so all have to move on by one. Tries in which nothing gives way do not find that
-  for six wires in 600 tries. One negotiation does for 13, and three for 14.
+  each, and one more that can only take the first, so all have to move on by one. Tries in which nothing gives way do not
+  find that for six wires in 600 tries. One negotiation does for 13, and three for 14.
+- **Where something can never go in, the negotiations are for nothing**, and a run does not know that it is so. One of them
+  can take longer than the first fill did. So after each, kept or not, the other tries get as much work. Against the same
+  runs without negotiations that costs 0.4% on six real boards with one pad walled in (four orders, 100 s, as many open in
+  all 24), and 0.8% on 80 small boards without room for everything (30 s; 355 open in the sum, 359 without; at 10 s 1.3%).
+  Two other balances were tried, at 10 s. Where the other tries get their work only after a negotiation that came to nothing,
+  the small boards end 2.5% dearer, six of 66 by 8 to 36%: one that makes the board a little cheaper and closes nothing is a
+  gain, and the next followed at once. Where they also get as much as the first fill took, before the first negotiation, the
+  small boards end 0.4% dearer, but of the 12 starts above one stays open and four end 4 to 6% dearer: the negotiation right
+  after the fill is the one that closes most.
 - **It is not the width.** Ten such starts filled again from the least width are all whole, and end 8% dearer: a board filled
   narrow lies in narrow ways, and the move does not lead it out. Narrowing what a try takes out finds a way more often (6
   times in 1635 tries, 5 in 3841 without: few to tell by) and ended ISM01 2 to 3% dearer; narrowing every wire is no better.
@@ -549,8 +569,9 @@ Measured on six to twenty boards, 300 processor seconds a run; each idea was wri
 11. **Routed layers still refused as a base**: 11 of the 171 above (short pieces, or 2 to 5 places too full). The
     one looked at breaks no rule of the kernel, and the sketch's own drawing of a
     0.5 mm wire comes out up to 0.08 mm short. `route` stops on such a layer and `complete` leaves it alone.
-    Looked at again on finished boards: of 292 (two arms, 146 runs of the benchmark), 14 are refused, as many of the
-    passes' as of the move's, for one to nine places 0.004 to 0.11 mm too full, or for short pieces.
+    Looked at again on finished boards: of 292 (the passes' and those of the move's first version, on the 146 lines of its
+    benchmark) 14 are refused, as many of the one as of the other, for one to nine places 0.004 to 0.11 mm too full, or for
+    short pieces.
     In those that were looked at one by one the count pins the end of a wire, in one of two ways. (a) To one side of its
     copper: a wire that in the sketch first winds round its own pad is counted there, and other wires are drawn round it,
     though its end could slide and as drawn it does not run there. (b) Before a whole wall: a track that leaves a pad takes

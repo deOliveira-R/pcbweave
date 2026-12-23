@@ -58,7 +58,7 @@ pub struct Weave {
     pub nets: Vec<Net>, pub in_net: Vec<Option<usize>>,
     /// ways are measured by their lines pulled tight (`length.rs`): in the one move
     pub tight: bool,
-    /// the work of negotiations that came to nothing which the other tries have not matched yet (`moves.rs`)
+    /// how much of the last negotiation's work the other tries have not matched yet (`moves.rs`)
     pub owed: u64,
     kept: Option<Board>, memo: Vec<Memo>, drawings: Vec<VecDeque<(u64, Drawing)>>, pub log: Box<dyn Fn(&Weave, &str)>,
     /// work done, for tests that count it: searches, states taken from their heaps, boards copied (`work()` adds the drawing's)

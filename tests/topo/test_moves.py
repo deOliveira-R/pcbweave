@@ -26,6 +26,7 @@ from tests.topo.test_core import EASY, ENDS_NARROW, IN_THE_WAY, MANY_ROUNDS, NO_
 pytestmark = pytest.mark.skipif(not core.there(), reason="the compiled core is not built (cargo build --release in core/)")
 
 TRIES = 60          # (enough for gains on every board here; a try of theirs takes some ms)
+CHEAPER_NOT_WHOLE = (9, 14, 2, 1.0, 6.0, 11.0)      # a board of `crowded` on which a negotiation is kept and something stays open
 OPEN_COST, THIN_COST = 1000.0, 1.0      # (as core/src/moves.rs)
 BACK = "B.Cu"
 
@@ -154,22 +155,33 @@ def test_a_board_with_copper_on_it_keeps_what_is_locked_and_moves_the_rest():
     assert right(again, b)
 
 
-def corridor():
-    """The plane's pad reaches its via by a wire of the router's, through a corridor of W's copper with one way out. In a
-    niche of it lies a pad of A: it gets out only across that wire, and no via fits. One of the two stays open."""
-    around = [(9.6, 10.4), (6.6, 10.4), (6.6, 10.6), (5.4, 10.6), (5.4, 9.4), (6.6, 9.4), (6.6, 9.6), (9.4, 9.6), (9.4, 8.6),
-              (10.6, 8.6), (10.6, 9.6), (13.4, 9.6)]
-    walls = [track("W", FRONT, p, q) for p, q in [*pairwise(around), ((10.4, 10.4), (13.4, 10.4))]]
-    theirs = [track("GND", FRONT, (6, 10), (14, 10), locked=False), track("A", FRONT, (10, 14), (16, 14), locked=False)]
-    b = board(walls + theirs, {"A": 1}, G=(6, 10, "GND"), A1=(10, 14, "A"), A2=(10, 9.2, "A"), A3=(16, 14, "A"))
+def corridor(way_out, niche, tracks, unrouted, **pads):
+    """The plane's pad reaches its via by a wire of the router's, through a corridor of W's copper. That has one way out in its
+    middle, `way_out` mm to each side, and opposite to it a niche, `niche` mm to each side: a pad in there gets out only across
+    the plane's wire, and no via fits."""
+    around = [(10 - way_out, 10.4), (6.6, 10.4), (6.6, 10.6), (5.4, 10.6), (5.4, 9.4), (6.6, 9.4), (6.6, 9.6), (10 - niche, 9.6),
+              (10 - niche, 8.6), (10 + niche, 8.6), (10 + niche, 9.6), (13.4, 9.6)]
+    walls = [track("W", FRONT, p, q) for p, q in [*pairwise(around), ((10 + way_out, 10.4), (13.4, 10.4))]]
+    b = board([*walls, track("GND", FRONT, (6, 10), (14, 10), locked=False), *tracks], unrouted, G=(6, 10, "GND"), **pads)
     return dict(b, vias=[via("GND", (14, 10))])
+
+
+def one_in_the_niche():
+    """A pad of A. The way out is for one wire, so A's connection or the plane's stays open."""
+    return corridor(0.4, 0.6, [track("A", FRONT, (10, 14), (16, 14), locked=False)], {"A": 1}, A1=(10, 14, "A"), A2=(10, 9.2, "A"), A3=(16, 14, "A"))
+
+
+def two_in_the_niche():
+    """A pad of A and one of B. The way out is for two wires: those two, or one of them and the plane's."""
+    no_vias = [track("V%d" % j, BACK, (7.0 + 0.8 * j, 1), (7.0 + 0.8 * j, 19)) for j in range(8)]
+    return corridor(0.5, 1.1, no_vias, {"A": 1, "B": 1}, A1=(9, 14, "A"), A2=(9.55, 9.2, "A"), B1=(11, 14, "B"), B2=(10.45, 9.2, "B"))
 
 
 @pytest.mark.parametrize("order, said", [(1, "the router's wire is out, and the net open there"),
                                          (2, "the router's wire is out, and the net open there"), (5, "no way found")])
 def test_a_wire_that_may_not_move_is_not_pushed_out_and_what_is_open_is_said_whoever_laid_it(order, said):
     # the move has no net to put the plane's wire back for. With it out and A in, the board costs less: the wire is long
-    b = corridor()
+    b = one_in_the_niche()
     done = route(b, order=order, tries=TRIES)
     assert sum(math.dist(t["start"], t["end"]) for t in done["tracks"] if t["net"] == "GND") > 7.5
     # (either of A's two connections may be the one that is in, between A1 and A3, and the net lacks the other)
@@ -177,8 +189,14 @@ def test_a_wire_that_may_not_move_is_not_pushed_out_and_what_is_open_is_said_who
     assert any(said in n for n in done["notes"]["A"])
 
 
+def test_a_wire_that_may_not_move_is_not_traded_for_two_that_are_wanted():
+    b = two_in_the_niche()                      # (in this order the first fill leaves the plane's wire in, and A and B open)
+    done = route(b, order=2, tries=TRIES)
+    assert "GND" not in done["open"] and {"A", "B"} & done["open"].keys() and right(done, b)
+
+
 def test_a_wire_of_the_routers_that_the_negotiation_leaves_out_is_said_to_be_open():
-    done = route(corridor(), order=4)
+    done = route(one_in_the_niche(), order=4)
     assert done["open"].keys() == {"GND"} and done["closed"]["A"] == 1
 
 
@@ -201,9 +219,10 @@ def test_what_is_wanted_goes_in_where_everything_has_to_move_on_by_one(monkeypat
     assert one(w, 0)["wanted"] == 0 and w.legal(SURPLUS)
 
 
-def test_after_a_negotiation_that_came_to_nothing_the_other_tries_get_as_much_work(monkeypatch):
-    w, _ = filled(crowded(*NO_ROOM), NO_ROOM[0], monkeypatch)
-    said, looked, owed, negotiations = [], w._call("state")["work"][1], 0, 0
+@pytest.mark.parametrize("spec", [NO_ROOM, CHEAPER_NOT_WHOLE])
+def test_after_a_negotiation_the_other_tries_get_as_much_work_whether_it_was_kept_or_not(spec, monkeypatch):
+    w, _ = filled(crowded(*spec), spec[0], monkeypatch)
+    said, looked, owed, negotiations, kept = [], w._call("state")["work"][1], 0, 0, 0
     w.log = said.append
     for n in range(TRIES):
         said.clear()
@@ -213,9 +232,10 @@ def test_after_a_negotiation_that_came_to_nothing_the_other_tries_get_as_much_wo
         work, looked = now - looked, now
         negotiated = any(m.startswith("round 0") for m in said)
         assert negotiated == (owed == 0)
-        owed = (0 if got["kept"] else work) if negotiated else max(0, owed - work)
+        owed = work if negotiated else max(0, owed - work)
         negotiations += negotiated
-    assert 1 < negotiations < TRIES / 2
+        kept += negotiated and got["kept"]
+    assert 1 < negotiations < TRIES / 2 and bool(kept) == (spec is CHEAPER_NOT_WHOLE)
 
 
 def test_a_board_on_which_nothing_may_move_takes_no_tries(monkeypatch):
