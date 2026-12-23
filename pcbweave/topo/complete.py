@@ -45,7 +45,7 @@ import collections
 
 from ..geometry import Kernel
 from . import board, remesh, replay, via
-from .check import shortfalls
+from .check import SLACK, shortfalls
 from .draw import draw
 from .follow import follow
 from .sketch import Sketch, route_all, settle, slip
@@ -109,7 +109,7 @@ def lay(kernel, layer, problems, ways, offers=None):
     if not_laid:                                # (a track that crosses another of its net: the search lays it)
         not_laid = sorted(route_all(sk, base)[0])
     lines, _ = draw(sk)
-    state = (len(not_laid), len(sk.overfull()), len(shortfalls(sk, lines, board.SURPLUS)))
+    state = (len(not_laid), len(sk.overfull()), len(shortfalls(sk, lines, SLACK)))
     wrong = None if state == (0, 0, 0) else "not legal to the sketch (not laid %d, overfull %d, short pieces %d)" % state
     return L, conns, sk, base, wrong
 
@@ -123,9 +123,9 @@ def _offer(sk, base, c, offer, widths, layer, log):
         kept = sk.keep()
         mine = (offer[0], width) + tuple(offer[2:])
         # if its cheapest way moves no other wire, that way alone; else the negotiation with all of them
-        quiet = slip(sk, c, mine, board.SURPLUS)
+        quiet = slip(sk, c, mine, SLACK)
         if not quiet:
-            failed, over, _, bad = settle(sk, dict(base, **{c: mine}), slack=board.SURPLUS, log=log)
+            failed, over, _, bad = settle(sk, dict(base, **{c: mine}), slack=SLACK, log=log)
         if quiet or not (failed or over or bad):
             base[c] = mine
             notes.append("%s: a way at %.2f mm%s" % (layer, width, "" if quiet else ", other wires moved"))
@@ -156,7 +156,7 @@ def _redraw(snapshot, fixed, pad_clearance, layer, sk, groups, fresh, moved, rul
                 continue
             for wid in was:
                 sk.widen(wid, max(was[wid], wider[wid]))
-            if sk.overfull() or shortfalls(sk, draw(sk)[0], board.SURPLUS):
+            if sk.overfull() or shortfalls(sk, draw(sk)[0], SLACK):
                 for wid in was:
                     sk.widen(wid, was[wid])
             else:
@@ -169,7 +169,7 @@ def _close(snapshot, offers, left, pad_clearance, log):
     """Steps 1 to 4 for the connections `offers` ({layer: {name: connection}} over `split`'s fixed copper), at
     most left[net] of each net: (the board's tracks afterwards, {net: closed}, {net: notes}, {layer: report})."""
     fixed, problems, ways, clusters = replay.split(snapshot, pad_clearance)
-    kernel = Kernel(fixed, copper="all", pad_clearance=pad_clearance)
+    kernel = board.kernel(fixed, pad_clearance)
     rules = kernel.rules
     closed, notes, layers = collections.Counter(), collections.defaultdict(list), {}
     replaced = {}                               # layer -> (router's tracks kept, tracks in place of the others)
@@ -228,7 +228,7 @@ def _through(snapshot, net, pad_clearance, barred, log):
     when no way through a new via is found (sites empty) or the vias were not taken (their sites, to bar); the
     board is then as it was."""
     fixed, problems, ways, clusters = replay.split(snapshot, pad_clearance)
-    kernel = Kernel(fixed, copper="all", pad_clearance=pad_clearance)
+    kernel = board.kernel(fixed, pad_clearance)
     rules = kernel.rules
     bench = {}                                  # layer -> (Layer, sketch, the router's connections)
     for name in problems:
@@ -261,7 +261,7 @@ def _through(snapshot, net, pad_clearance, barred, log):
         index = {ob.key: k for k, ob in enumerate(L.obstacles)}
         ends = [[planted[name][x]] if isinstance(x, int) else [index[k] for k in x] for x in (src, dst)]
         c = "%s/%s/via/%d" % (net, name, i)
-        width, notes = _offer(sk, base, c, (net, widths[0], rules.clearance(net) + board.SURPLUS, ends[0], ends[1]),
+        width, notes = _offer(sk, base, c, (net, widths[0], rules.clearance(net), ends[0], ends[1]),
                               widths, name, log)
         said += notes
         if width is None:
@@ -270,8 +270,8 @@ def _through(snapshot, net, pad_clearance, barred, log):
     replaced, reports = {}, {}
     fixed = dict(fixed, vias=fixed["vias"] + vias)
     for name, (L, sk, base) in bench.items():
-        if not fresh[name] and (sk.overfull() or shortfalls(sk, draw(sk)[0], board.SURPLUS)):
-            failed, over, _, bad = settle(sk, base, slack=board.SURPLUS, log=log)      # the via alone made it too full
+        if not fresh[name] and (sk.overfull() or shortfalls(sk, draw(sk)[0], SLACK)):
+            failed, over, _, bad = settle(sk, base, slack=SLACK, log=log)      # the via alone made it too full
             if failed or over or bad:
                 return None, None, ["vias at %s: not taken (%s; %s: no room round the via)"
                                     % (where, "; ".join(said), name)], {}, at

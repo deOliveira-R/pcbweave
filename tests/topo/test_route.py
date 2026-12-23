@@ -8,11 +8,11 @@ from pcbweave.geometry import Kernel
 from pcbweave.geometry.items import Rules
 from pcbweave.schemas.technology import TREE_CHAIN, TREE_FREE, TREE_STAR
 from pcbweave.topo import core, weave
-from pcbweave.topo.board import SURPLUS
+from pcbweave.topo.check import SLACK
 from pcbweave.topo.replay import unjoined
 from pcbweave.topo.route import _shape, route
-from tests.geometry.conftest import TECH, make_board, make_pad, make_part, track
-from tests.topo.test_complete import FRONT, board, part, walled
+from tests.geometry.conftest import TECH, make_board, make_part, track
+from tests.topo.test_complete import FRONT, board, fine_pitch, part, walled
 
 
 @pytest.fixture(params=["python", "core"], autouse=True)
@@ -120,15 +120,21 @@ def test_a_wire_of_the_routers_that_was_narrowed_gets_its_width_back_where_it_fi
     assert legal(done, b) and unjoined(after(done, b)) == {}
 
 
+def test_a_gap_with_the_clearance_on_both_sides_and_nothing_to_spare_takes_a_wire(weaving):
+    b = board([], {"H": 1}, H1=(16, 10, "H"))
+    b["parts"]["U"] = make_part("F", 4.0, 10.0, 0.0, fine_pitch("H"))
+    b["nets"]["H"]["pads"].append(["U", 1])
+    done = route(b)
+    assert done["open"] == {} and unjoined(after(done, b)) == {} and legal(done, b)
+
+
 def test_what_no_way_is_legal_for_comes_out_the_new_ones_first_and_costs_no_other_its_place(weaving, monkeypatch):
-    # E and H each have the middle one of three pins so close together that a wire of the least width has the clearance on
-    # both sides and nothing to spare: there is room for it by the count, and none as drawn. A and B have all the room there
+    # E and H each have the middle one of three pins so close together that a wire of the least width has a hair less than
+    # the clearance on both sides: there is room for it by the count, and none as drawn. A and B have all the room there
     # is. E is in when the filling begins, the others are out: H comes out, then, with no new one at fault, E
-    least, clearance = TECH["rules"]["min_track_width"], TECH["classes"]["Default"]["clearance"]
     b = board([], {n: 1 for n in "ABEH"}, A1=(4, 4, "A"), A2=(16, 4, "A"), B1=(4, 16, "B"), B2=(16, 16, "B"), E1=(16, 8, "E"), H1=(16, 12, "H"))
     for net, y in (("E", 8.0), ("H", 12.0)):
-        pins = [make_pad(str(k), n, "rect", (least, 1.0), at=((least + clearance) * (k - 1), 0.0)) for k, n in enumerate((net + "left", net, net + "right"))]
-        b["parts"]["U" + net] = make_part("F", 4.0, y, 0.0, pins)
+        b["parts"]["U" + net] = make_part("F", 4.0, y, 0.0, fine_pitch(net, -4 * SLACK))
         b["nets"][net]["pads"].append(["U" + net, 1])
     got = []
     with monkeypatch.context() as m:
@@ -136,11 +142,11 @@ def test_what_no_way_is_legal_for_comes_out_the_new_ones_first_and_costs_no_othe
         route(b, tries=0)
     w = got[0]
     for c in w.out():
-        w.set_width(c, least)
+        w.set_width(c, TECH["rules"]["min_track_width"])
     w.place("E/open/1")
     assert sorted(w.out()) == ["A/open/1", "B/open/1", "H/open/1"] and w.rank("E/open/1") < w.rank("H/open/1")
-    assert w.fill(SURPLUS) == ["H/open/1", "E/open/1"]
-    assert sorted(w.out()) == ["E/open/1", "H/open/1"] and w.legal(SURPLUS)
+    assert w.fill(SLACK) == ["H/open/1", "E/open/1"]
+    assert sorted(w.out()) == ["E/open/1", "H/open/1"] and w.legal(SLACK)
 
 
 def test_a_connection_taken_out_that_stays_out_is_said_open_in_the_end(weaving, monkeypatch):

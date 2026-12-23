@@ -23,11 +23,25 @@ from .primitives import arc_points
 # mm: a track arc is cut into chords that stay this close to the true arc (chosen: 1 µm, the order of KiCad's own
 # 1 nm unit times the rounding of a flattened arc; far below any clearance)
 ARC_MAX_ERROR = 1e-3
+# mm: how far the pieces that KiCad gives for a round outline (a pad of a free shape, the board's edge) may lie inside the
+# true one: its maximum error, 5 µm unless a board changes it (a snapshot does not say). Temporary: a snapshot with arcs as
+# arcs would need none of it, and until then the straight sides are kept so much further off too
+OUTLINE_ERROR = 5e-3
 # mm: a rounded-rectangle pad's straight edge ends at an outline vertex lying on the pad's side; that vertex is found
 # within this distance of the side (chosen: 5 times the 2 nm rounding of a turned outline, schemas.FRAME_TOL)
 OUTLINE_SIDE_TOL = 1e-5
+# mm: KiCad's unit. Copper is written in whole units, so each end of a track moves by up to half a unit each way
+UNIT = 1e-6
+# mm: how much nearer than a rule asks KiCad's own check lets copper stand (its DRC epsilon; asked of KiCad 10 with a
+# made-up board, rule by rule: clearance, hole clearance, hole to hole, the edge, a via at a keep-out)
+DRC_EPSILON = 5e-4
+# mm: what is asked on top where KiCad lets nothing pass (copper at another net's solder-mask opening, a track at a
+# keep-out: no air is an error or not by its rounding, one unit never is). So every rule here asks for a distance that
+# copper may fall short of by DRC_EPSILON
+STRICT = DRC_EPSILON + UNIT
 # Rule sets (see Rules): "drc" is exactly what KiCad's DRC checks; "plan" adds what our own steps promise on top
 RULE_SETS = ("drc", "plan")
+EXACT_SHAPES = ("circle", "oval", "roundrect", "rect")   # pad shapes known from their size; of any other, the outline
 COPPER_SETS = ("all", "locked")     # which tracks and vias are obstacles: every one, or only locked (fixed) copper
 # copper item kinds
 PAD, TRACK, VIA = "pad", "track", "via"
@@ -53,9 +67,11 @@ class Rules:
 
     pad_clearance: {part reference: clearance} for a part whose pads need more room from tracks than the class gives
     (board.toml [[rules.pad_clearance]]; on the boards so far it is implemented by a .kicad_dru rule between that
-    part's pads and tracks of other nets, so it applies to tracks only, as KiCad applies it)."""
+    part's pads and tracks of other nets, so it applies to tracks only, as KiCad applies it).
 
-    def __init__(self, tech, nets, rule_set="drc", pad_clearance=None):
+    outer: `Board`'s."""
+
+    def __init__(self, tech, nets, rule_set="drc", pad_clearance=None, outer=False):
         if rule_set not in RULE_SETS:
             raise ValueError("rule_set must be one of %s" % (RULE_SETS,))
         self.tech, self.rule_set = tech, rule_set
@@ -66,7 +82,8 @@ class Rules:
         self.min_track_width = r["min_track_width"]
         self.hole_clearance = r["min_hole_clearance"]
         self.hole_to_hole = r["min_hole_to_hole"]
-        self.edge = max(r["copper_edge_clearance"], r["router_edge_keepout"]) if self.plan else r["copper_edge_clearance"]
+        self.edge = (max(r["copper_edge_clearance"], r["router_edge_keepout"]) if self.plan else r["copper_edge_clearance"]) \
+            + (OUTLINE_ERROR if outer else 0.0)
         self.classes = tech["classes"]
         if DEFAULT_CLASS not in self.classes:
             raise ValueError("technology %s has no %r net class" % (tech.get("name"), DEFAULT_CLASS))
@@ -116,18 +133,20 @@ class Item:
     """One obstacle: `kind` (pad, track, via, hole, keepout, edge, paste), `key` (its identity: ("pad", (ref, i)),
     ("track", k), ("via", k), ...), `net`, `layers` (frozenset), the core (`core_kind`: point, segment, polygon) and
     its `radius`, `clearance` (its net class's), `track_clearance` (against tracks: raised by pad_clearance),
-    `opening` ({layer: how far a pad's solder-mask opening reaches beyond its copper}: other nets' copper stays out),
-    `bbox` (core box grown by the radius) and `info` (pad kind for pads, forbids for keep-outs, else None)."""
+    `opening` ({layer: how far a pad's solder-mask opening reaches beyond its copper, and what is asked on top
+    (STRICT, or the plan's slack)}: other nets' copper stays out),
+    `bbox` (core box grown by the radius), `info` (pad kind for pads, forbids for keep-outs, else None) and `traced`
+    (a pad of a free shape: its core is the outline KiCad gives, which lies up to KiCad's maximum error inside it)."""
     __slots__ = ("kind", "key", "net", "layers", "core_kind", "core", "radius", "clearance", "track_clearance", "bbox",
-                 "info", "opening")
+                 "info", "opening", "traced")
 
     def __init__(self, kind, key, net, layers, core_kind, core, radius, clearance=0.0, track_clearance=None, info=None,
-                 opening=None):
+                 opening=None, traced=False):
         self.kind, self.key, self.net, self.layers = kind, key, net, frozenset(layers)
         self.core_kind, self.core, self.radius = core_kind, core, radius
         self.clearance = clearance
         self.track_clearance = clearance if track_clearance is None else track_clearance
-        self.info = info
+        self.info, self.traced = info, traced
         self.opening = opening or NO_OPENING
         pts = [core] if core_kind == "point" else list(core)
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
@@ -212,14 +231,17 @@ def track_pieces(track):
 
 class Board:
     """Every obstacle of a snapshot, as Items, and the rules. copper: "all" (every track and via, e.g. a routed board
-    judged as it stands) or "locked" (only locked copper: what a step treats as fixed, CONTRACTS section 3)."""
+    judged as it stands) or "locked" (only locked copper: what a step treats as fixed, CONTRACTS section 3).
+    outer: what is known only as straight pieces, which may lie inside the true shape, is taken so much larger: a pad of a
+    free shape and the board's edge (OUTLINE_ERROR), an arc of a track (ARC_MAX_ERROR). For what plans new copper, which
+    then keeps the rule from the true shape; copper that is there is judged without."""
 
-    def __init__(self, snapshot, technology=None, copper="all", rule_set="drc", pad_clearance=None):
+    def __init__(self, snapshot, technology=None, copper="all", rule_set="drc", pad_clearance=None, outer=False):
         if copper not in COPPER_SETS:
             raise ValueError("copper must be one of %s" % (COPPER_SETS,))
         self.snapshot = snapshot
         self.tech = technology or T.resolve(snapshot["technology"])
-        self.rules = Rules(self.tech, snapshot["nets"], rule_set, pad_clearance)
+        self.rules = Rules(self.tech, snapshot["nets"], rule_set, pad_clearance, outer)
         self.layers = S.layer_names(snapshot)
         self.layer_role = {l["name"]: l["role"] for l in snapshot["layers"]}
         all_layers = frozenset(self.layers)
@@ -232,11 +254,12 @@ class Board:
                 key = (PAD, (ref, i))
                 if pad["layers"]:
                     kind, core, r = pad_core(part, pad)
+                    traced = pad["shape"] not in EXACT_SHAPES
                     cl = R.clearance(pad["net"])
-                    opening = {l: o + R.slack for l, o in pad.get("mask_opening", {}).items() if o > 0.0}
+                    opening = {l: o + max(STRICT, R.slack) for l, o in pad.get("mask_opening", {}).items() if o > 0.0}
                     R.widen(max(opening.values(), default=0.0))
-                    it = Item(PAD, key, pad["net"], pad["layers"], kind, core, r, cl, max(cl, extra), info=pad["kind"],
-                              opening=opening)
+                    it = Item(PAD, key, pad["net"], pad["layers"], kind, core, r + OUTLINE_ERROR * (outer and traced), cl, max(cl, extra),
+                              info=pad["kind"], opening=opening, traced=traced)
                     self.copper.append(it)
                     self.pad_items[(ref, i)] = it
                 if pad["drill"]:
@@ -249,10 +272,9 @@ class Board:
         for k, t in enumerate(snapshot["tracks"]):
             if copper == "locked" and not t["locked"]:
                 continue
-            cl = R.clearance(t["net"])
+            cl, r = R.clearance(t["net"]), t["width"] / 2.0 + ARC_MAX_ERROR * (outer and "mid" in t)
             for a, b in track_pieces(t):
-                self.copper.append(Item(TRACK, (TRACK, k), t["net"], [t["layer"]], "segment", (a, b), t["width"] / 2.0,
-                                        cl))
+                self.copper.append(Item(TRACK, (TRACK, k), t["net"], [t["layer"]], "segment", (a, b), r, cl))
         for k, v in enumerate(snapshot["vias"]):
             if copper == "locked" and not v["locked"]:
                 continue

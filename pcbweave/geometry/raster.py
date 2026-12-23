@@ -29,6 +29,7 @@ import math
 
 import numpy as np
 
+from .items import STRICT
 from .kernel import GEOM_EPS
 from .primitives import points_core, points_in_polygon
 
@@ -144,7 +145,7 @@ def margin_field(kernel, layer, grid, net=None, width=None, clearance=None, beyo
             _lower(field, grid, h, half + R.hole_clearance, beyond)
     for z in b.keepouts:
         if "tracks" in z.info and layer in z.layers:
-            _lower(field, grid, z, half, beyond)
+            _lower(field, grid, z, half + STRICT, beyond)
     for e in b.edges:
         _lower(field, grid, e, half + R.edge, beyond)
     return field

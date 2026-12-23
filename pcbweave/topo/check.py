@@ -4,18 +4,22 @@
 
 A piece keeps half its width and a clearance from an obstacle of another net (the larger of the two clearances;
 an obstacle that is no copper: its own), and from a piece of another net. An obstacle is its true shape (its core
-grown by a radius), not the polygon the mesh was cut from, which stands a little outside it. `slack`: how far short a piece may fall
-(a caller that added a surplus to every clearance passes that surplus, and so tests the true rules). The point
-returned is the middle of the piece. This is the sketch's own test of a drawing; the board's rules proper are the
-geometry kernel's and KiCad's.
+grown by a radius), not the polygon the mesh was cut from, which stands a little outside it. `slack`: how far short
+a piece may fall (the router's own: SLACK). The point returned is the middle of the piece. This is the sketch's own
+test of a drawing; the board's rules proper are the geometry kernel's and KiCad's.
 """
 from __future__ import annotations
 
 import math
 
+from ..geometry.items import DRC_EPSILON, UNIT
 from .layer import COPPER, GONE, _inside
 
 BUCKET = 1.0            # mm: side of a bucket of the index (chosen: about one small part)
+# mm by which a drawing may stand nearer than a rule asks: what KiCad lets pass, less what writing two coppers in whole
+# units may bring them nearer. The plan keeps the rules exactly, so all that can fall short is how an arc is drawn
+# (`draw.ARC_SAG`)
+SLACK = DRC_EPSILON - math.sqrt(2) * UNIT
 
 
 def point_segment(p, a, b):

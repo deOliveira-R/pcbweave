@@ -117,5 +117,5 @@ def test_a_via_s_obstacle_is_the_one_the_whole_board_gives():
     assert set(got) == set(names) and b["parts"]
     for name in names:
         want = next(ob for ob in topo_board.obstacles(whole, name) if ob.key[0] == "via")
-        assert (got[name].polygon, got[name].net, got[name].core, got[name].grow, got[name].kind) == (want.polygon, want.net, want.core, want.grow, want.kind)
-        assert got[name].clearance == want.clearance + topo_board.SURPLUS
+        assert (got[name].polygon, got[name].net, got[name].core, got[name].grow, got[name].kind, got[name].clearance) \
+            == (want.polygon, want.net, want.core, want.grow, want.kind, want.clearance)

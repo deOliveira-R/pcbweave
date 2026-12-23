@@ -3,10 +3,10 @@
 use crate::board::{Join, Layer, NONE, Ob, W, X, inside};
 use crate::num::{P, dist, foot, hypot, max, min, point_segment, rem, round6, turn};
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::f64::consts::PI;
+use std::f64::consts::{PI, SQRT_2};
 use std::sync::Arc;
 
-const ARC_SAG: f64 = 0.001;
+const ARC_SAG: f64 = (0.0005 - SQRT_2 * 1e-6) / 2.0;
 const ARC_STEP: f64 = 15.0 * (PI / 180.0);
 const END_INSET: f64 = 0.5;
 const WALL_HALVINGS: usize = 30;

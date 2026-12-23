@@ -165,8 +165,11 @@ own frame, `rotation` (library frame), `at` (centre, library frame), `x`, `y` (c
 `{"shape": "circle"/"oval", "size": [w, h]}`), `outline` (the copper shape as a polygon in the library frame, arcs
 flattened; for `npth`, the hole), `other_face` (true for an `smd` or `connector` pad whose copper the footprint puts
 on the face opposite to its part: board1's J205 sits on F with its solder tabs on B.Cu; false for every other pad).
-Use `outline` for geometry: it is exact for every shape, custom ones included. **Never assume a pad's layer from its
-part's face: read `layers`.**
+Use `outline` for geometry, custom shapes included. Straight sides are exact. Round ones are pieces that KiCad puts up to its
+maximum error (5 µm) *inside* the true shape, and its own check measures to the true one: for circles, ovals and rounded
+rectangles `pcbweave.geometry` therefore measures from `size`, and the router keeps so much more from a custom pad (and from
+the board's edge, whose arcs are pieces too: `geometry.items.OUTLINE_ERROR`). **Never assume a pad's layer from its part's face:
+read `layers`.**
 
 **How a snapshot is made.**
 

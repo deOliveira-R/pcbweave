@@ -35,7 +35,7 @@ wires: they are not cut, they pass round it (see "Vias").
 kernel = Kernel(fixed_snapshot, copper="all", pad_clearance=pc)
 layer, conns = board.problem(kernel, "F.Cu", connections)     # {name: (net, width, clearance, sources, targets)}
 sk = Sketch(layer)
-failed, overfull, lines, short = settle(sk, conns, slack=board.SURPLUS)
+failed, overfull, lines, short = settle(sk, conns, slack=SLACK)
 # lines: {wire id: [(x, y), ...]} in mm; failed, overfull and short are empty when the layer is done
 ```
 

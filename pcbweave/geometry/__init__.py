@@ -10,6 +10,6 @@ technology only (docs/CONTRACTS.md sections 3 and 4).
   the prices.json it feeds
 """
 from .items import Board, Rules, pad_clearances
-from .kernel import GEOM_EPS, Kernel, Verdict, Violation
+from .kernel import DRC_EPSILON, GEOM_EPS, Kernel, Verdict, Violation
 
-__all__ = ["Board", "Rules", "Kernel", "Verdict", "Violation", "GEOM_EPS", "pad_clearances"]
+__all__ = ["Board", "Rules", "Kernel", "Verdict", "Violation", "DRC_EPSILON", "GEOM_EPS", "pad_clearances"]

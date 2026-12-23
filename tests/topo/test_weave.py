@@ -355,4 +355,4 @@ def test_a_search_prices_room_only_on_ways_that_can_still_matter(monkeypatch):
         sketches, conns, drills = pairs(seed)
         w = Weave(sketches, conns, drills)
         w.settle(TOL)
-    assert asked[0] < 27_500            # (measured: 25.6 thousand, 29.6 thousand when every way is priced)
+    assert asked[0] < 29_300            # (measured: 27.7 thousand, 31.0 thousand when every way is priced)

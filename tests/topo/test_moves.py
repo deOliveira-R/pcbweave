@@ -11,23 +11,23 @@ from pcbweave.geometry import Kernel
 from pcbweave.geometry.items import Rules
 from pcbweave.schemas.technology import TREE_CHAIN, TREE_STAR
 from pcbweave.topo import core, watch
-from pcbweave.topo.board import SURPLUS
-from pcbweave.topo.check import shortfalls
+from pcbweave.topo.check import SLACK, shortfalls
 from pcbweave.topo.draw import draw
 from pcbweave.topo.replay import unjoined
 from pcbweave.topo.route import route
 from pcbweave.topo.sketch import VIA_COST
 from pcbweave.topo.weave import Order
 from tests.geometry.conftest import TECH, make_pad, make_part, track, via
-from tests.topo.test_complete import FRONT, board
+from tests.topo.test_complete import FRONT, board, fine_pitch
 from tests.topo.test_core import EASY, ENDS_NARROW, IN_THE_WAY, MANY_ROUNDS, NO_ROOM, crowded, seen
 
 pytestmark = pytest.mark.skipif(not core.there(), reason="the compiled core is not built (cargo build --release in core/)")
 
 TRIES = 60          # (enough for gains on every board here; a try of theirs takes some ms)
-CHEAPER_NOT_WHOLE = (9, 14, 2, 1.0, 6.0, 11.0)      # a board of `crowded` on which a negotiation is kept and something stays open
-ANOTHER_DUE = (37, 12, 2, 0.99, 7.0, 11.0)          # and one on which a sweep brings nothing before the next negotiation is due
+CHEAPER_NOT_WHOLE = (9, 14, 2, 0.99, 6.0, 11.0)     # a board of `crowded` on which a negotiation is kept and something stays open
+ANOTHER_DUE = (7, 14, 2, 0.99, 6.0, 11.0)           # and one on which a sweep brings nothing before the next negotiation is due
 OPEN_COST, THIN_COST, LEAST_OF_A_SWEEP = 1000.0, 1.0, 1e-3      # (as core/src/moves.rs)
+HAIR = 4 * SLACK    # mm
 BACK = "B.Cu"
 NO_VIAS = [track("V%d" % j, BACK, (0.5, 1 + 0.8 * j), (19.5, 1 + 0.8 * j)) for j in range(23)]       # (the other layer is full)
 
@@ -58,7 +58,7 @@ def half_done(bare, order):
 
 def one(w, n, seed=1):
     """Try n and no other: what the core says of it. The sketches are as the board then is."""
-    got = w._call("improve", slack=SURPLUS, seed=seed, first=n, most=1)
+    got = w._call("improve", slack=SLACK, seed=seed, first=n, most=1)
     w._take(w._call("state"))
     assert got["made"] == 1
     return got
@@ -100,7 +100,7 @@ def on_anothers_via(w):
 def test_after_every_try_the_board_is_legal_and_costs_what_is_said_and_never_more(which, done, monkeypatch):
     b = crowded(*which)
     w, widths = filled(half_done(b, which[0]) if done else b, which[0], monkeypatch)
-    w._call("improve", slack=SURPLUS, most=0)       # (the negotiation's prices are forgotten)
+    w._call("improve", slack=SLACK, most=0)       # (the negotiation's prices are forgotten)
     w._take(w._call("state"))
     before, start, gains, shared = cost(w, widths), len(w.missing()), 0, 0
     for n in range(TRIES):
@@ -109,7 +109,7 @@ def test_after_every_try_the_board_is_legal_and_costs_what_is_said_and_never_mor
         now = cost(w, widths)
         assert now == pytest.approx(got["cost"], abs=1e-6) and got["wanted"] == len(w.missing()) <= start
         for sk in w.sketches:               # (with the gaps that a try refused left known: the board that stands has room there)
-            assert not sk.overfull() and not shortfalls(sk, draw(sk)[0], SURPLUS)
+            assert not sk.overfull() and not shortfalls(sk, draw(sk)[0], SLACK)
         if got["kept"]:
             assert now < before
             gains += 1
@@ -149,7 +149,7 @@ def test_a_run_is_over_with_the_first_sweep_that_brings_next_to_nothing(spec, mo
     w, _ = filled(b, spec[0], monkeypatch)
     sweep, said, asked, over, waited, n = len(w.connections), [], False, False, 0, 0
     w.log = said.append
-    began = w._call("improve", slack=SURPLUS, most=0)["cost"]
+    began = w._call("improve", slack=SLACK, most=0)["cost"]
     while not over:
         said.clear()
         got = one(w, n, seed)
@@ -162,7 +162,7 @@ def test_a_run_is_over_with_the_first_sweep_that_brings_next_to_nothing(spec, mo
             began = got["cost"]
         assert got["over"] == over
     assert n > sweep and bool(waited) == (spec is ANOTHER_DUE)
-    assert filled(b, spec[0], monkeypatch)[0].improve(seed, slack=SURPLUS) == n
+    assert filled(b, spec[0], monkeypatch)[0].improve(seed, slack=SLACK) == n
 
 
 def test_route_ends_where_the_run_is_over_unless_it_is_told_where(monkeypatch):
@@ -170,9 +170,9 @@ def test_route_ends_where_the_run_is_over_unless_it_is_told_where(monkeypatch):
     done = route(b, order=EASY[0], log=said.append)
     w, _ = filled(b, EASY[0], monkeypatch)
     seed, sweep = Order(EASY[0]).number(), len(w.connections)
-    n = w.improve(seed, slack=SURPLUS)
+    n = w.improve(seed, slack=SLACK)
     assert "%d tries made" % n in said and done == route(b, order=EASY[0], tries=n)
-    assert filled(b, EASY[0], monkeypatch)[0].improve(seed, tries=n + sweep, slack=SURPLUS) == n + sweep
+    assert filled(b, EASY[0], monkeypatch)[0].improve(seed, tries=n + sweep, slack=SLACK) == n + sweep
 
 
 def test_the_tries_end_with_the_time_they_were_given(monkeypatch):
@@ -249,8 +249,8 @@ def test_what_is_wanted_goes_in_where_everything_has_to_move_on_by_one(walled_in
     # a wall with 14 slots of one wire each, and no via anywhere. 13 wires go straight through the first 13, from edge to edge
     # of the board. One more, left of them all, can only take the first slot. (Tries in which nothing gives way do not find
     # that: 600 of them did not for a row of six.)
-    # walled_in: beside them the middle pin of three, so close that a wire of the least width has the clearance on both sides
-    # and nothing to spare: no way that is drawn for it is legal. It stays out, and does not cost the other its way.
+    # walled_in: beside them the middle pin of three, so close that a wire of the least width has a hair less than the
+    # clearance on both sides: no way that is drawn for it is legal. It stays out, and does not cost the other its way.
     n, step, slot, half, y = 13, 1.1, 0.55, 0.1, 10.0
     at = [3.0 + step * k for k in range(n + 1)]
     ends = [0.5, *(x + side * (slot / 2 + half) for x in at for side in (-1, 1)), 19.5]
@@ -258,9 +258,7 @@ def test_what_is_wanted_goes_in_where_everything_has_to_move_on_by_one(walled_in
     pads = {"%s%s" % (net, end): (x, y + dy, net) for net, x in [("Z", 1.5), *(("N%d_" % k, at[k]) for k in range(n))] for end, dy in (("1", 9.4), ("2", -9.4))}
     b = board(wall + NO_VIAS, {net: 1 for _, _, net in pads.values()}, **pads)
     if walled_in:
-        least, clearance = TECH["rules"]["min_track_width"], TECH["classes"]["Default"]["clearance"]
-        pins = [make_pad(str(k), net, "rect", (least, 1.0), at=((least + clearance) * (k - 1), 0.0)) for k, net in enumerate(("G", "H", "I"))]
-        b["parts"].update(U=make_part("F", 18.8, 4.0, 0.0, pins), P=make_part("F", 18.8, 7.0, 0.0, [make_pad("1", "H", "rect", (0.5, 0.5))]))
+        b["parts"].update(U=make_part("F", 18.8, 4.0, 0.0, fine_pitch("H", -HAIR)), P=make_part("F", 18.8, 7.0, 0.0, [make_pad("1", "H", "rect", (0.5, 0.5))]))
         b["unrouted"]["H"] = 1
         b["nets"]["H"] = {"class": "Default", "pads": [["U", 1], ["P", 0]]}
     w, _ = filled(b, 1, monkeypatch)
@@ -268,8 +266,8 @@ def test_what_is_wanted_goes_in_where_everything_has_to_move_on_by_one(walled_in
         w.take_out(c)
     for k in range(n):
         w.place("N%d_/open/1" % k)
-    assert sorted(w.missing()) == [*["H/open/1"][:walled_in], "Z/open/1"] and w.legal(SURPLUS)
-    assert one(w, 0)["wanted"] == walled_in and w.legal(SURPLUS)
+    assert sorted(w.missing()) == [*["H/open/1"][:walled_in], "Z/open/1"] and w.legal(SLACK)
+    assert one(w, 0)["wanted"] == walled_in and w.legal(SLACK)
     assert w.missing() == ["H/open/1"][:walled_in]
 
 
@@ -286,7 +284,7 @@ def test_of_two_that_a_negotiation_takes_out_together_the_one_that_fits_alone_go
     for c in list(w.wires):
         w.take_out(c)
     assert len(w.missing()) == 2
-    assert one(w, 0)["wanted"] == 1 and w.legal(SURPLUS)
+    assert one(w, 0)["wanted"] == 1 and w.legal(SLACK)
 
 
 @pytest.mark.parametrize("spec", [NO_ROOM, CHEAPER_NOT_WHOLE])

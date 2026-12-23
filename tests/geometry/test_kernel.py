@@ -7,7 +7,8 @@ import math
 import pytest
 
 from pcbweave import snapshot as S
-from pcbweave.geometry import Kernel, kernel
+from pcbweave.geometry import DRC_EPSILON, Kernel, kernel
+from pcbweave.geometry.items import STRICT, UNIT
 
 from .conftest import TECH, box, keepout, make_board, make_pad, make_part, tech_with, track, via
 
@@ -201,6 +202,9 @@ def test_keepouts_respect_what_they_forbid():
     # touching the boundary is allowed, entering it is not
     check(k.via((7.0, 4.0 + 0.3), vt, "A"), 0.0, True)
     check(k.via((7.0, 4.0 + 0.3 - DELTA), vt, "A"), -DELTA, False)
+    # a track touching it is an error of KiCad's or not by its rounding: a plan keeps STRICT from it
+    check(k.track((2.0, 4.0 + 0.1 + STRICT), (4.0, 4.0 + 0.1 + STRICT), 0.2, "F.Cu", "A"), 0.0, True)
+    check(k.track((2.0, 4.0 + 0.1), (4.0, 4.0 + 0.1), 0.2, "F.Cu", "A"), -STRICT, False)
 
 
 def test_blind_via_only_on_its_span():
@@ -260,7 +264,7 @@ def test_a_pads_mask_opening_keeps_other_nets_copper_out_on_its_layer_only():
     k = Kernel(snap, TECH)
     w = 0.2
     y = 10.5 + w / 2 + opening
-    check(k.track((9.0, y + DELTA), (11.0, y + DELTA), w, "F.Cu", "B"), DELTA, True)
+    check(k.track((9.0, y + DELTA), (11.0, y + DELTA), w, "F.Cu", "B"), DELTA - STRICT, True)      # (KiCad lets nothing pass there)
     assert not k.track((9.0, y - DELTA), (11.0, y - DELTA), w, "F.Cu", "B").legal
     assert k.track((9.0, y - DELTA), (11.0, y - DELTA), w, "B.Cu", "B").legal        # no opening on the far face
     assert k.track((9.0, 10.0), (11.0, 10.0), w, "F.Cu", "A").legal                  # its own net's track may enter
@@ -282,6 +286,23 @@ def test_existing_items_and_locked_copper():
     assert not locked.track((6, 5.3), (7, 5.3), 0.2, "F.Cu", "C").legal       # the locked one is
     assert locked.track((6, 5.6), (7, 5.6), 0.2, "F.Cu", "C").legal
     assert not k.track((6, 5.6), (7, 5.6), 0.2, "F.Cu", "C").legal
+
+
+@pytest.mark.parametrize("what, passes", [("clearance", DRC_EPSILON), ("opening", 0.0), ("keepout", 0.0)])
+def test_copper_that_is_there_may_be_nearer_by_what_kicad_lets_pass_and_no_more(what, passes):
+    # a track beside another net's track, its mask opening (0.3 beyond a pad 1 wide) and a keep-out, `gap` nearer or
+    # farther than the rule says: planned it must keep the rule, there it may use what KiCad lets pass (UNIT: KiCad's own)
+    w, edge = 0.2, {"clearance": 5.1 + CL, "opening": 5.5 + 0.3, "keepout": 5.5}[what]
+    pad = dict(make_pad("1", "A", "rect", (1.0, 1.0)), mask_opening={"F.Cu": 0.3})
+    for gap, there in ((-passes - 0.1 * DRC_EPSILON, False), (-passes + UNIT, True), (0.0, passes > 0.0), (UNIT, True)):
+        y = S.r6(edge + w / 2 + gap)
+        snap = make_board({"P1": make_part("F", 5.0, 5.0, 0.0, [pad])} if what == "opening" else {},
+                          tracks=[track("B", "F.Cu", (4, y), (6, y), w)] + [track("A", "F.Cu", (4, 5), (6, 5), w)] * (what == "clearance"),
+                          keepouts=[keepout(box(4.5, 4.5, 5.5, 5.5), ["tracks"])] * (what == "keepout"))
+        k = Kernel(snap, TECH)
+        assert k.existing_track(0).legal is there, (what, gap, k.existing_track(0))
+        planned = k.track((4, y), (6, y), w, "F.Cu", "B", ignore=("track", 0)).legal
+        assert planned is (gap >= 0.0 and passes > 0.0), (what, gap)
 
 
 def test_margin_has_a_fixed_horizon_and_no_noise():

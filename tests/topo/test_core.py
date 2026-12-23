@@ -7,7 +7,7 @@ import pytest
 from pcbweave.geometry.items import Rules
 from pcbweave.schemas.technology import TREE_CHAIN, TREE_STAR
 from pcbweave.topo import core
-from pcbweave.topo.board import SURPLUS
+from pcbweave.topo.check import SLACK
 from pcbweave.topo.route import route
 from tests.topo.test_complete import board
 
@@ -27,9 +27,9 @@ def crowded(seed, nets, pads, pitch, low, high):
 # boards that bring the negotiation to what it is for (chosen by counting it on many): (seed, nets, pads, pitch, low, high)
 EASY = (0, 9, 3, 2.0, 3.0, 17.0)            # one round, vias
 CLOSED_SIDES = (1, 16, 3, 2.0, 3.0, 17.0)   # cuts that are short and sides that are closed
-MANY_ROUNDS = (3, 6, 4, 1.0, 6.0, 11.0)     # several rounds with prices that rise, and short cuts
-NO_ROOM = (0, 20, 2, 1.0, 7.0, 13.0)        # connections that stay open
-IN_THE_WAY = (11, 12, 2, 1.0, 7.0, 11.0)    # a connection left out with another in its way, and one made wider again
+MANY_ROUNDS = (8, 8, 4, 1.0, 6.0, 11.0)     # several rounds with prices that rise, and short cuts
+NO_ROOM = (0, 20, 2, 0.99, 7.0, 13.0)       # connections that stay open
+IN_THE_WAY = (5, 12, 2, 0.99, 7.0, 11.0)    # a connection left out with another in its way, and one made wider again
 WALLS = (6, 10, 3, 1.3, 1.5, 9.0)           # cuts from a pad to the inside of a wall
 ENDS_NARROW = (1, 14, 2, 1.0, 7.0, 12.0)    # a connection that goes in only below its class's width
 
@@ -227,7 +227,7 @@ def _layers(snap, monkeypatch):
     for switch in (None, core.OFF):
         if switch:
             monkeypatch.setenv(core.SWITCH, switch)
-        out.append({name: _built(L) for name, L in topo_board.build(Kernel(snap), surplus=topo_board.SURPLUS).items()})
+        out.append({name: _built(L) for name, L in topo_board.build(Kernel(snap)).items()})
     return out
 
 
@@ -302,10 +302,10 @@ def test_asking_who_is_in_the_way_and_a_widening_that_fails_leave_the_board_as_i
     held = []
     route(crowded(*IN_THE_WAY), order=IN_THE_WAY[0], tries=0, watch=lambda w, m: held.append(w))
     w = held[-1]
-    before, legal = seen(w), w.legal(SURPLUS)
+    before, legal = seen(w), w.legal(SLACK)
     out = [c for c in w.connections if c not in w.wires]
     assert out and any(w.in_the_way(c) for c in out)
     assert seen(w) == before
     for c in sorted(w.wires, key=w.rank):
-        assert not w.widen(c, TOO_WIDE, SURPLUS)
-    assert seen(w) == before and legal and w.legal(SURPLUS)
+        assert not w.widen(c, TOO_WIDE, SLACK)
+    assert seen(w) == before and legal and w.legal(SLACK)

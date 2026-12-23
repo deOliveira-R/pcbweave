@@ -22,11 +22,11 @@ import math
 from dataclasses import dataclass, field
 
 from ..snapshot import DECIMALS, via_span
-from .items import PAD, SURFACE_KINDS, TRACK, VIA, Board, track_pieces
+from .items import DRC_EPSILON, PAD, STRICT, SURFACE_KINDS, TRACK, VIA, Board, track_pieces
 from .primitives import core_distance, point_in_polygon, point_polygon_edges
 
 # mm: a margin below -GEOM_EPS is a violation. Coordinates are stored to 1 nm (snapshot DECIMALS), so a margin of
-# 0 is legal (KiCad reports only clearance < required); half a nanometre absorbs the floating-point noise
+# 0 is legal; half a nanometre absorbs the floating-point noise
 GEOM_EPS = 5e-7
 # mm: margins up to this are exact (an obstacle further than the rules' reach plus this is ignored) (chosen: 0.5 mm,
 # above every slack a planner compares; to be tuned)
@@ -86,8 +86,8 @@ class BucketIndex:
 class Kernel:
     """Clearance queries on one board. See items.Board for `copper`, `rule_set` and `pad_clearance`."""
 
-    def __init__(self, snapshot, technology=None, copper="all", rule_set="drc", pad_clearance=None):
-        self.board = b = Board(snapshot, technology, copper, rule_set, pad_clearance)
+    def __init__(self, snapshot, technology=None, copper="all", rule_set="drc", pad_clearance=None, outer=False):
+        self.board = b = Board(snapshot, technology, copper, rule_set, pad_clearance, outer)
         self.rules = b.rules
         self.copper = {name: BucketIndex() for name in b.layers}
         for it in b.copper:
@@ -133,12 +133,12 @@ class Kernel:
         # a via that matches no type of the technology is a plain via (no type allows it in a pad)
         in_pad = v["via_type"] is not None and self.rules.via_type(v["via_type"])["in_pad"]
         return self._judge("point", tuple(v["at"]), r, via_span(self.board.snapshot, v), v["net"], (VIA, k), hole=rh,
-                           via_in_pad=in_pad)
+                           via_in_pad=in_pad, lets_pass=DRC_EPSILON)
 
     def existing_track(self, k):
         """The snapshot's track k (every piece of an arc) judged against everything else."""
         t = self.board.snapshot["tracks"][k]
-        verdicts = [self._judge("segment", seg, t["width"] / 2.0, [t["layer"]], t["net"], (TRACK, k))
+        verdicts = [self._judge("segment", seg, t["width"] / 2.0, [t["layer"]], t["net"], (TRACK, k), lets_pass=DRC_EPSILON)
                     for seg in track_pieces(t)]
         worst = min(verdicts, key=lambda v: v.margin)
         return Verdict(all(v.legal for v in verdicts), worst.margin,
@@ -146,7 +146,9 @@ class Kernel:
 
     # ---------------------------------------------------------------------------------------------- the rules
 
-    def _judge(self, kind, core, r, layers, net, ignore, hole=None, via_in_pad=True):
+    def _judge(self, kind, core, r, layers, net, ignore, hole=None, via_in_pad=True, lets_pass=GEOM_EPS):
+        """lets_pass: how much nearer than a rule asks is still legal: nothing for what is planned, DRC_EPSILON for
+        copper that is there (how it is drawn may cost so much)."""
         R, b = self.rules, self.board
         is_via = hole is not None
         cq = R.clearance(net)
@@ -164,7 +166,7 @@ class Kernel:
             margin = round(margin, DECIMALS)
             if margin < worst:
                 worst = margin
-            if margin < -GEOM_EPS:
+            if margin < -lets_pass:
                 bad.append(Violation(rule, key, layer, margin))
 
         # copper of other nets, on each layer the item occupies (a multi-layer obstacle is judged once: its distance
@@ -200,12 +202,12 @@ class Kernel:
             if is_via:
                 note("hole_to_hole", h.key, None, d - hole - h.radius - R.hole_to_hole)
         # keep-outs that forbid this kind of item on a layer it occupies
-        forbid = "vias" if is_via else "tracks"
+        forbid, need = ("vias", 0.0) if is_via else ("tracks", STRICT)
         for z in self.keepouts.near(box):
             if forbid in z.info and (z.layers & span):
                 gap = core_distance(kind, core, "polygon", z.core) - r
                 if gap <= horizon:
-                    note("keepout", z.key, None, gap)
+                    note("keepout", z.key, None, gap - need)
         # paste openings (planning rules, plain vias only)
         if is_via and R.plan and not via_in_pad:
             for p in self.paste.near(box):

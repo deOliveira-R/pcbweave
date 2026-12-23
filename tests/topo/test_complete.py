@@ -5,7 +5,7 @@ from pcbweave.topo.replay import split, unjoined
 from pcbweave.topo.via import plan
 from pcbweave.topo.sketch import Sketch, route_all
 from pcbweave.topo.layer import Layer, Obstacle
-from tests.geometry.conftest import make_board, make_pad, make_part, track
+from tests.geometry.conftest import TECH, make_board, make_pad, make_part, track
 
 PAD = (0.6, 0.6)             # mm: the test pads (chosen: a small passive's pad)
 FRONT = "F.Cu"
@@ -19,6 +19,14 @@ def board(tracks, unrouted, **parts):
     b = make_board({ref: part(*at) for ref, at in parts.items()}, tracks=tracks, size=(20.0, 20.0))
     b["unrouted"] = unrouted
     return b
+
+
+def fine_pitch(net, spare=0.0):
+    """Three pads in a row, the middle one of `net`, so close together that a wire of the least width that leaves it has the
+    clearance on both sides and `spare` mm more."""
+    least = TECH["rules"]["min_track_width"]
+    pitch = least + TECH["classes"]["Default"]["clearance"] + spare
+    return [make_pad(str(k), n, "rect", (least, 1.0), at=(pitch * (k - 1), 0.0)) for k, n in enumerate((net + "left", net, net + "right"))]
 
 
 def legal(done, snapshot):

@@ -14,14 +14,18 @@ from __future__ import annotations
 
 import math
 
-from ..geometry.items import PAD, VIA
+from ..geometry import Kernel
+from ..geometry.items import STRICT
 from ..geometry.primitives import core_distance, point_in_polygon, point_polygon_edges
 from .layer import COPPER, VOID, Layer, Obstacle
 
 ARC_SIDES = 24                  # sides of the polygon round a full circle (chosen: 2.2 um of excess on a 0.5 mm via)
-SURPLUS = 0.005                 # mm added to every clearance (the campaign's ROUTER_SURPLUS: what Freerouting is given
-                                # beyond the board's rules, so its copper passes KiCad's check)
 SAME = 1e-9                     # mm: outline points closer than this are one point
+
+
+def kernel(snapshot, pad_clearance=None, rule_set="drc"):
+    """The board as the router plans on it: with all the copper the snapshot has, and every shape at least as large as it is."""
+    return Kernel(snapshot, copper="all", rule_set=rule_set, pad_clearance=pad_clearance, outer=True)
 
 
 def polygon(core_kind, core, radius):
@@ -42,6 +46,22 @@ def polygon(core_kind, core, radius):
                 out.append(p)
     if len(out) > 1 and math.hypot(out[0][0] - out[-1][0], out[0][1] - out[-1][1]) <= SAME:
         out.pop()
+    return out
+
+
+def grown(outline, by):
+    """An outline of any simple shape with every side moved out by `by`."""
+    n = len(outline)
+    turn = 1.0 if sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(outline, outline[1:] + outline[:1])) > 0 else -1.0
+    out = []
+    for k, (x, y) in enumerate(outline):
+        a, b = outline[k - 1], outline[(k + 1) % n]
+        # the outward normals of the two sides that meet here: the moved sides meet along their sum
+        l, m = math.dist(a, (x, y)), math.dist((x, y), b)
+        ux, uy = turn * (y - a[1]) / l, -turn * (x - a[0]) / l
+        vx, vy = turn * (b[1] - y) / m, -turn * (b[0] - x) / m
+        f = by / (1.0 + ux * vx + uy * vy)
+        out.append((x + f * (ux + vx), y + f * (uy + vy)))
     return out
 
 
@@ -69,7 +89,8 @@ def obstacles(kernel, layer):
             h = holes.get(it.key)
             if h is not None:
                 clearance = max(clearance, R.hole_clearance - max(_ring(it, h), 0.0))
-            out.append(Obstacle(polygon(it.core_kind, it.core, it.radius), it.net, clearance, COPPER, it.key,
+            shape = grown(it.core, it.radius) if it.traced else polygon(it.core_kind, it.core, it.radius)
+            out.append(Obstacle(shape, it.net, clearance, COPPER, it.key,
                                 core=[it.core] if it.core_kind == "point" else it.core, grow=it.radius))
             copper_keys.add(it.key)
     for h in b.holes:
@@ -77,28 +98,24 @@ def obstacles(kernel, layer):
             out.append(Obstacle(polygon(h.core_kind, h.core, h.radius), None, R.hole_clearance, VOID, ("hole",) + tuple(h.key)))
     for z in b.keepouts:
         if "tracks" in z.info and layer in z.layers:
-            out.append(Obstacle(polygon(z.core_kind, z.core, 0.0), None, 0.0, VOID, z.key))
+            out.append(Obstacle(polygon(z.core_kind, z.core, 0.0), None, STRICT, VOID, z.key))
     return out
 
 
-def build(kernel, layers=None, surplus=0.0):
-    """surplus: mm added to every clearance (obstacles, edge), so that copper drawn exactly at a clearance passes a
-    checker that rounds the other way."""
+def build(kernel, layers=None):
+    """The rules as they are, with nothing added: copper may stand exactly at a clearance (`check.SLACK`)."""
     b = kernel.board
     names = layers or [l for l in b.layers if b.layer_role[l] == "signal"]
     out = {}
     for l in names:
-        obs = obstacles(kernel, l)
-        for ob in obs:
-            ob.clearance += surplus
-        out[l] = Layer(obs, b.outline, b.cutouts, kernel.rules.edge + surplus)
+        out[l] = Layer(obstacles(kernel, l), b.outline, b.cutouts, kernel.rules.edge)
     return out
 
 
-def problem(kernel, layer, connections, surplus=SURPLUS):
+def problem(kernel, layer, connections):
     """One layer of `replay.split`'s problems as a sketch layer and `route_all`'s connections (obstacle indices in
-    place of item keys), every clearance with the surplus."""
-    L = build(kernel, [layer], surplus)[layer]
+    place of item keys)."""
+    L = build(kernel, [layer])[layer]
     index = {ob.key: i for i, ob in enumerate(L.obstacles)}
-    return L, {name: (net, width, clearance + surplus, [index[k] for k in src], [index[k] for k in dst])
+    return L, {name: (net, width, clearance, [index[k] for k in src], [index[k] for k in dst])
                for name, (net, width, clearance, src, dst) in connections.items()}

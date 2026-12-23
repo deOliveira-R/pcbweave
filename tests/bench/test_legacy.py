@@ -3,7 +3,6 @@ import pytest
 
 from pcbweave.bench import beyond, legacy, prepare, rules
 from pcbweave.schemas import technology as T
-from pcbweave.topo.board import SURPLUS
 
 BOARD = """(kicad_pcb (version 4) (host pcbnew 5.1)
   (layers
@@ -53,7 +52,7 @@ def test_the_technology_is_the_boards_own_rules_on_the_base():
     assert tech["via_types"]["through_060_030"]["layers"] == ["F.Cu", "B.Cu"]
     assert tech["rules"]["min_clearance"] == min(0.18, base["rules"]["min_clearance"])
     assert tech["rules"]["min_track_width"] == 0.15                 # the declared minimum, below the narrowest class
-    assert tech["rules"]["router_slack"] == SURPLUS
+    assert tech["rules"]["router_slack"] == 0.0                     # the rule and nothing on top of it
     assert tech["rules"]["router_edge_keepout"] == tech["rules"]["copper_edge_clearance"]
 
 

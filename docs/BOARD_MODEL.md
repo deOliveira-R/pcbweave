@@ -72,7 +72,7 @@ made-up boards, and on the benchmark.
    its pad by another side than S names, or crosses a pad of its own net, where a wire may lie. S names more than it
    decides there. A branch is drawn only as far as the wire it joins, and is judged together with that wire.
 2. **Drawing only tightens.** For a legal drawing D, `draw(follow(D))` has the same wires in the same ways, is legal,
-   and is no longer than D (up to the arc's sag and the surplus on the clearances, both named constants).
+   and is no longer than D (up to the arc's sag and what a drawing may fall short by, both named constants).
    Holds on made-up boards as the router leaves them; *not true today* for every board: see law 4.
 3. **Room means copper.** If no cut of S is short, `draw(S)` is legal. *Not true today* for the cuts that are not asked. Every
    drawing that breaks it is recorded with the cut that was missing; the count is a measure of the model. On 40 made-up
@@ -107,18 +107,20 @@ made-up boards, and on the benchmark.
    for wires of one width and features that are points; unequal widths are asserted, not proved, and a terminal is
    required to be as wide as its wire, which a fine pad is not.
 4. **Legal copper has room.** If D is legal, `follow(D)` is short on no cut. *Not true today* for every board: it held on
-   264 layers of one project's boards, and 11 of 171 layers of another set are refused, for pieces drawn short or 2 to
-   5 places too full (ROUTER_NOTES, open item 11). The 11, looked at one by one:
-   - 7 are refused only by our own margin. Every clearance is asked 0.005 mm larger than the rule (`board.SURPLUS`), and the
-     router that made them had used a gap to the last hundredth. With no margin they have room and their drawings are clean.
+   264 layers of one project's boards, and 11 of 171 layers of another set were refused, for pieces drawn short or 2 to
+   5 places too full; by the rules as the router asks them now 1 is, for one place (ROUTER_NOTES, open item 11). The 11,
+   looked at one by one:
+   - 7 were refused only by our own margin. Every clearance was asked 0.005 mm larger than the rule, and the router that made
+     them had used a gap to the last hundredth. *Mended*: the margin is gone (ROUTER_NOTES, "What copper may do by KiCad's
+     law"), and all 7 are taken as they stand.
    - 3 had a wire wider than the copper it ends on (0.375 mm on a stub of 0.2 mm). Its round end stands 0.09 mm outside
      the stub, and the next net's wire kept its distance from the stub only. *Mended*: where a wire ends it now pushes
      its neighbours in the drawing. The sketch's room rules do not know of that end yet, so where there is no room for it only
      the drawing finds out. One of the three still has a corner 0.008 mm too full, where a wire passes a via that faces
-     the pad another wire ends on. Not explained.
+     the pad another wire ends on: the one that is still refused. Not explained.
    - 1 had two wires side by side up to 0.04 mm too near each other, with room beside them. *Mended*: the drawing kept a
      push for one guessed crossing, the middle of the piece that came too near, and passed it over on a long piece.
-   So law 4 is to be read with the margin the copper was made with.
+   So law 4 is to be read with the rules the copper was made by.
 5. **A trial undone leaves nothing.** *Holds today*: after every refused try on made-up boards (`tests/topo/test_moves.py`),
    and after 180 refused trials of an earlier router on three benchmark boards.
    After a trial is rolled back, everything a decision can read is equal to what it

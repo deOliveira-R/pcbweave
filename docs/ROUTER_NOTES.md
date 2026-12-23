@@ -100,7 +100,8 @@ Results on private boards are left out: everything below can be repeated with th
   again a step narrower. A wire has one width over its whole length (the finish step widens what it can).
 - **A drawing bug** looked like a router fault for days: wires beside two same-net wires of different widths were
   spaced from the nearer one's width, not the widest.
-- **Tolerances.** The drawing test's slack is a few µm on purpose; a 1e-6 tolerance makes `settle` loop and add vias.
+- **Tolerances.** The drawing test's slack is not a rounding error: a 1e-6 tolerance makes `settle` loop and add vias. How large
+  it may be, see "What copper may do by KiCad's law".
 - **Benchmark adapter traps:** a KiCad 5 board's true least width is `trace_min` in its setup, not its narrowest
   class; a pad's solder-mask opening can be wider than the clearance (`--mask`); a slotted pad has board edge inside
   it.
@@ -139,6 +140,42 @@ Results on private boards are left out: everything below can be repeated with th
   number of the one move does. That closes such boards at their width, so the way out is gone.
 - **Tees.** A branch is a whole wire that lies on a wire of its net up to the copper both end on: no new kind of
   wire end. A net class has a tree shape (`free`, `star`, `chain`); free is the default, power classes are stars.
+
+## What copper may do by KiCad's law (December 2026)
+
+Until then the router asked 5 µm more than every clearance, as a guard. What that cost and what it guarded was not known; both
+were found by taking it away.
+
+- **It cost every exact fit.** A pad that leaves a wire of the least width exactly its clearance on both sides had no way, in
+  any order, with nothing else on the board. No board of the benchmark has such a pad. Of 18 boards not seen before two have, 33
+  and 12 of them. On the first (472 connections) 35 to 37 connections stayed open whatever ended the route. As the rules are now
+  its first fill alone closes all of them, in three orders of three and in a seventh of the time.
+- **It guarded three things that nobody had named.** Without it KiCad found something more on 90 of 146 runs of the benchmark:
+  1. *Where KiCad lets nothing pass* (80 runs): copper at another net's solder-mask opening, a track at a keep-out.
+  2. *Shapes known only as straight pieces* (8 runs, 6 of them among those 80): KiCad gives a pad of a free shape and the arcs of
+     the board's edge so, with the pieces up to its maximum error (5 µm) inside the true shape, and its check measures to the true
+     one.
+  3. *Rules the router was never told* (4 runs, two boards), in a board's own `.kicad_dru`: item 20 below.
+
+  The last 4 are at a pour and at a logo, which the router does not see.
+- **The law was asked of KiCad** (10.0.8), with made-up boards: every kind of pair, at several angles, with gaps round the limit.
+
+  | Between | KiCad lets pass |
+  |---|---|
+  | copper and copper, a hole or the board's edge; hole and hole; a via and a keep-out | 0.5 µm, its DRC epsilon |
+  | a track and a keep-out; copper and another net's mask opening | nothing: no air is an error or not by its rounding, 1 nm never is |
+
+- **So a rule is asked as it is wherever the true shape is known**, and four numbers keep that coherent. The drawing may fall short
+  by what KiCad lets pass, less what writing in whole nanometres moves (`check.SLACK`). Where KiCad lets nothing pass the rule asks
+  for that much more (`items.STRICT`). What is known only as pieces is taken as much larger as they may be wrong
+  (`items.OUTLINE_ERROR`, `items.ARC_MAX_ERROR`). An arc is drawn with its corners outside it by half of the slack at most, because
+  two wires that face each other round two points both have such corners (`draw.ARC_SAG`; with 1 µm a third of all drawings fell
+  short).
+- **A stopgap is left**: the whole edge of a board is kept 5 µm further off, its straight sides too, because a snapshot does not say
+  which of its pieces are arcs. A snapshot that gave arcs as arcs would need no `OUTLINE_ERROR`.
+- **What it comes to** on the benchmark, against the version with the 5 µm: the 146 runs end whole at the same cost (-0.16% in the
+  sum, no board over 1.2% dearer) in the same time. KiCad finds something more on 10 of them: the 4 of rules never told, 2 where
+  a board's own via has a ring below that board's minimum, and 4 at a pour or a logo, which the router does not see.
 
 ## Where the time goes (December 2026)
 
@@ -609,12 +646,11 @@ first.
    of the two finishes a campaign by default is undecided.
 10. **Portability**: the KiCad paths are macOS defaults with environment overrides; the technology folder is chosen
     only by `PCBWEAVE_TECH_DIR`. No end-to-end test of `bench` runs KiCad in the test suite.
-11. **Routed layers still refused as a base**: 11 of the 171 above (short pieces, or 2 to 5 places too full). The
-    one looked at breaks no rule of the kernel, and the sketch's own drawing of a
-    0.5 mm wire comes out up to 0.08 mm short. `route` stops on such a layer and `complete` leaves it alone.
+11. **Routed layers still refused as a base**: 11 of the 171 above were (short pieces, or 2 to 5 places too full), 1 is by the
+    rules as they are now. `route` stops on such a layer and `complete` leaves it alone.
     Looked at again on finished boards: of 292 (the passes' and those of the move's first version, on the 146 lines of its
     benchmark) 14 are refused, as many of the one as of the other, for one to nine places 0.004 to 0.11 mm too full, or for
-    short pieces.
+    short pieces. Of the 146 of the version without a margin 6 are: five for one place, one for short pieces.
     In those that were looked at one by one the count pins the end of a wire, in one of two ways. (a) To one side of its
     copper: a wire that in the sketch first winds round its own pad is counted there, and other wires are drawn round it,
     though its end could slide and as drawn it does not run there. (b) Before a whole wall: a track that leaves a pad takes
@@ -646,3 +682,6 @@ first.
 18. **Copper drawn as a graphic** (a logo in a footprint on a copper layer) is not in the snapshot, so the router does
     not know it: one clearance error in KiCad on TK44, in one order of six (two in each of two orders with the one move).
 19. **By how much a narrow mm is worse** than one of its net's width is chosen (it counts 1 more), not measured.
+20. **A board's own rules in a `.kicad_dru` are not read**: the technology has to say them. Two of the 33 benchmark boards have such
+    a file, and KiCad finds more on them than on the designer's board (on one the file asks 0.254 mm to holes without copper
+    where the router was told 0.250).

@@ -95,8 +95,7 @@ class Ground:
 
     def __init__(self, snapshot, pad_clearance=None):
         # (the rules our steps promise; the copper that does not move)
-        self.kernel = Kernel(dict(snapshot, tracks=[t for t in snapshot["tracks"] if t["locked"]]), copper="all", rule_set="plan",
-                             pad_clearance=pad_clearance)
+        self.kernel = board.kernel(dict(snapshot, tracks=[t for t in snapshot["tracks"] if t["locked"]]), pad_clearance, "plan")
         xs, ys = [p[0] for p in snapshot["outline"]], [p[1] for p in snapshot["outline"]]
         axis = lambda v: [r6(i * SITE_STEP) for i in range(math.ceil(min(v) / SITE_STEP), math.floor(max(v) / SITE_STEP) + 1)]
         self.xs, self.ys = np.array(axis(xs)), np.array(axis(ys))
@@ -189,7 +188,6 @@ def obstacles(snapshot, vias, names, pad_clearance=None):
     for name in names:
         for ob in board.obstacles(kernel, name):
             if ob.key[0] == VIA:
-                ob.clearance += board.SURPLUS
                 ob.key = (VIA, n0 + ob.key[1])
                 out[ob.key[1] - n0][name] = ob
     return out
@@ -224,7 +222,7 @@ def plan(snapshot, net, layers, pad_clearance=None, barred=()):
         return None
     index = [{ob.key: i for i, ob in enumerate(L.obstacles)} for _, L, _ in layers]
     on = lambda items: [(li, index[li][key(it)]) for li, name in enumerate(names) for it in items if name in it.layers]
-    clearance = R.clearance(net) + board.SURPLUS
+    clearance = R.clearance(net)
     got = search([sk for _, _, sk in layers], net, R.track_width(net), clearance, on(source), on(targets), drills,
                  (vt["diameter"] / 2.0, clearance), must_drill=True)
     if got is None:

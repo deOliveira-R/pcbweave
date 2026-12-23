@@ -9,7 +9,6 @@ import re
 from typing import NamedTuple
 
 from ..schemas import technology as T
-from ..topo.board import SURPLUS
 
 BASE = "baseline_4layer"              # the technology file whose process rules a benchmark board inherits
 NAME = "bench"                        # the name of the technology a job's board is given
@@ -33,10 +32,10 @@ def technology(own, copper, margins="board"):
     """The board's own rules (`Rules`) as a technology: its net classes and their vias on the base technology's
     process rules, and its own minimums in place of the base's.
 
-    margins: "board" gives the router the board's own edge clearance and only the surplus our router adds to every
-    clearance; "base" keeps the base technology's margins (measured for another router's via shape and edge strip).
-    The designers of such boards pack copper at exactly the minimum clearance, so the base's margins refuse much of
-    the reference's own copper."""
+    margins: "board" gives the router the board's own edge clearance and nothing on top of any clearance; "base"
+    keeps the base technology's margins (measured for another router's via shape and edge strip). The designers of
+    such boards pack copper at exactly the minimum clearance, so the base's margins refuse much of the reference's
+    own copper."""
     tech = T.load_file(BASE, T.PACKAGE_TECH_DIR)
     tech.update(name=NAME, description="a benchmark board's own net classes on the baseline's process rules")
     tech["stackup"]["copper_layers"] = copper
@@ -54,7 +53,7 @@ def technology(own, copper, margins="board"):
     narrowest = min(c["track_width"] for c in own.classes.values())
     r["min_track_width"] = min(narrowest, own.minimums.get("min_track_width", narrowest))
     if margins == "board":
-        r["router_slack"], r["router_edge_keepout"] = SURPLUS, r["copper_edge_clearance"]
+        r["router_slack"], r["router_edge_keepout"] = 0.0, r["copper_edge_clearance"]
     return tech
 
 

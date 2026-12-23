@@ -33,13 +33,12 @@ from __future__ import annotations
 import math
 from collections import Counter
 
-from ..geometry import Kernel
 from ..geometry.primitives import core_distance
 from ..schemas.technology import TREE_CHAIN, TREE_FREE, TREE_STAR, width_ladder
 from ..snapshot import via_span
 from . import board, core, replay, via
 from .complete import _pieces, lay
-from .check import _walls, leaves
+from .check import SLACK, _walls, leaves
 from .draw import draw
 from .layer import Obstacle
 from .weave import Drill, Order, Weave
@@ -100,7 +99,7 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improv
         raise core.CoreError("route: only the compiled router makes the one move, and it is not installed or is switched off")
     moving = core.there() and tries != 0
     fixed, problems, ways, clusters = replay.split(snapshot, pad_clearance)
-    kernel = Kernel(fixed, copper="all", pad_clearance=pad_clearance)
+    kernel = board.kernel(fixed, pad_clearance)
     R = kernel.rules
     names = list(problems)
     sketches, conns, notes, ends = [], {}, {}, {}
@@ -137,7 +136,7 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improv
         if len(ps) < 2:
             continue
         tree = R.tree(net)
-        clearance = R.clearance(net) + board.SURPLUS
+        clearance = R.clearance(net)
         for i, (part, to) in enumerate(_shape(ps, tree), 1):
             c = "%s/open/%d" % (net, i)
             targets = [it for p in to for it in p]
@@ -162,7 +161,7 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improv
         for li, k in items:
             if (li, k, width, clearance) not in can:
                 can[(li, k, width, clearance)] = leaves(sketches[li].layer, sketches[li].layer.obstacles[k], width,
-                                                        clearance, board.SURPLUS, walls[li])
+                                                        clearance, SLACK, walls[li])
             if can[(li, k, width, clearance)]:
                 return True
         return False
@@ -216,7 +215,7 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improv
 
     def fill():
         """`Weave.fill`, with a note of what came out."""
-        for c in w.fill(board.SURPLUS):
+        for c in w.fill(SLACK):
             notes.setdefault(opens.get(c, conns[c][0]), []).append(
                 "%s: taken out at %.2f mm (not legal when the negotiation ended)" % (c, conns[c][1]))
     fill()
@@ -252,14 +251,14 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improv
             log("%d connections sought again, %d of them at %.2f mm, and %d in their way"
                 % (len(out), len(thin), width, len(give)))
         fill()
-    if moving and w.legal(board.SURPLUS):       # (what was not legal is out)
-        w.improve(w.rank.number(), improve, tries, board.SURPLUS)
+    if moving and w.legal(SLACK):       # (what was not legal is out)
+        w.improve(w.rank.number(), improve, tries, SLACK)
     # a connection that ended narrower than it started is made wider where it lies, as wide as the board then
     # stays legal: it was narrowed to find a way, or to let another in, and the room it lacked may be there now
-    if w.legal(board.SURPLUS):
+    if w.legal(SLACK):
         back = 0
         for c in sorted((c for c in widest if c in w.wires and conns[c][1] < widest[c]), key=w.rank):
-            back += any(w.widen(c, width, board.SURPLUS) for width in width_ladder(widest[c], conns[c][1]))
+            back += any(w.widen(c, width, SLACK) for width in width_ladder(widest[c], conns[c][1]))
         if log and back:
             log("%d connections made wider again where they lie" % back)
     tracks = [t for t in snapshot["tracks"] if t["locked"]]

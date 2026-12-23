@@ -35,15 +35,15 @@ def gap_board(n_nets):
 
 
 def test_a_1mm_opening_holding_three_default_tracks_is_judged_to_hold_three():
-    """Default class: 0.2 mm track, 0.15 mm clearance, pitch 0.35 mm. Three tracks through the 1.0 mm opening, at
-    y = 9.6, 9.95, 10.3, are each legal (kernel) and 0.35 mm apart (clear of each other). The oracle counts one track
+    """Default class: 0.2 mm track, 0.15 mm clearance, pitch 0.35 mm. Three tracks through the middle of the 1.0 mm opening,
+    at y = 9.65, 10, 10.35, are each legal (kernel) and 0.35 mm apart (clear of each other). The oracle counts one track
     per 0.5 mm cell region (capacity 1.43 against an integer demand of 1 per net) and calls one net unfittable."""
     snap = gap_board(3)
     tech = T.resolve(snap["technology"])
     k = Kernel(snap, tech, copper="locked", rule_set="plan")
     default = tech["classes"]["Default"]
     pitch = default["track_width"] + default["clearance"]
-    ys = [GAP[0] + default["track_width"] / 2.0 + i * pitch for i in range(3)]
+    ys = [sum(GAP) / 2.0 + (i - 1) * pitch for i in range(3)]
     for y in ys:
         assert k.track_legal((WALL_X[0] - 1.0, y), (WALL_X[1] + 1.0, y), default["track_width"], "F.Cu", None), y
     r = oracle.run(snap, board=F_ONLY)

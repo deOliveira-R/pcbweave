@@ -28,12 +28,12 @@ from __future__ import annotations
 
 import math
 
-from .check import Walls, cells, obstacle_hits, point_segment
+from .check import SLACK, Walls, cells, obstacle_hits, point_segment
 from .layer import COPPER
 
-ARC_SAG = 0.001                    # mm: the corners of an arc's straight pieces lie at most this far outside the
-                                   # arc (chosen: a fifth of the surplus on every clearance, so two arcs round one
-                                   # point, cut into different pieces, still keep their distance)
+ARC_SAG = SLACK / 2                # mm: the corners of an arc's straight pieces lie at most this far outside the
+                                   # arc (half of what a drawing may fall short: two arcs that face each other may both
+                                   # stick out, so what has room is never short for the way an arc is drawn)
 ARC_STEP = math.radians(15.0)      # the largest turn of one straight piece, however small the arc
 END_INSET = 0.5                    # the first pull lets a wire out of its copper at least this share of its width
                                    # from the ends of the side (chosen: half a width)
