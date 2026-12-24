@@ -642,6 +642,18 @@ minutes); 16 in three orders each remain. (The version before the margin went.)
 - **KiCad** finds nothing beyond the designer's board on 21 of the 48 runs of the move and on 19 of the passes. What it finds is
   always of something the router was never told (item 18 below).
 
+**Once more without the margin** (all 18, three orders, each to its own end; it had been foretold, but these boards had been seen):
+
+- Seventeen came out as whole as was foretold: the board with 33 exact fits has 0 open in each order (35 to 37 before), a large one that
+  the passes did not finish has 0 in three orders, in 1.7 to 2.3 hours on the cloud. One keeps the 4 that it had, and one has 1 open in
+  one order of three.
+- The cost did not move: -0.6% in the sum of 12 boards, each from its own end to its own end, and none more than 0.7% dearer.
+- **Foretold wrong: the board with 12 exact fits.** 16 open in two orders, the same ones, after 8.5 and 14 hours; the third order had not ended
+  after 16. The margin was not what held them. The openings in the solder mask reach as far beyond that board's pads as its clearance, so a wire that
+  leaves a pad of one chip at the clearance touches the neighbour's opening, where KiCad lets nothing pass. With the openings none of the 16 has a way on an
+  empty board; without them all have. The designer's own board has at least 199 such errors, where KiCad stops counting. Hours of search cannot
+  help there: that a connection has no way on an empty board could be found, and said, in seconds.
+
 These 18 are ordinary boards from now on. The next claim needs new ones.
 
 ## Open, in the order it was meant to be done
