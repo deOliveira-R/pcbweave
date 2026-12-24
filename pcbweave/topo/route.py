@@ -141,6 +141,7 @@ def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improv
             shape[(net, via_type)] = (one, via.obstacles(snapshot, [one], names, pad_clearance)[0])
         one, obs = shape[(net, via_type)]
 
+        clearance = max(clearance, R.holes_apart((vt["diameter"] - vt["drill"]) / 2.0))
         drill[c] = Drill(at, vt["diameter"] / 2.0, clearance, _Make(conns[c][0], [obs[name] for name in names], serial))
         drill[c].via = one
     for net, ps in found.items():

@@ -82,9 +82,7 @@ def zones(B, parts):
         for k in range(ol.OutlineCount()):
             poly, local = chain(ol.COutline(k)), None
             if ref is not None:
-                part = parts[ref]
-                local = S.canonical([list(S.to_local(part, q)) for q in poly])
-                poly = [list(S.to_board(part, q)) for q in local]
+                poly, local = carried(poly, parts[ref])
             if z.GetIsRuleArea():
                 forbids = [name for name, on in (("tracks", z.GetDoNotAllowTracks()), ("vias", z.GetDoNotAllowVias()),
                                                  ("pads", z.GetDoNotAllowPads()), ("footprints", z.GetDoNotAllowFootprints()),
@@ -98,6 +96,55 @@ def zones(B, parts):
                                    clearance=mm(clr.value() if hasattr(clr, "value") else clr),
                                    pad_connection=PAD_CONNECTION[z.GetPadConnection()], part=ref, local=local))
     return keepouts, copper
+
+
+def carried(poly, part):
+    """What is drawn at `poly` by a footprint: (its polygon on the board, the one in its part's library frame)."""
+    local = S.canonical([list(S.to_local(part, q)) for q in poly])
+    return [list(S.to_board(part, q)) for q in local], local
+
+
+def drawn(B, parts, on):
+    """Text and graphics on the layers of `on` ({KiCad layer: the copper layer it is written under}), the board's and then the
+    footprints' (which follow their part, as areas do): [(the item, its footprint or None, a snapshot entry)]. One polygon a piece,
+    never smaller than what is drawn; one with holes is cut open, so that it has one outline and what is inside a ring stays outside
+    the polygon."""
+    out, max_error = [], B.b.GetDesignSettings().m_MaxError
+    owned = [(d, None) for d in B.b.GetDrawings()]
+    owned += [(d, fp) for fp in sorted(B.b.GetFootprints(), key=lambda f: f.GetReference())
+              for d in list(fp.GraphicalItems()) + list(fp.GetFields())]
+    for d, fp in owned:
+        if isinstance(d, pcbnew.PCB_FIELD) and not d.IsVisible():
+            continue
+        for lay in (l for l in on if d.IsOnLayer(l)):
+            ps = pcbnew.SHAPE_POLY_SET()
+            if hasattr(d, "TransformTextToPolySet"):            # (a text box and a dimension are text and lines)
+                d.TransformTextToPolySet(ps, 0, max_error, pcbnew.ERROR_OUTSIDE)
+            if type(d) not in (pcbnew.PCB_TEXT, pcbnew.PCB_FIELD):
+                d.TransformShapeToPolygon(ps, lay, 0, max_error, pcbnew.ERROR_OUTSIDE)
+            ps.Simplify()
+            ps.Fracture()
+            for k in range(ps.OutlineCount()):
+                poly, local = chain(ps.COutline(k)), None
+                ref = fp.GetReference() if fp else None
+                if fp:
+                    poly, local = carried(poly, parts[ref])
+                out.append((d, fp, dict(layers=[on[lay]], polygon=poly, part=ref, local=local)))
+    # in a fixed order: KiCad keeps a board's drawings by their identity, which a copy of the board changes
+    return sorted(out, key=lambda x: (x[2]["part"] or "", x[2]["layers"], x[2]["polygon"]))
+
+
+def drawings(B, parts):
+    """What is drawn on copper layers: copper that no pad, track, via or pour is. `net_tie`: it joins the nets of its footprint's pads."""
+    return [dict(net=net_name(d) if hasattr(d, "GetNetname") else None, net_tie=bool(fp and fp.IsNetTie()), **e)
+            for d, fp, e in drawn(B, parts, {l: B.name[l] for l in B.copper})]
+
+
+def mask_openings(B, parts):
+    """What is drawn on the solder-mask layers: the mask is open there, over the outer copper layer beneath. KiCad has nothing against
+    copper under the openings of a footprint that allows bridges."""
+    on = {mask: B.name[cu] for cu, mask in ((pcbnew.F_Cu, pcbnew.F_Mask), (pcbnew.B_Cu, pcbnew.B_Mask)) if cu in B.name}
+    return [e for _, fp, e in drawn(B, parts, on) if not (fp and fp.AllowSolderMaskBridges())]
 
 
 def courtyard(fp, part):
@@ -194,6 +241,10 @@ def pad_entry(B, q, part):
     # the solder-mask opening over the pad's copper, as KiCad resolves it (pad, else footprint, else board)
     entry["mask_opening"] = {B.name[cu]: mm(q.GetSolderMaskExpansion(cu)) for cu, mask in MASK_OVER
                              if not npth and cu in B.name and lset.Contains(cu) and lset.Contains(mask)}
+    own = q.GetLocalClearance()                 # (its own, else its footprint's; KiCad takes 0 for none)
+    own = q.GetParentFootprint().GetLocalClearance() if own is None else own
+    if own:
+        entry["clearance"] = mm(own)
     return entry
 
 
@@ -287,7 +338,8 @@ def export(path, technology, source=None):
     return {"schema": S.SCHEMA, "units": "mm",
             "source": {"board": source or str(path), "kicad_version": pcbnew.Version()},
             "technology": tech_ref, "intent": None, "outline": out_line, "cutouts": cutouts, "layers": layers,
-            "keepouts": keepouts, "copper_zones": copper, "parts": parts, "nets": nets,
+            "keepouts": keepouts, "copper_zones": copper, "drawings": drawings(B, parts),
+            "mask_openings": mask_openings(B, parts), "parts": parts, "nets": nets,
             "plane_nets": sorted({l["plane_net"] for l in layers if l["plane_net"]}), "tracks": tracks, "vias": vias,
             "unrouted": unrouted(board)}
 

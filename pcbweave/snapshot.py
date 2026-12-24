@@ -172,13 +172,22 @@ def move_part(part, x, y, rotation, face=None):
     return part
 
 
+# what a snapshot holds as polygons that may belong to a part (`drawings` and `mask_openings`: none before December 2026)
+AREAS = ("keepouts", "copper_zones", "drawings", "mask_openings")
+
+
 def owned_areas(snapshot, ref):
-    """The keep-outs and copper zones that belong to this part (they came with its footprint)."""
-    return [z for z in snapshot["keepouts"] + snapshot["copper_zones"] if z["part"] == ref]
+    """The areas of every kind (AREAS) that belong to this part (they came with its footprint)."""
+    return [z for kind in AREAS for z in snapshot.get(kind, ()) if z["part"] == ref]
+
+
+def without_areas(snapshot, refs):
+    """{kind: the snapshot's areas of it less those of the parts `refs`}, to put in place of the snapshot's own."""
+    return {kind: [z for z in snapshot[kind] if z["part"] not in refs] for kind in AREAS if kind in snapshot}
 
 
 def place_part(snapshot, ref, x, y, rotation, face=None):
-    """Place a part of the snapshot (in place): the part, its pads and the keep-outs and copper zones it owns."""
+    """Place a part of the snapshot (in place): the part, its pads and the areas it owns (`owned_areas`)."""
     part = snapshot["parts"][ref]
     flips = face is not None and face != part["face"]
     move_part(part, x, y, rotation, face)

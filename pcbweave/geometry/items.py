@@ -4,7 +4,8 @@ Read once from a snapshot (docs/CONTRACTS.md section 3) and its technology (sect
 the numbers come from the technology file, and the few of this module's own are named below with their origin.
 
 Which items count:
-- copper: pads (on the layers their `layers` list names, never their part's face), tracks, vias;
+- copper: pads (on the layers their `layers` list names, never their part's face), tracks, vias, and what is drawn on copper
+  layers (text, logos: the snapshot's `drawings`);
 - holes: drilled pads (plated or not) and vias, on every layer the hole passes;
 - keep-outs: KiCad rule areas, with what each forbids;
 - the board edge: the outline and the cut-outs, as segments;
@@ -18,7 +19,7 @@ import math
 
 from .. import snapshot as S
 from ..schemas import technology as T
-from .primitives import arc_points
+from .primitives import arc_points, core_distance, point_in_polygon
 
 # mm: a track arc is cut into chords that stay this close to the true arc (chosen: 1 µm, the order of KiCad's own
 # 1 nm unit times the rounding of a flattened arc; far below any clearance)
@@ -41,10 +42,11 @@ DRC_EPSILON = 5e-4
 STRICT = DRC_EPSILON + UNIT
 # Rule sets (see Rules): "drc" is exactly what KiCad's DRC checks; "plan" adds what our own steps promise on top
 RULE_SETS = ("drc", "plan")
+REACH = 2 * OUTLINE_ERROR      # mm: a pad that lies in a mask opening by no more only touches it (each of the two outlines may be off by one)
 EXACT_SHAPES = ("circle", "oval", "roundrect", "rect")   # pad shapes known from their size; of any other, the outline
 COPPER_SETS = ("all", "locked")     # which tracks and vias are obstacles: every one, or only locked (fixed) copper
 # copper item kinds
-PAD, TRACK, VIA = "pad", "track", "via"
+PAD, TRACK, VIA, DRAWING = "pad", "track", "via", "drawing"
 SURFACE_KINDS = ("smd", "connector")   # pad kinds whose copper is on one face only (no hole)
 DEFAULT_CLASS = "Default"   # the class of every net no rule names (KiCad's name; docs/CONTRACTS.md, board.toml [rules])
 
@@ -116,6 +118,11 @@ class Rules:
     def via_type(self, via_type):
         return self.tech["via_types"][via_type]
 
+    def holes_apart(self, ring):
+        """The copper clearance at which the hole of a via with this ring of copper round it is far enough from the hole of any via
+        of the technology (0 or less: the holes ask nothing on top)."""
+        return self.hole_to_hole - ring - min((v["diameter"] - v["drill"]) / 2.0 for v in self.tech["via_types"].values())
+
     def widen(self, room):
         """A pad's mask opening reaches `room` beyond its copper: the searches look that far."""
         self.max_clearance = max(self.max_clearance, room)
@@ -130,9 +137,9 @@ NO_OPENING = {}        # an item with no solder-mask opening (every item but a p
 
 
 class Item:
-    """One obstacle: `kind` (pad, track, via, hole, keepout, edge, paste), `key` (its identity: ("pad", (ref, i)),
+    """One obstacle: `kind` (pad, track, via, drawing, hole, keepout, edge, paste), `key` (its identity: ("pad", (ref, i)),
     ("track", k), ("via", k), ...), `net`, `layers` (frozenset), the core (`core_kind`: point, segment, polygon) and
-    its `radius`, `clearance` (its net class's), `track_clearance` (against tracks: raised by pad_clearance),
+    its `radius`, `clearance` (its net class's; a hole's: what other nets' copper keeps from it), `track_clearance` (against tracks: raised by pad_clearance),
     `opening` ({layer: how far a pad's solder-mask opening reaches beyond its copper, and what is asked on top
     (STRICT, or the plan's slack)}: other nets' copper stays out),
     `bbox` (core box grown by the radius), `info` (pad kind for pads, forbids for keep-outs, else None) and `traced`
@@ -221,6 +228,19 @@ def hole_core(part, pad):
     return "segment", (put(0.0, -(h / 2.0 - r)), put(0.0, h / 2.0 - r)), r
 
 
+def _reaches_into(it, polygon):
+    """Does a pad's shape reach into this polygon, further than REACH?"""
+    c = [it.core] if it.core_kind == "point" else list(it.core)
+    if it.core_kind == "polygon":           # (its corners drawn in towards its middle by REACH: one that only touches lies clear)
+        mx, my = sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c)
+        c = [(x + (mx - x) * REACH / d, y + (my - y) * REACH / d) for x, y in c if (d := math.dist((x, y), (mx, my))) > REACH]
+        if point_in_polygon(*polygon[0], c):
+            return True
+    sides = [(c[0], c[0])] if len(c) == 1 else [tuple(c)] if len(c) == 2 else list(zip(c, c[1:] + c[:1]))
+    least = max(it.radius - REACH, 0.0)
+    return any(core_distance("segment", s, "polygon", polygon) <= least for s in sides)
+
+
 def track_pieces(track):
     """A track as straight pieces [(a, b), ...]: one for a line, chords for an arc (ARC_MAX_ERROR)."""
     if "mid" in track:
@@ -252,10 +272,13 @@ class Board:
             extra = R.pad_clearance.get(ref, 0.0)
             for i, pad in enumerate(part["pads"]):
                 key = (PAD, (ref, i))
+                # KiCad takes a pad's own clearance in place of its class's; here it never makes the clearance smaller
+                own = pad["clearance"] + R.slack if "clearance" in pad else 0.0
+                R.widen(own)
                 if pad["layers"]:
                     kind, core, r = pad_core(part, pad)
                     traced = pad["shape"] not in EXACT_SHAPES
-                    cl = R.clearance(pad["net"])
+                    cl = max(R.clearance(pad["net"]), own)
                     opening = {l: o + max(STRICT, R.slack) for l, o in pad.get("mask_opening", {}).items() if o > 0.0}
                     R.widen(max(opening.values(), default=0.0))
                     it = Item(PAD, key, pad["net"], pad["layers"], kind, core, r + OUTLINE_ERROR * (outer and traced), cl, max(cl, extra),
@@ -264,7 +287,9 @@ class Board:
                     self.pad_items[(ref, i)] = it
                 if pad["drill"]:
                     kind, core, r = hole_core(part, pad)
-                    self.holes.append(Item("hole", key, pad["net"], all_layers, kind, core, r, info=pad["kind"]))
+                    # (round copper the pad's own clearance counts from the copper; an unplated hole has none)
+                    self.holes.append(Item("hole", key, pad["net"], all_layers, kind, core, r,
+                                           max(R.hole_clearance, 0.0 if pad["layers"] else own), info=pad["kind"]))
             face_layer = self.layers[0] if part["face"] == "F" else self.layers[-1]
             for j, poly in enumerate(part["paste"]):
                 self.paste.append(Item("paste", ("paste", (ref, j)), None, [face_layer], "polygon",
@@ -282,10 +307,27 @@ class Board:
             span = S.via_span(snapshot, v)
             self.copper.append(Item(VIA, (VIA, k), v["net"], span, "point", at, v["diameter"] / 2.0,
                                     R.clearance(v["net"])))
-            self.holes.append(Item("hole", (VIA, k), v["net"], span, "point", at, v["drill"] / 2.0, info="via"))
+            self.holes.append(Item("hole", (VIA, k), v["net"], span, "point", at, v["drill"] / 2.0,
+                                   R.hole_clearance, info="via"))
+        for k, d in enumerate(snapshot.get("drawings", ())):       # (none in a snapshot from before December 2026)
+            if d["net_tie"]:
+                # Copper of several nets at once, which an Item cannot say: KiCad lets the tracks of all of them cross it. Its pads,
+                # which it lies between, keep the others away. TEMPORARY: a tie so long that a track fits between its pads needs
+                # an Item of several nets, in both engines.
+                continue
+            self.copper.append(Item(DRAWING, (DRAWING, k), d["net"], d["layers"], "polygon", [tuple(p) for p in d["polygon"]], 0.0,
+                                    R.clearance(d["net"])))
         for k, z in enumerate(snapshot["keepouts"]):
             self.keepouts.append(Item("keepout", ("keepout", k), None, z["layers"], "polygon",
                                       [tuple(p) for p in z["polygon"]], 0.0, info=frozenset(z["forbids"])))
+        # KiCad lets a drawn opening of the mask expose copper of one net. Where no pad reaches into it that is a pour's, or none:
+        # closed to tracks and vias. TEMPORARY: one that pads reach into should be closed to every net but theirs, and closes
+        # nothing, as an obstacle here is closed to all or is copper of one net (docs/ROUTER_NOTES.md, item 20).
+        for k, z in enumerate(snapshot.get("mask_openings", ())):
+            it = Item("keepout", ("mask_opening", k), None, z["layers"], "polygon", [tuple(p) for p in z["polygon"]], 0.0,
+                      info=frozenset(("tracks", "vias")))
+            if not any(p.layers & it.layers and _reaches_into(p, it.core) for p in self.pad_items.values()):
+                self.keepouts.append(it)
         self.outline = [tuple(p) for p in snapshot["outline"]]
         self.cutouts = [[tuple(p) for p in c] for c in snapshot["cutouts"]]
         for k, poly in enumerate([self.outline] + self.cutouts):

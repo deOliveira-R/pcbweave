@@ -30,7 +30,7 @@ outlines, differential pairs, power, through-hole and easy ones, over all sizes.
 
 Forty were picked and five could not be prepared: two split an inner plane between several nets, one has a paste margin
 that differs by axis, one an outline that is not closed, one zones on no copper layer. Custom rules (`.kicad_dru`) go
-to KiCad's check; the router does not read them.
+to KiCad's check, and the router is told the distances in them that hold for the whole board (`pcbweave/bench/custom.py`).
 
 ## The scripts
 

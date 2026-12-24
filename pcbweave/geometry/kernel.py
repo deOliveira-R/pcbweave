@@ -198,7 +198,7 @@ class Kernel:
             if d - r - h.radius > horizon:     # the new copper covers the new hole, so no hole rule reaches further
                 continue
             if net is None or h.net != net:
-                note("hole_clearance", h.key, None, d - r - h.radius - R.hole_clearance)
+                note("hole_clearance", h.key, None, d - r - h.radius - h.clearance)
             if is_via:
                 note("hole_to_hole", h.key, None, d - hole - h.radius - R.hole_to_hole)
         # keep-outs that forbid this kind of item on a layer it occupies

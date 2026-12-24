@@ -241,7 +241,7 @@ def _snapshot(s):
                            % (k, v["via_type"], v["diameter"], v["drill"], v["layers"]))
         if v["net"] is not None and v["net"] not in s["nets"]:
             out.append("via %d: net %s is not in nets" % (k, v["net"]))
-    for z in s["keepouts"] + s["copper_zones"]:
+    for z in s["keepouts"] + s["copper_zones"] + [dict(d, name=kind) for kind in ("drawings", "mask_openings") for d in s.get(kind, [])]:
         if not set(z["layers"]) <= known:
             out.append("zone %r: unknown layers %s" % (z["name"], z["layers"]))
         if (z["part"] is None) != (z["local"] is None):
@@ -253,7 +253,7 @@ def _snapshot(s):
             elif not S.same_polygon(z["polygon"], [list(S.to_board(p, q)) for q in z["local"]], FRAME_TOL):
                 out.append("zone %r of %s: polygon is not to_board(part, local): moved without place_part()?"
                            % (z["name"], z["part"]))
-    for z in s["copper_zones"]:
+    for z in s["copper_zones"] + [dict(d, name="(a drawing)") for d in s.get("drawings", [])]:
         if z["net"] is not None and z["net"] not in s["nets"]:
             out.append("copper zone %r: net %s is not in nets" % (z["name"], z["net"]))
     return out

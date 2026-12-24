@@ -27,7 +27,7 @@ import sys
 from .. import kicad
 from ..campaign import settings
 from ..campaign.run import DRC_SEVERITIES, drc_counts
-from . import current, legacy, rules
+from . import current, custom, legacy, rules
 
 HERE = pathlib.Path(__file__).resolve().parent
 TECH_ENV = "PCBWEAVE_TECH_DIR"          # where a step looks technology files up (pcbweave.schemas.technology)
@@ -68,6 +68,8 @@ def prepare(reference, job, margins="board"):
     project = json.loads(beside[PROJECT].read_text()) if PROJECT in beside else None
     # (a file whose rules cannot be read is refused here, before any folder is made)
     own = current.rules(project) if project else legacy.rules(text)
+    asked, not_taken = custom.rules(beside[CUSTOM_RULES].read_text()) if CUSTOM_RULES in beside else ({}, [])
+    own = own.at_least(asked)
     tech = rules.technology(own, rules.copper_layers(text), margins)
     job.mkdir(parents=True)
     ref, bare = job / "ref.kicad_pcb", job / "bare.kicad_pcb"
@@ -90,7 +92,7 @@ def prepare(reference, job, margins="board"):
     doc = {"reference": {"check": reference_check, "track_length": round(length, 1), "vias": vias},
            "references_renamed": renamed, "margins": margins,
            "mask_opening": rules.mask_opening(bare.read_text(errors="replace")),
-           "min_track_width": tech["rules"]["min_track_width"]}
+           "min_track_width": tech["rules"]["min_track_width"], "custom_rules_not_taken": not_taken}
     (job / "job.json").write_text(json.dumps(doc, indent=1) + "\n")
     return doc
 

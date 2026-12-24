@@ -161,7 +161,7 @@ were found by taking it away.
   2. *Shapes known only as straight pieces* (8 runs, 6 of them among those 80): KiCad gives a pad of a free shape and the arcs of
      the board's edge so, with the pieces up to its maximum error (5 µm) inside the true shape, and its check measures to the true
      one.
-  3. *Rules the router was never told* (4 runs, two boards), in a board's own `.kicad_dru`: item 20 below.
+  3. *Rules the router was never told* (4 runs, two boards), in a board's own `.kicad_dru`: item 21 below (read since).
 
   The last 4 are at a pour and at a logo, which the router does not see.
 - **The law was asked of KiCad** (10.0.8), with made-up boards: every kind of pair, at several angles, with gaps round the limit.
@@ -706,16 +706,17 @@ These 18 are ordinary boards from now on. The next claim needs new ones.
     question as the pad cut in two: where on its pad may a wire end. The amounts fit this exactly; that the drawn ends
     stand at the middle is read from the code and not checked on the drawings. The change is not tried. On four other
     boards it is rare: another point of the pad would do for 58 of 2958 short pieces.
-18. **What a board has and a snapshot does not say.** On 49 boards (the 33 of the benchmark and 16 of the 18 above) every error
-    that KiCad finds beyond the designer's own is of one of these, or of a rules file (item 20), a pour, or a via type with a ring
-    below the board's own minimum:
-    - a clearance that a pad has for itself: 1.2 mm round a mounting hole where the router leaves 0.2 (23 to 39 errors a run on
-      one board, 4 on another);
-    - text and graphics on a copper layer: a logo on TK44, a jumper's label on one board (1 to 3 a run each);
-    - an opening drawn as a graphic on a mask layer (3 a run on one board);
-    - a net that KiCad names `unconnected-(...)` and that still has two pads: on one board the designer joined them, the router is
-      not told that they belong together.
+18. **What a board has and a snapshot does not say.** Drawings on copper, a pad's own clearance and drawn mask openings are in the
+    snapshot since December 2026 (KiCad's law on each was asked with made-up boards). Checked by KiCad, errors a run before and
+    after: 23 to 39 round the mounting holes of one board, 0; 4 at pads and 3 at openings on another, 0; 1 to 2 at TK44's logo, 0;
+    no new kind of error, and nine benchmark boards have any of it, and the six whose copper changed cost +0.04% in the mean. A drawing with a net is a
+    connection: on one board the router had laid 315 mm where 70 were wanting. What is still not said: a net that KiCad names
+    `unconnected-(...)` and that has two pads (on one board the designer joined them).
 19. **By how much a narrow mm is worse** than one of its net's width is chosen (it counts 1 more), not measured.
-20. **A board's own rules in a `.kicad_dru` are not read**: the technology has to say them. Two of the 33 benchmark boards have such
-    a file, and KiCad finds more on them than on the designer's board (on one the file asks 0.254 mm to holes without copper
-    where the router was told 0.250).
+20. **An obstacle is closed to every net or is copper of one**, and two things are neither: a mask opening drawn over several pads
+    should be closed to all nets but theirs (now it closes nothing; without a pad in it, it is closed to all), and a net tie is
+    copper of all the nets it joins (now it is left out: on six ties no foreign track fits between the pads). One more kind of
+    obstacle, closed to all but some nets, in both engines, would say both.
+21. **Of a board's own rule file (`.kicad_dru`) the benchmark reads the distances that hold for the whole board** (`bench/custom.py`):
+    to holes, between holes, to the edge, between tracks. A rule for some items only (a pad to a track) is named in job.json and
+    not kept. Two boards had more hole errors than KiCad counts (199, 195) and have none; one of them costs 4.6% more for it.

@@ -8,14 +8,15 @@ shape, so that copper drawn clear of the polygon is clear of the shape; the exce
 (1 / cos(pi / ARC_SIDES) - 1): 2.2 um on a 0.5 mm via.
 
 A drilled pad or via is copper with a hole in it: another net keeps the larger of its clearance from the copper
-and the hole's clearance less the ring of copper round the hole (`_ring`: the narrowest, whatever the pad's shape).
+and the hole's clearance less the ring of copper round the hole (`_ring`: the narrowest, whatever the pad's shape). A via keeps
+so much, too, that its hole is far enough from another via's.
 """
 from __future__ import annotations
 
 import math
 
 from ..geometry import Kernel
-from ..geometry.items import STRICT
+from ..geometry.items import STRICT, VIA
 from ..geometry.primitives import core_distance, point_in_polygon, point_polygon_edges
 from .layer import COPPER, VOID, Layer, Obstacle
 
@@ -88,14 +89,17 @@ def obstacles(kernel, layer):
             clearance = it.against(layer)
             h = holes.get(it.key)
             if h is not None:
-                clearance = max(clearance, R.hole_clearance - max(_ring(it, h), 0.0))
+                ring = max(_ring(it, h), 0.0)
+                clearance = max(clearance, R.hole_clearance - ring)
+                if it.kind == VIA:              # (two new vias know each other as copper only: `Ground` has the holes that stand)
+                    clearance = max(clearance, R.holes_apart(ring))
             shape = grown(it.core, it.radius) if it.traced else polygon(it.core_kind, it.core, it.radius)
             out.append(Obstacle(shape, it.net, clearance, COPPER, it.key,
                                 core=[it.core] if it.core_kind == "point" else it.core, grow=it.radius))
             copper_keys.add(it.key)
     for h in b.holes:
         if layer in h.layers and h.key not in copper_keys:
-            out.append(Obstacle(polygon(h.core_kind, h.core, h.radius), None, R.hole_clearance, VOID, ("hole",) + tuple(h.key)))
+            out.append(Obstacle(polygon(h.core_kind, h.core, h.radius), None, h.clearance, VOID, ("hole",) + tuple(h.key)))
     for z in b.keepouts:
         if "tracks" in z.info and layer in z.layers:
             out.append(Obstacle(polygon(z.core_kind, z.core, 0.0), None, STRICT, VOID, z.key))

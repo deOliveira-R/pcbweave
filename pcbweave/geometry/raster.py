@@ -142,7 +142,7 @@ def margin_field(kernel, layer, grid, net=None, width=None, clearance=None, beyo
             _lower(field, grid, it, half + R.pair(cq, it.against(layer)), beyond)
     for h in b.holes:
         if layer in h.layers and (net is None or h.net != net):
-            _lower(field, grid, h, half + R.hole_clearance, beyond)
+            _lower(field, grid, h, half + h.clearance, beyond)
     for z in b.keepouts:
         if "tracks" in z.info and layer in z.layers:
             _lower(field, grid, z, half + STRICT, beyond)

@@ -1,5 +1,6 @@
 """The board as the router's layers see it (`topo.board`): the polygon of an obstacle contains its shape, and what is known less
 exactly, or judged more strictly, is kept from by as much more."""
+import copy
 import math
 
 import pytest
@@ -52,6 +53,35 @@ def test_the_routers_kernels_keep_more_from_a_pad_of_a_free_shape_and_from_the_b
         L = topo_board.build(routers)[FRONT]
         assert L.rims[0].clearance == pytest.approx(EDGE + more)
         assert min(y for _, y in L.obstacles[0].polygon) == pytest.approx(top - (more if shape == "free" else 0.0))
+
+
+@pytest.mark.parametrize("holes", [0.1, 0.9])
+def test_two_vias_whose_copper_keeps_its_clearance_have_their_holes_as_far_apart_as_the_board_asks(holes):
+    tech = copy.deepcopy(TECH)
+    tech["rules"]["min_hole_to_hole"] = holes
+    name, t = min(tech["via_types"].items(), key=lambda kv: kv[1]["diameter"] - kv[1]["drill"])
+    tech["via_types"] = {name: t}
+    for c in tech["classes"].values():
+        c["via_type"] = name
+    b = make_board({})
+    b["vias"] = [{"net": "A", "at": [10.0, 10.0], "diameter": t["diameter"], "drill": t["drill"], "layers": list(t["layers"]),
+                  "via_type": name, "locked": True}]
+    ob, = topo_board.obstacles(Kernel(b, tech, outer=True), FRONT)
+    assert t["diameter"] + ob.clearance - t["drill"] >= holes - EXACT
+    if holes < CLEARANCE:                       # (where the copper keeps them apart already, nothing is added)
+        ring = (t["diameter"] - t["drill"]) / 2
+        assert ob.clearance == pytest.approx(max(CLEARANCE, tech["rules"]["min_hole_clearance"] - ring))
+
+
+@pytest.mark.parametrize("shape", ["rect", "oval", "custom"])
+@pytest.mark.parametrize("over, closed", [(0.0, True), (0.004, True), (0.3, False)])
+def test_an_opening_that_pads_only_touch_is_closed_and_one_they_reach_into_is_not(shape, over, closed):
+    # the strip between the halves of a solder jumper: their copper ends at its edges
+    more = {"outline": box(-0.5, -0.75, 0.5, 0.75)} if shape == "custom" else {}
+    pads = [make_pad(str(k), n, shape, (1.0, 1.5), at=(x, 0.0), **more) for k, n, x in ((1, "A", -0.65), (2, "B", 0.65))]
+    b = make_board({"J": make_part("F", 10.0, 10.0, 0.0, pads)})
+    b["mask_openings"] = [{"layers": [FRONT], "polygon": box(9.85 - over, 9.25, 10.15 + over, 10.75), "part": None, "local": None}]
+    assert bool(Kernel(b).board.keepouts) == closed
 
 
 def test_the_routers_kernels_keep_the_rule_from_the_true_arc_of_a_track():

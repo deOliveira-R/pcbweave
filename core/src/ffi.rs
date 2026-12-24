@@ -90,7 +90,7 @@ struct Call { call: String, #[serde(default)] slack: f64, #[serde(default)] name
     #[serde(default)] seed: u64, #[serde(default)] first: u64, #[serde(default)] most: u64 }
 pub type Log = extern "C" fn(*const c_char);
 /// What is said across the border: raised with every change of it, here and in `compiled.py` (`PROTOCOL`).
-pub const PROTOCOL: u32 = 11;
+pub const PROTOCOL: u32 = 12;
 
 fn call(w: &mut Weave, c: Call, log: Log) -> Value {
     let watch = c.watch;

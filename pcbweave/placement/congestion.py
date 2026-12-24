@@ -121,13 +121,12 @@ def zone_nets(snapshot, moving):
 
 def baseline(snapshot, grid, moving):
     """Per cell, the overflow of the nets with no pad on a moving part, with the moving parts absent (their pads and
-    the keep-outs they own take no capacity): what no placement of them changes."""
+    the areas they own take no capacity): what no placement of them changes."""
     moving = set(moving)
     out = copy.deepcopy(snapshot)
     for ref in moving:
         out["parts"][ref]["pads"] = []
-    out["keepouts"] = [z for z in out["keepouts"] if z["part"] not in moving]
-    out["copper_zones"] = [z for z in out["copper_zones"] if z["part"] not in moving]
+    out.update(S.without_areas(out, moving))
     cap = sum(raster.capacity(Kernel(out, copper="locked"), grid, layers=routing_layers(out)).values())
     nets = zone_nets(snapshot, moving)
     others = {n: b for n, b in rudy.net_boxes(snapshot).items() if n not in nets}

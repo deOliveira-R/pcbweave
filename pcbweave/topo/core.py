@@ -270,7 +270,7 @@ class Ground:
         self._core = compiled.hold("ground_new", {
             "copper": [dict(item(it), cl=it.clearance, open=[it.opening.get(name, 0.0) for name in b.layers] if it.opening else [],
                             surface=it.kind == PAD and it.info in SURFACE_KINDS) for it in b.copper],
-            "holes": [item(h) for h in b.holes], "keepouts": [item(z) for z in b.keepouts if "vias" in z.info],
+            "holes": [dict(item(h), cl=h.clearance) for h in b.holes], "keepouts": [item(z) for z in b.keepouts if "vias" in z.info],
             "paste": [item(p) for p in b.paste], "edges": [item(e) for e in b.edges], "outline": b.outline, "cutouts": b.cutouts,
             "reach": R.reach, "hole_clearance": R.hole_clearance, "hole_to_hole": R.hole_to_hole, "edge": R.edge, "plan": R.plan,
             "xs": xs, "ys": ys})

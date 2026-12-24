@@ -16,7 +16,7 @@ OFF = "off"
 NAME = {"darwin": "libpcbweave_core.dylib", "win32": "pcbweave_core.dll"}.get(sys.platform, "libpcbweave_core.so")
 # in the package where it was installed, in the source tree where it was built (`setup.py`; `cargo build --release`)
 PLACES = (pathlib.Path(__file__).resolve().parent / NAME, pathlib.Path(__file__).resolve().parents[1] / "core" / "target" / "release" / NAME)
-PROTOCOL = 11                   # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
+PROTOCOL = 12                   # what is said across the border: raised with every change of it, here and in `core/src/ffi.rs`
 FNV = (0xcbf29ce484222325, 0x100000001b3, 2 ** 64)      # FNV-1a, 64 bits: its offset basis, its prime, its size (as `core/build.rs`)
 Log = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
 _lib = None

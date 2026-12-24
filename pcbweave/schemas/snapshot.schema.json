@@ -89,6 +89,20 @@
     "$ref": "#/$defs/copper_zone"
    }
   },
+  "drawings": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/drawing"
+   },
+   "description": "text and graphics on copper layers. Absent: made before December 2026, not known"
+  },
+  "mask_openings": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/mask_drawing"
+   },
+   "description": "what is drawn on the solder-mask layers. Absent: made before December 2026, not known"
+  },
   "parts": {
    "type": "object",
    "propertyNames": {
@@ -352,6 +366,112 @@
     }
    }
   },
+  "drawing": {
+   "type": "object",
+   "required": [
+    "net",
+    "net_tie",
+    "layers",
+    "polygon",
+    "part",
+    "local"
+   ],
+   "additionalProperties": false,
+   "description": "copper that is drawn: one piece of a text or graphic on a copper layer, never smaller than the copper. One with holes is cut open along a line to each",
+   "properties": {
+    "net": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/net"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "net_tie": {
+     "type": "boolean",
+     "description": "drawn by a footprint that is a net tie: it joins the nets of the footprint's pads on purpose, and is copper of each"
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "minItems": 1
+    },
+    "polygon": {
+     "$ref": "urn:pcbweave:common#/$defs/polygon"
+    },
+    "part": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/ref"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "the part whose footprint carries it (it moves and flips with the part), or null: drawn on the board"
+    },
+    "local": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/polygon"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "for a part's area: its polygon in the part's LIBRARY frame ('polygon' = to_board(part, local)); null otherwise"
+    }
+   }
+  },
+  "mask_drawing": {
+   "type": "object",
+   "required": [
+    "layers",
+    "polygon",
+    "part",
+    "local"
+   ],
+   "additionalProperties": false,
+   "description": "one piece of a text or graphic on a mask layer: the solder mask is open there, over the outer copper layer that `layers` names",
+   "properties": {
+    "layers": {
+     "type": "array",
+     "items": {
+      "$ref": "urn:pcbweave:common#/$defs/layer"
+     },
+     "minItems": 1
+    },
+    "polygon": {
+     "$ref": "urn:pcbweave:common#/$defs/polygon"
+    },
+    "part": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/ref"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "the part whose footprint carries it (it moves and flips with the part), or null: drawn on the board"
+    },
+    "local": {
+     "oneOf": [
+      {
+       "$ref": "urn:pcbweave:common#/$defs/polygon"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "for a part's area: its polygon in the part's LIBRARY frame ('polygon' = to_board(part, local)); null otherwise"
+    }
+   }
+  },
   "part": {
    "type": "object",
    "additionalProperties": false,
@@ -581,6 +701,11 @@
       "type": "number"
      },
      "description": "by outer copper layer where the solder mask is open over the pad: how far the opening reaches beyond the pad's copper, mm (negative: the mask covers the pad's rim). Other nets' copper inside an opening is KiCad's solder_mask_bridge. Absent: no opening known"
+    },
+    "clearance": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "the clearance the pad (or its footprint) has for itself, mm: KiCad takes it in place of the net class's; for an npth pad, from its hole. Absent: none"
     }
    }
   },

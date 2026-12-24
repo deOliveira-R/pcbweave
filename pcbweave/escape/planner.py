@@ -152,7 +152,7 @@ def _obstacle_snapshot(snapshot, ref, assignable, placed, access, preroutes, tec
     if not placed:
         gone = {r for r, p in snap["parts"].items() if not p["fixed"] and r != ref}
         snap["parts"] = {r: p for r, p in snap["parts"].items() if r not in gone}
-        snap["keepouts"] = [k for k in snap["keepouts"] if k["part"] not in gone]
+        snap.update(S.without_areas(snap, gone))
     return snap
 
 

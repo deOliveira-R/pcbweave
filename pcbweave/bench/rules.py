@@ -1,7 +1,7 @@
 """What a benchmark board's file says whatever its format, and its own rules as a technology file.
 
 Where the rules are kept depends on the format: `legacy` reads them from a KiCad 5 board file, `current` from the
-project file beside a later one. Both give the same thing, a `Rules`, and everything after that is one path."""
+project file beside a later one, and what a board's own rule file asks on top from `custom`. All give the same thing, a `Rules`, and everything after that is one path."""
 from __future__ import annotations
 
 import math
@@ -20,6 +20,15 @@ class Rules(NamedTuple):
     under the technology's names for them (`rules` in a technology file); one it does not state is the base's."""
     classes: dict
     minimums: dict
+
+    def at_least(self, asked):
+        """These rules with no minimum below what `asked` (`custom.rules`) says, and no class's clearance below its `clearance`; a
+        minimum not stated here is at least the base's."""
+        base = T.load_file(BASE, T.PACKAGE_TECH_DIR)["rules"]
+        asked = dict(asked)
+        least = asked.pop("clearance", 0.0)
+        return self._replace(classes={name: dict(c, clearance=max(c["clearance"], least)) for name, c in self.classes.items()},
+                             minimums=dict(self.minimums, **{k: max(v, self.minimums.get(k, base[k])) for k, v in asked.items()}))
 
 
 def copper_layers(text):

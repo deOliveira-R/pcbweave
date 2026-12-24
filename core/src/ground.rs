@@ -146,7 +146,7 @@ impl Ground {
             if h.layers & span == 0 { continue }
             let d = distance(at, h.kind, &h.core);
             if d - v.r - h.r > horizon { continue }
-            if h.net != v.net && bad(d - v.r - h.r - g.hole_clearance) { return false }
+            if h.net != v.net && bad(d - v.r - h.r - h.cl) { return false }
             if bad(d - v.hole - h.r - g.hole_to_hole) { return false }
         }
         for k in self.keepouts.near(at, reach) {

@@ -183,7 +183,7 @@ def obstacles(snapshot, vias, names, pad_clearance=None):
     would make them were they the snapshot's next vias."""
     n0 = len(snapshot["vias"])
     # (a via's obstacle is its own copper, hole and class: the board's parts and keep-outs are left out of the asking)
-    kernel = Kernel(dict(snapshot, tracks=[], vias=list(vias), parts={}, keepouts=[]), copper="all", pad_clearance=pad_clearance)
+    kernel = Kernel(dict(snapshot, tracks=[], vias=list(vias), parts={}, keepouts=[], drawings=[], mask_openings=[]), copper="all", pad_clearance=pad_clearance)
     out = [{} for _ in vias]
     for name in names:
         for ob in board.obstacles(kernel, name):
