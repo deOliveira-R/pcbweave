@@ -59,6 +59,13 @@ second of processor a free part, at least ten):
   ones; only another run does. A run decides over its whole first half: what it costs at 30% of its work correlates with what it
   ends at by 0.57, at half of it by 0.78. A race that stops the worst runs early gains 0.3 points: not worth having.
 
+- **One run** (`search = 1` in a recipe) is 1.6e7 of counted work for each pad on a net that a free part has, the middle of what
+  these runs took (half of them 1.0e7 to 2.2e7), so it lasts 0.3 to 1.6 s a free part. On the two real boards that is
+  1.4 times the long runs above and 4 times the short ones. No unit fits all boards: what a run needs is tries a free part
+  (between boards that goes with what a run loses by a correlation of -0.54, the work a pad hardly), and a try on a board
+  whose nets have many pads costs fifty times one on a board of small nets. Those boards lose most (7 to 10% at 120 to 440
+  tries a part).
+
 ## How exact a search for a place is
 
 Parts were taken one at a time off 15 boards (13 public ones and the two real ones), 326 cold and 326 warm; every legal place of

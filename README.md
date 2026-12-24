@@ -23,9 +23,10 @@ Python 3.13 or later. KiCad 10 is needed only by the steps that read or write a 
 uv tool install git+https://github.com/deOliveira-R/pcbweave     # the `pcbweave` command
 ```
 
-The router's inner loop is compiled while installing, which needs a Rust compiler ([rustup.rs](https://rustup.rs)) and takes
-about a minute. Without one the package installs too and routes with the Python router: much slower, and only the first of
-two steps, a legal board that is not made shorter and may lack connections the second step would close.
+The router's inner loop and the placer's search are compiled while installing, which needs a Rust compiler
+([rustup.rs](https://rustup.rs)) and takes about a minute. Without one the package installs too and routes with the Python
+router: much slower, and only the first of two steps, a legal board that is not made shorter and may lack connections the
+second step would close. The placer then has its older stages only.
 `route` says which of the two it uses. Having installed Rust later, install again (`uv tool install --reinstall ...`).
 
 The router's result depends on the code, so a project that must get the same board from the same inputs installs a
@@ -93,7 +94,7 @@ example), the check interface and the fixtures.
 - `pcbweave/geometry/`: the geometry kernel: clearances between shapes, as KiCad's rule check judges them.
 - `pcbweave/checks/`: one module per check, found automatically.
 - `pcbweave/floorplan/`, `placement/`, `placer/`, `escape/`, `plane/`, `preroute/`, `oracle/`, `topo/`, `campaign/`, `finish/`, `bench/`, `report/`, `flow/`: the steps.
-- `core/`: the topological router's inner loop compiled (Rust). built when the package is
+- `core/`: what is compiled (Rust): the topological router's inner loop and the placer's search. Built when the package is
   installed, or with `cargo build --release` there after a change of it; without it the Python router runs (`docs/BOARD_MODEL.md`, section 8).
 - `pcbweave/templates/`: fan-out templates (one JSON file each).
 - `pcbweave/tech/`, `pcbweave/mcu/`: the technology files and MCU pin files (package data; `PCBWEAVE_TECH_DIR` names

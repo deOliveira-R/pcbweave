@@ -1,4 +1,5 @@
-"""One placement run: start -> anneal -> legalise, set by a recipe (a dict; in a study, a condition).
+"""One placement run, set by a recipe (a dict; in a study, a condition): start -> anneal -> legalise, or one search in the
+compiled core (`search.py`), which does all three at once.
 
 Recipe keys (defaults in RECIPE):
   start       "springs" (the spring guess, then spreading), "random" (the no-guess baseline) or "placed" (the
@@ -14,12 +15,15 @@ Recipe keys (defaults in RECIPE):
   net_weight_island   the energy's airwire weight for nets inside one group (1 = off)
   crossings   weight of the charge on crossing airwires in the annealing energy (0 = off, 1 = the measured charge:
               terms.CROSSING_CHARGE mm of airwire a crossing)
+  search      0 = the stages; else the compiled search, for so many times the work of one run (`search.one_run`). It starts
+              from nothing, or from start = "placed", where only what costs less then stands. The energy it searches is the
+              one these keys set: level, bands, separation, net_weight_island, crossings. The others are the stages' own.
 """
 from __future__ import annotations
 
 import time
 
-from . import metrics
+from . import metrics, search
 from .anneal import anneal, random_start
 from .board import Board
 from .legalize import legalize, onto_ground
@@ -27,7 +31,8 @@ from .problem import net_weights
 from .springs import solve_springs, spread, spring_list
 
 RECIPE: dict = dict(start="springs", island=1.0, level=None, bands=0.0, separation=0.0, accept0=0.2, window=None,
-              temps=100, per_part=30, t_end_ratio=1e-3, lam=(1.0, 200.0), net_weight_island=1.0, crossings=0.0)
+              temps=100, per_part=30, t_end_ratio=1e-3, lam=(1.0, 200.0), net_weight_island=1.0, crossings=0.0, search=0.0)
+STARTS = "springs", "random", "placed"
 
 
 def recipe(**kw):
@@ -36,6 +41,8 @@ def recipe(**kw):
         raise ValueError(f"unknown recipe keys: {sorted(unknown)}")
     r = dict(RECIPE)
     r.update(kw)
+    if r["start"] not in STARTS:
+        raise ValueError(f"start: {r['start']!r}")
     return r
 
 
@@ -48,27 +55,41 @@ def run(prob, rec, seed=0):
     b = Board(prob, net_weights(prob, island=rec["net_weight_island"], level=rec["level"])
               if rec["net_weight_island"] != 1.0 else weights, eval_weights=weights)
     b.set_separation(rec["separation"])         # before spreading: the spread pushes dirty and fragile apart too
-    stages = {}
-    guess = None
-    if rec["start"] == "random":
-        random_start(b, seed)
-    elif rec["start"] == "springs":
-        sp = spring_list(b, island=rec["island"], level=rec["level"])
-        solve_springs(b, sp)
-        stages["springs"] = metrics.score(b)
-        spread(b, sp, seed=seed)
-        stages["spread"] = metrics.score(b)
-        guess = b.placement()
-    elif rec["start"] == "placed":
-        onto_ground(b)
-    else:
-        raise ValueError(f"start: {rec['start']!r}")
+    trace, stages = [], {}
+    guess = None if rec["search"] else started(b, rec, seed, stages)
     b.set_crossings(rec["crossings"])
     if rec["bands"]:
         b.set_bands(rec["bands"], rec["level"])
-    trace = []
-    anneal(b, seed=seed, accept0=rec["accept0"], temps=rec["temps"], per_part=rec["per_part"], trace=trace,
-           window0=rec["window"], t_end_ratio=rec["t_end_ratio"], lam=tuple(rec["lam"]))
-    illegal = legalize(b)
+    if rec["search"]:
+        illegal = searched(b, rec, seed, trace)
+    else:
+        anneal(b, seed=seed, accept0=rec["accept0"], temps=rec["temps"], per_part=rec["per_part"], trace=trace,
+               window0=rec["window"], t_end_ratio=rec["t_end_ratio"], lam=tuple(rec["lam"]))
+        illegal = legalize(b)
     return dict(seed=seed, seconds=round(time.time() - t, 1), score=metrics.score(b), illegal=illegal, trace=trace,
                 stages=stages, guess=guess, placement=b.placement())
+
+
+def started(b, rec, seed, stages):
+    """Put the parts where the annealing begins; the scores on the way go to `stages`. Returns the spring guess, if made."""
+    if rec["start"] == "random":
+        random_start(b, seed)
+        return None
+    if rec["start"] == "placed":
+        onto_ground(b)
+        return None
+    sp = spring_list(b, island=rec["island"], level=rec["level"])
+    solve_springs(b, sp)
+    stages["springs"] = metrics.score(b)
+    spread(b, sp, seed=seed)
+    stages["spread"] = metrics.score(b)
+    return b.placement()
+
+
+def searched(b, rec, seed, trace):
+    """The compiled search in place of the stages. The trace holds what it minimises (`search.py`), by its tries so far.
+    Returns the parts it found no legal place for."""
+    placed = rec["start"] == "placed"
+    found = search.run(b, seed, rec["search"] * search.one_run(b), placed=placed, hot=0.0 if placed else None)
+    trace += [(tries, round(least, 1)) for _, _, _, least, tries in found["told"]]
+    return [b.refs[i] for i in found["off"]]

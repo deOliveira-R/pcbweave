@@ -64,7 +64,7 @@ your own pre-routing aids, Freerouting, measure).
 | **Board** | a problem plus one placement, with the energy kept up to date move by move | `board.py` |
 | **Term** | one part of the energy, with its own cache and move-by-move update | `terms.py` |
 | **Stage** | a function on a board: spring guess, spreading, annealing, legalisation | `springs.py`, `anneal.py`, `legalize.py` |
-| **Recipe** | one run's settings: start, temperatures, which terms are on | `pipeline.py` |
+| **Recipe** | one run's settings: the stages or the compiled search, start, temperatures, which terms are on | `pipeline.py` |
 | **Study** | recipes (conditions) × seeds, with parameter sweeps, from a TOML file | `study.py`, [docs/study-format.md](../../docs/placer/study-format.md) |
 | **Airwire** | an edge of a net's minimum spanning tree over its pads; two of different nets that cross are a crossing | `airwires.py` |
 | **Metrics** | weighted airwire length, airwire crossings, group cohesion, separation, netlist clustering | `metrics.py` |
@@ -106,11 +106,21 @@ Plane nets (e.g. GND on an inner plane) carry no airwire. A part with copper on 
 
 ## The compiled search
 
-`search.run(board, seed, work)` puts all of this in one step, in the compiled core (`core/src/place/`): parts come off the
-board and go back where they cost least, by chance while it is warm, and the placement is legal at every moment, so nothing
-is spread, penalised or repaired. It knows the energy's wirelength (straight, not at 45°), springs, bands, separation and
-crossings, and every rule for the ground; prices, reserved sites and rooms not yet. It is not behind `study` yet. What it
-gives and where its constants come from: [docs/PLACER_NOTES.md](../../docs/PLACER_NOTES.md).
+With `search` in the recipe one step does all of this, in the compiled core (`core/src/place/`): parts come off the board
+and go back where they cost least, by chance while it is warm, and the placement is legal at every moment, so nothing is
+spread, penalised or repaired. It knows the energy's wirelength (straight, not at 45°), springs, bands, separation and
+crossings, and every rule for the ground; a problem with prices or reserved sites it refuses, those are the stages'.
+
+```toml
+[conditions.search]
+search = 1.0            # so many times the work of one run (about a second a free part); the stages' own keys then say nothing
+crossings = 1.0
+bands = 3.0
+separation = 1.0
+```
+
+Give it several seeds and take the best: that is worth more than one long run. What it gives and where its constants come
+from: [docs/PLACER_NOTES.md](../../docs/PLACER_NOTES.md). From Python: `search.run(board, seed, work)`.
 
 ## What experiments have shown
 

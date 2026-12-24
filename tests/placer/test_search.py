@@ -14,6 +14,7 @@ from pcbweave.placer import search
 from pcbweave.placer.board import Board
 from pcbweave.placer.geometry import ROTS, box_gap, segments_cross
 from pcbweave.placer.ground import Ground
+from pcbweave.placer.pipeline import run
 from pcbweave.placer.problem import SCHEMA, net_weights, validate
 from pcbweave.placer.terms import CROSSING_CHARGE
 
@@ -140,7 +141,7 @@ def test_a_part_goes_to_its_best_legal_place(alone):
 def test_a_warm_part_is_drawn_from_its_heat_bath(alone, temperature):
     for b, costs in alone:
         told = search.run(b, seed=2, work=4e6, hot=temperature, cold=temperature)["told"]
-        means = np.array([mean for _, t, mean, _ in told if t == temperature])
+        means = np.array([mean for _, t, mean, *_ in told if t == temperature])
         e = np.array(list(costs.values()))
         weight = np.exp(-(e - e.min()) / temperature)
         exact = (e * weight).sum() / weight.sum()
@@ -217,6 +218,45 @@ def test_what_the_core_does_not_know_is_refused():
     prob["reserved"] = {"F": [[5.0, 5.0, 0.5]]}
     with pytest.raises(ValueError, match="not known to the core"):
         search.run(ready(validate(prob)), seed=1, work=1)
+
+
+# ------------------------------------------------------------------------------------------------- as one run of the pipeline
+
+SHORT = dict(search=0.02, crossings=1.0, bands=1.0, separation=1.0)     # (a fiftieth of a run: enough for eight parts)
+
+
+def test_a_recipe_may_ask_for_the_search_in_place_of_the_stages():
+    prob = board(3, free=8, fixed=3)
+    stages, found = run(prob, dict(temps=5, per_part=5), seed=1), run(prob, SHORT, seed=1)
+    assert set(found) == set(stages) and found["illegal"] == [] and found["score"]["overlap"] < DUST
+    b = ready(prob)
+    itself = search.run(b, seed=1, work=SHORT["search"] * search.one_run(b))
+    assert found["placement"] == b.placement()
+    tries, numbers = zip(*found["trace"])
+    assert list(tries) == sorted(tries) and tries[-1] <= itself["tries"] and min(numbers) == pytest.approx(itself["number"], abs=0.06)      # (told to 0.1)
+
+
+def test_without_the_core_a_search_is_refused_and_not_replaced_by_the_stages(monkeypatch):
+    monkeypatch.setenv(compiled.SWITCH, compiled.OFF)
+    with pytest.raises(compiled.CoreError, match="only the compiled core"):
+        run(board(3, free=8, fixed=3), SHORT, seed=1)
+
+
+def test_from_a_placement_the_pipelines_search_only_makes_it_better():
+    prob = board(4, free=8, fixed=3)
+    first = run(prob, dict(temps=5, per_part=5, crossings=1.0, bands=1.0, separation=1.0), seed=0)
+    assert first["illegal"] == []
+    for ref, (x, y, rot) in first["placement"].items():
+        prob["parts"][ref].update(x=round(x * 4) / 4, y=round(y * 4) / 4, rot=rot)
+    before, after = ready(prob), ready(prob)
+    after.load_placement(run(prob, dict(SHORT, start="placed"), seed=1)["placement"])
+    assert before.illegal_total() < DUST and number(after) <= number(before)
+
+
+def test_a_part_the_pipelines_search_finds_no_place_for_is_named():
+    prob = board(5, free=4, fixed=4)
+    prob["parts"]["P1"] = part(20.0, 20.0, 6.0, 4.0, [(0, 0), (1, 0), (0, 1)], prob["parts"]["P1"]["pad_nets"])
+    assert run(validate(prob), SHORT, seed=1)["illegal"] == ["P1"]
 
 
 # ------------------------------------------------------------------------------------------------------------------ the ground

@@ -3,7 +3,7 @@
 A study runs several recipes (conditions) on several seeds in parallel and writes, to `out`:
 - `results.json`: every run;
 - `summary.md`: a table of each condition's best (legal first) and median run;
-- `convergence`: the energy while annealing;
+- `convergence`: the energy while annealing (of a search: what it minimises, crossings and rules with it);
 - `best_*`: each condition's best placement; `guess_*`: its initial guess.
 
 Pictures are PNG when `rsvg-convert` is installed, otherwise SVG.
@@ -50,7 +50,8 @@ All recipe keys:
 - `accept0`, `window`;
 - `temps`, `per_part`, `t_end_ratio`, `lam`;
 - `net_weight_island`;
-- `crossings`.
+- `crossings`;
+- `search` (the compiled search in place of the stages, for so many runs' work: [README](../../pcbweave/placer/README.md)).
 
 An unknown key is an error.
 

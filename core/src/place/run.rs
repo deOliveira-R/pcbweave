@@ -26,9 +26,9 @@ pub struct Ask {
     pub hot: Option<f64>,
     pub cold: Option<f64>,
 }
-/// How far a run was, its temperature, and the mean and the least number since it told that last.
+/// How far a run was, its temperature, the mean and the least number since it told that last, and its tries so far.
 #[derive(Serialize)]
-pub struct Told(f64, f64, f64, f64);
+pub struct Told(f64, f64, f64, f64, u64);
 #[derive(Serialize)]
 pub struct Answer {
     /// x, y and quarter turns of every part, and which are off the board
@@ -63,7 +63,7 @@ pub fn run(problem: Problem, ask: &Ask) -> Answer {
         let number = t.board.number();
         if number < best.0 - LEAST { best = (number, t.board.now.clone()) }
         since.add(number);
-        if share * TOLD as f64 >= told.len() as f64 { told.push(Told(share, now, since.sum / since.n, since.least)); since = Since::default() }
+        if share * TOLD as f64 >= told.len() as f64 { told.push(Told(share, now, since.sum / since.n, since.least, t.made)); since = Since::default() }
     }
     if best.0 < t.board.number() - LEAST { t.board.now.clone_from(&best.1) }
     let (b, s) = (&t.board, &t.board.now);

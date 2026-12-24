@@ -18,6 +18,10 @@ from .geometry import ROTS
 from .terms import CROSSING_CHARGE
 
 WORD = 64                       # places a number of the map holds (as `core/src/place/places.rs`)
+# How much work one run is, for each pad on a net that a free part has: the middle of what runs of a second a free part took on
+# 28 boards (half of them 1.0e7 to 2.2e7). 3.2 times as much is worth 2 points, the best of so many runs more than that:
+# docs/PLACER_NOTES.md.
+WORK_PER_PAD = 1.6e7
 
 
 def places(b, i, rot):
@@ -65,6 +69,11 @@ def problem(b):
                 groups=[dict(parts=members, pads=pads) for _, members, pads in b.bands.groups], group_weight=b.bands.weight,
                 apart=[(i, j, far) for (i, j), far in b.sep.pairs.items()], apart_weight=b.sep.weight,
                 middle=((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2))
+
+
+def one_run(b):
+    """The work of one run on this board, so that it takes about as long a part on any of them."""
+    return WORK_PER_PAD * sum(not b.fixed[i] for _, _, pins in b.nets for i, _ in pins)
 
 
 def run(b, seed, work, placed=False, hot=None, cold=None):
