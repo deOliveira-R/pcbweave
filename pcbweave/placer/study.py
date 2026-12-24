@@ -16,7 +16,7 @@ import subprocess
 import time
 from multiprocessing import Pool
 
-from . import metrics, plot
+from . import metrics, plot, routed
 from .board import Board
 from .pipeline import RECIPE, run
 from .problem import load, net_weights
@@ -63,9 +63,12 @@ def conditions(cfg):
 
 
 def _job(job):
-    name, rec, seed, problem = job
-    r = run(load(problem), rec, seed)
+    name, rec, seed, problem, judge = job
+    prob = load(problem)
+    r = run(prob, rec, seed)
     r["cond"] = name
+    if judge and not r["illegal"]:
+        r["routed"] = routed.score(judge, prob, r["placement"])
     return r
 
 
@@ -82,9 +85,11 @@ def _png(svg_path):
 
 
 def best_run(runs):
-    """The lowest-energy run that ended legal (any run if none did)."""
-    legal = [r for r in runs if not r["illegal"]]
-    return min(legal or runs, key=lambda r: r["score"]["energy"])
+    """Of the runs that ended legal (of all if none did) the one that costs least: routed, in a study that routes them, else by energy."""
+    legal = [r for r in runs if not r["illegal"]] or runs
+    if all("routed" in r for r in legal):
+        return min(legal, key=lambda r: (r["routed"]["open"], r["routed"]["cost"]))
+    return min(legal, key=lambda r: r["score"]["energy"])
 
 
 def main(path, seeds=None, only=None, merge=False, jobs=None):
@@ -97,7 +102,10 @@ def main(path, seeds=None, only=None, merge=False, jobs=None):
     seeds = seeds or cfg.get("seeds", 4)
     conds = conditions(cfg)
     names = only or list(conds)
-    jobs_ = [(n, conds[n][2], s, problem) for n in names for s in range(seeds)]
+    judge = routed.judge(cfg["route"], base) if "route" in cfg else None
+    if judge:
+        routed.bare_board(judge, load(problem))         # (a board that does not fit is refused before any run)
+    jobs_ = [(n, conds[n][2], s, problem, judge) for n in names for s in range(seeds)]
     t = time.time()
     with Pool(min(len(jobs_), jobs or max(1, (os.cpu_count() or 2) - 1))) as pool:
         res = pool.map(_job, jobs_)
@@ -151,14 +159,15 @@ def summary_table(summary, names, label, ref_name):
     """Markdown: per condition the best (legal first) and median run, legality and the separation rules."""
     ref = summary["reference"]
     keys = TABLE_KEYS + [k for k in ref if k.startswith(("cohesion_", "gap_", "intrusion_"))]
-    lines = ["| Condition | Run | " + " | ".join(keys) + " | illegal runs |",
-             "|---" * (len(keys) + 3) + "|",
-             f"| {ref_name} | | " + " | ".join(str(ref[k]) for k in keys) + " | |"]
+    judged = ["open", "cost", "vias"] if any("routed" in r for r in summary["runs"]) else []
+    lines = ["| Condition | Run | " + " | ".join(keys + ["routed " + k for k in judged]) + " | illegal runs |",
+             "|---" * (len(keys) + len(judged) + 3) + "|",
+             f"| {ref_name} | | " + " | ".join([str(ref[k]) for k in keys] + [""] * len(judged)) + " | |"]
     for n in names:
         rs = sorted((r for r in summary["runs"] if r["cond"] == n), key=lambda r: r["score"]["energy"])
         bad = sum(1 for r in rs if r["illegal"])
         for tag, r in (("best", best_run(rs)), ("median", rs[len(rs) // 2])):
             lines.append(f"| {label(n)} | {tag} (seed {r['seed']}) | "
-                         + " | ".join(str(r["score"].get(k, "")) for k in keys)
+                         + " | ".join([str(r["score"].get(k, "")) for k in keys] + [str(r.get("routed", {}).get(k, "")) for k in judged])
                          + f" | {bad} / {len(rs)} |")
     return "\n".join(lines) + "\n"

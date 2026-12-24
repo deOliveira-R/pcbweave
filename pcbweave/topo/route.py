@@ -33,6 +33,8 @@ from __future__ import annotations
 import math
 from collections import Counter
 
+from .. import schemas
+from ..geometry import pad_clearances
 from ..geometry.primitives import core_distance
 from ..schemas.technology import TREE_CHAIN, TREE_FREE, TREE_STAR, width_ladder
 from ..snapshot import via_span
@@ -89,6 +91,15 @@ class _Make:
         self.serial[0] += 1
         return [Obstacle([(x + xy[0], y + xy[1]) for x, y in ob.polygon], self.net, ob.clearance, ob.kind,
                          (NEW_VIA, self.serial[0]), core=[tuple(xy)], grow=ob.grow) for ob in self.shapes]
+
+
+def pads_apart(snapshot, intent=None, everywhere=None):
+    """{part: how far other nets' copper keeps from its pads}: the board description's, and `everywhere` for every
+    part where it is more (None when there is neither)."""
+    pads = pad_clearances(schemas.load_board(intent)) if intent else {}
+    if everywhere:
+        pads.update({ref: max(everywhere, pads.get(ref, 0.0)) for ref in snapshot["parts"]})
+    return pads or None
 
 
 def route(snapshot, pad_clearance=None, log=None, watch=None, order=None, improve=None, tries=None):

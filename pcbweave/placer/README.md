@@ -119,7 +119,8 @@ bands = 3.0
 separation = 1.0
 ```
 
-Give it several seeds and take the best: that is worth more than one long run. What it gives and where its constants come
+Give it several seeds and take the best: that is worth more than one long run, and more still when the best is the one that
+routes best (`[route]` in the study file, [study-format.md](../../docs/placer/study-format.md)). What it gives and where its constants come
 from: [docs/PLACER_NOTES.md](../../docs/PLACER_NOTES.md). From Python: `search.run(board, seed, work)`.
 
 ## What experiments have shown
@@ -140,7 +141,7 @@ On two real 4-layer boards of about 100 parts each, filling 41 % and 51 % of the
 
 ```
 pcbweave/placer/         geometry, problem, ground, terms, board, springs, anneal, legalize, pipeline, study,
-                         metrics, plot, search (the compiled one), __main__ (command line)
+                         metrics, plot, search (the compiled one), routed (what a run costs routed), __main__ (command line)
 pcbweave/placer/kicad/   export (board -> problem), route (compare placements by routing), strip
 tests/placer/            synthetic boards only
 examples/placer/         a small synthetic board and a study

@@ -47,6 +47,14 @@ narrower than its net may be.
 - Between good placements of ONE board the routed number less the airwires scatters by 3.4%, and nothing made of straight lines
   was found that says which way.
 
+## Which of several runs to take
+
+The least number is a guess at the least wiring. Taking of eight runs' placements the one that *routes* best (`[route]` in a
+study), and judging the choice in an order of the connections it had not seen, costs 1.45% less than taking the one with the
+least airwires and crossings (26 public boards with nothing left open: lower on 11, the same choice on 10, higher on 3 by at most
+0.9%; 8 to 10% lower on three boards whose runs all lie within 6% of each other). Routing only the best three gives 0.5%.
+Going on from there by small moves, each judged by routing, gives about as much again on other boards, for hundreds of routings.
+
 ## How long a run, and how many
 
 Measured with 1568 runs of the 28 public boards, in work counted, against the best placement known of each (a *run*: about a

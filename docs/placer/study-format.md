@@ -37,6 +37,9 @@ base = "warm_rules"             # named warm_rules[bands=1.0,separation=0.5], ..
 bands = [1.0, 3.0, 10.0]
 separation = [0.5, 1.0, 2.0]
 
+[route]                         # optional: judge every legal run by routing it (below)
+snapshot = "board.snapshot.json" # the same board, without tracks
+
 [plot]
 legend = [["supply", "supply"], ["mcu", "MCU"]]
 [plot.palette]                  # colours by group label; globs allowed
@@ -54,6 +57,15 @@ All recipe keys:
 - `search` (the compiled search in place of the stages, for so many runs' work: [README](../../pcbweave/placer/README.md)).
 
 An unknown key is an error.
+
+With a `[route]` table every run that ended legal is also routed, by the topological router, and a condition's best run is the
+one that leaves the fewest connections open and then costs least (mm of track, 5 mm a via, each mm below its class's width once
+more) in place of the one with the least energy. The table and `results.json` say what each run's board costs. Its keys:
+- `snapshot`: the board as `pcbweave snapshot export` writes it, without copper that is not locked. Every part of the problem has
+  to be in it, the fixed ones where the problem has them;
+- `intent`, `pad_clearance`: as the options of `pcbweave route`.
+
+It is worth having where several runs end nearly alike ([PLACER_NOTES.md](../PLACER_NOTES.md)), and takes a routing a run.
 
 ```
 pcbweave placer study study.toml --seeds 6 --only warm_rules,cool --merge --jobs 8

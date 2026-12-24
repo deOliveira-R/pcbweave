@@ -20,19 +20,8 @@ import json
 import sys
 import time
 
-from .. import schemas
-from ..geometry import pad_clearances
 from . import frames, watch
-from .route import route
-
-
-def _pads(snapshot, intent=None, everywhere=None):
-    """{part: how far other nets' copper keeps from its pads}: the board description's, and `everywhere` for every
-    part where it is more (None when there is neither)."""
-    pads = pad_clearances(schemas.load_board(intent)) if intent else {}
-    if everywhere:
-        pads.update({ref: max(everywhere, pads.get(ref, 0.0)) for ref in snapshot["parts"]})
-    return pads or None
+from .route import pads_apart, route
 
 
 def main(argv=None):
@@ -55,7 +44,7 @@ def main(argv=None):
     with open(a.snapshot) as f:
         snapshot = json.load(f)
     start = time.time()
-    pads = _pads(snapshot, a.intent, a.pad_clearance)
+    pads = pads_apart(snapshot, a.intent, a.pad_clearance)
     watching = watch.both(a.trace and watch.Trace(a.trace), a.ledger and watch.Ledger(a.ledger),
                           a.frames and frames.Frames(a.frames))
     done = route(snapshot, pads, lambda m: print("%7.0f s %s" % (time.time() - start, m), flush=True), watching, a.order, a.improve, a.tries)
