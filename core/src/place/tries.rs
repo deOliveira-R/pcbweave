@@ -5,7 +5,7 @@
 //! before it is judged. Each gets the same work.
 use super::board::{Board, Place, State, TURNS};
 use super::price::Look;
-use super::rect::{high, long, wide};
+use super::rect::long;
 use super::seat::seat;
 use super::{Chance, LEAST, OFF_COST};
 use crate::num::P;
@@ -72,20 +72,19 @@ impl Tries {
     /// All of these come off and go back one by one, the large ones first as a rule (nothing is in their way yet).
     pub fn refill(&mut self, parts: &[usize]) {
         for i in parts { self.board.take_off(*i) }
-        let sized = parts.iter().map(|i| (-self.size(*i) * blurred(BLUR_OF_SIZE, &mut self.pick), *i)).collect();
+        let sized = parts.iter().map(|i| (-self.board.size(*i) * blurred(BLUR_OF_SIZE, &mut self.pick), *i)).collect();
         for i in in_order(sized) { self.back(i) }
     }
     /// Every part to the legal place nearest to where it stands, the large ones first, turned as it is as long as that has a place.
     pub fn onto_places(&mut self, parts: &[usize]) {
         for i in parts { self.board.take_off(*i) }
-        for i in in_order(parts.iter().map(|i| (-self.size(*i), *i)).collect()) {
+        for i in in_order(parts.iter().map(|i| (-self.board.size(*i), *i)).collect()) {
             let was = self.board.now.at[i];
             let turns = std::iter::once(was.turn).chain(TURNS.into_iter().filter(|t| *t != was.turn));
             let place = turns.filter_map(|turn| Some(Place { at: self.board.legal(i, turn, |_| true)?.nearest(was.at, self.board.problem.grid)?.1, turn })).next();
             if let Some(place) = place { self.board.put(i, place) }
         }
     }
-    fn size(&self, i: usize) -> f64 { let b = self.board.turn(i, self.board.now.at[i].turn).courtyard; wide(b) * high(b) }
 
     /// A part goes back where it finds a seat; without one it stays off.
     fn back(&mut self, i: usize) {

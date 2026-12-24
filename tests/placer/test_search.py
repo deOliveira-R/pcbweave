@@ -22,7 +22,7 @@ DUST = 1e-9                                                     # mm^2: parts th
 pytestmark = pytest.mark.skipif(not compiled.there(), reason="the compiled core is not built (cargo build --release in core/)")
 
 
-def part(w, h, x, y, pads, nets, fixed=False, side="F", groups=None):
+def part(w, h, x, y, pads, nets, fixed=False, side="F", groups=None, margin=0.5):
     """A w x h part with its pads where they are given for rotation 0, turned as KiCad turns it: x, y go to y, -x."""
     geom = {}
     for k, rot in enumerate(ROTS):
@@ -31,8 +31,19 @@ def part(w, h, x, y, pads, nets, fixed=False, side="F", groups=None):
             at = [(q, -p) for p, q in at]
         a, b = (w, h) if k % 2 == 0 else (h, w)
         geom[str(rot)] = dict(box=[-a / 2, -b / 2, a / 2, b / 2], pads=[list(p) for p in at])
-    return dict(side=side, x=x, y=y, rot=0, fixed=fixed, both_faces=False, edge_margin=0.5, groups=groups or {}, pad_numbers=[str(k) for k in range(len(pads))],
+    return dict(side=side, x=x, y=y, rot=0, fixed=fixed, both_faces=False, edge_margin=margin, groups=groups or {}, pad_numbers=[str(k) for k in range(len(pads))],
                 pad_nets=list(nets), geom=geom)
+
+
+def problem(parts, name, size, springs=(), rules=None):
+    """The parts on a board of this size, as a problem file says it."""
+    on = {}
+    for ref, p in parts.items():
+        for q, n in enumerate(p["pad_nets"]):
+            if n:
+                on.setdefault(n, []).append([ref, q])
+    return validate(dict(schema=SCHEMA, name=name, gap=0.2, grid=0.25, outline=[[0, 0], [size[0], 0], list(size), [0, size[1]]], parts=parts, nets=on,
+                         springs=list(springs), rules=rules or dict(group_levels=[], net_weights=[], pad_groups=[], separation=[])))
 
 
 def board(seed, free, fixed=8, size=(12.0, 9.0), nets=6):
@@ -44,15 +55,9 @@ def board(seed, free, fixed=8, size=(12.0, 9.0), nets=6):
         pads = [(-0.4 * w, 0.0), (0.4 * w, 0.0), (0.1, 0.3 * h)]
         parts["P%d" % k] = part(w, h, x, y, pads, [rng.choice(["N%d" % n for n in range(nets)] + [None]) for _ in pads], fixed=k >= free,
                                 side=rng.choice("FFB"), groups={"kind": rng.choice(["a", "b", "c"])})
-    on = {}
-    for ref, p in parts.items():
-        for q, n in enumerate(p["pad_nets"]):
-            if n:
-                on.setdefault(n, []).append([ref, q])
-    return validate(dict(schema=SCHEMA, name="random", gap=0.2, grid=0.25, outline=[[0, 0], [size[0], 0], size, [0, size[1]]], parts=parts, nets=on,
-                         springs=[["P0", 0, "P%d" % free, 1], ["P0", 2, "P%d" % (free + 1), 0]],
-                         rules=dict(group_levels=["kind"], net_weights=[dict(touching=["P%d" % free], factor=2.5)], pad_groups=[["P%d" % free, 0, "a"]],
-                                    separation=[dict(level="kind", dirty="a", fragile=["b"], range=3.0)])))
+    return problem(parts, "random", size, springs=[["P0", 0, "P%d" % free, 1], ["P0", 2, "P%d" % (free + 1), 0]],
+                   rules=dict(group_levels=["kind"], net_weights=[dict(touching=["P%d" % free], factor=2.5)], pad_groups=[["P%d" % free, 0, "a"]],
+                              separation=[dict(level="kind", dirty="a", fragile=["b"], range=3.0)]))
 
 
 def ready(prob, crossings=1.0, rules=1.0):
@@ -183,6 +188,28 @@ def test_a_part_without_a_legal_place_is_named_and_left_where_it_was():
     b = ready(validate(prob))
     found = search.run(b, seed=1, work=1e5)
     assert [b.refs[i] for i in found["off"]] == ["P1"] and (b.x[b.idx["P1"]], b.y[b.idx["P1"]]) == (6.0, 4.0)
+
+
+def tight(seed):
+    """A large part with eight nets, each with an end held in a corner, and twelve small ones: together they fill four fifths of it."""
+    rng, w, h, nets = random.Random(seed), 8.0, 7.0, ["N%d" % n for n in range(8)]
+    corners = [(x, y) for x in (0.5, w - 0.5) for y in (0.5, h - 0.5)]
+    parts = {"J%d" % k: part(0.5, 0.5, x, y, [(0, 0)], [nets[k]], fixed=True, margin=0.1) for k, (x, y) in enumerate(corners)}
+    parts["LARGE"] = part(4.6, 3.4, 4.0, 3.5, [(1.3 * (k % 4) - 2.0, 2.4 * (k // 4) - 1.2) for k in range(8)], nets, margin=0.1)
+    for k in range(12):
+        a, c = [(2.0, 1.2), (1.6, 0.8), (1.6, 0.8)][k % 3]
+        parts["S%d" % k] = part(a, c, 4.0, 3.5, [(-0.4 * a, 0), (0.4 * a, 0)], rng.sample(nets, 2), margin=0.1)
+    return problem(parts, "tight", (w, h))
+
+
+def test_a_tight_board_is_not_left_without_its_large_part():
+    # The wires of a part cost nothing while it is off: did every part that is off cost the same, the cheapest board without one of
+    # its parts would be the one without the part of most wires. Seven of these eight runs ended so.
+    off = []
+    for seed in range(8):
+        b = ready(tight(seed), rules=0.0)
+        off.append([b.refs[i] for i in search.run(b, seed, work=1e6)["off"]])
+    assert "LARGE" not in sum(off, []) and off.count([]) >= 5, off
 
 
 def test_what_the_core_does_not_know_is_refused():

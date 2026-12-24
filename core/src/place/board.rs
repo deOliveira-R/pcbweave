@@ -2,7 +2,7 @@
 use super::lines::{Line, Lines, STANDS};
 use super::places::Ground;
 use super::problem::{Problem, Turn};
-use super::rect::{NOTHING, Rect, around, gap, half_round, long, meet, moved};
+use super::rect::{NOTHING, Rect, around, gap, half_round, high, long, meet, moved, wide};
 use super::tree::Tree;
 use super::{LEAST, OFF_COST};
 use crate::num::P;
@@ -95,7 +95,9 @@ impl Board {
     pub fn crosses(&self, e: usize) -> bool { e < self.problem.nets.len() }
 
     /// What the placement costs.
-    pub fn number(&self) -> f64 { self.of_what_is_on() + OFF_COST * self.now.off.iter().filter(|o| **o).count() as f64 }
+    pub fn number(&self) -> f64 { self.of_what_is_on() + OFF_COST * (0..self.now.off.len()).filter(|i| self.now.off[*i]).map(|i| 1.0 + self.size(i)).sum::<f64>() }
+    /// mm²: a part's courtyard.
+    pub fn size(&self, i: usize) -> f64 { let b = self.turn(i, self.now.at[i].turn).courtyard; wide(b) * high(b) }
     /// The same without what the parts off the board cost.
     pub fn of_what_is_on(&self) -> f64 { self.now.wires + self.problem.crossing * self.now.crossings as f64 + self.rules() }
     /// What it costs by the rules for groups and distances.

@@ -12,7 +12,7 @@ narrower than its net may be.
   overlaps, no weight to raise, and nothing to repair at the end.
 - **Objective:** one number in mm: the airwires (each net's least tree, straight lines, times the net's weight), 2 mm for each
   pair of airwires of two nets that cross, the problem's rules (springs, groups, distances), and a large number for a part
-  that is off.
+  that is off and for each mm² of it.
 - **The move:** some parts come off and go back one after the other. Cold, each goes to its best legal place. Warm, at a
   temperature T in mm, it is drawn from all its legal places with weight exp(-number / T). Neither lists the places: blocks
   of them are bounded and halved (branch and bound); a draw gives every block the largest random noise of its places
@@ -81,6 +81,18 @@ each was priced and held against what the search found:
 - A bound that also holds where trees change is known: in the insertion of a point into a least tree every link the algorithm
   compares changes by no more than the point moves, so an edge stays wherever its margin is larger than that. It would win back
   those 2% of the tries. Not built.
+
+## A board that is nearly full
+
+- What a part costs while it is off has to grow with its size. Its airwires cost nothing then, so when every part that was off
+  cost the same, the cheapest board without one of its parts was the one without the part of most wires, as a rule the
+  largest. On one zone of a real board (18 parts that fill three quarters of it) every run ended so: some 40 tries a run seated the
+  large part and left one small one out instead, dearer by 110 to 220 mm in the middle case, and none of them stood.
+- By size too: that zone is whole in 14 of 16 runs of a third of a run's length and in all 16 of one run's; a synthetic one
+  that is filled to four fifths in 15 of 24 very short runs (1 of 24 before), and in all 24 of three times as much. So what
+  is left is a matter of tries, not of a kind of try that is missing. Where a part is out, it is a small one, and it is named.
+- 28 of 31 boards come out the same part for part, and on the one of the other three whose runs end far apart as many runs
+  find its best placement as before (78 of 128 against 81).
 
 ## Tried, and out
 
