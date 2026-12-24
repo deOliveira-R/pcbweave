@@ -191,6 +191,18 @@ def test_a_part_without_a_legal_place_is_named_and_left_where_it_was():
     assert [b.refs[i] for i in found["off"]] == ["P1"] and (b.x[b.idx["P1"]], b.y[b.idx["P1"]]) == (6.0, 4.0)
 
 
+@pytest.mark.parametrize("placed", [False, True])
+@pytest.mark.parametrize("size, nets, off", [
+    (20.0, ["N", "M"], 2),                      # neither has a place
+    (6.5, ["N", "M"], 1),                       # each has one, but not beside the other
+    (1.0, [None, None], 0)])                    # no wires at all
+def test_a_search_with_no_wire_to_compare_comes_to_an_end(size, nets, off, placed):
+    """The length of a run is counted in wires compared: without any it would never be over."""
+    parts = {"P%d" % k: part(size, size, 3.0 + 6 * k, 4.0, [(0.0, 0.0), (0.1, 0.1)], nets) for k in range(2)}
+    found = search.run(ready(problem(parts, "idle", (12.0, 9.0))), seed=1, work=1e6, placed=placed)
+    assert len(found["off"]) == off and found["work"] < 1e6
+
+
 def tight(seed):
     """A large part with eight nets, each with an end held in a corner, and twelve small ones: together they fill four fifths of it."""
     rng, w, h, nets = random.Random(seed), 8.0, 7.0, ["N%d" % n for n in range(8)]
