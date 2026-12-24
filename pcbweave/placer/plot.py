@@ -50,6 +50,14 @@ def placement_svg(b, title="", scale=8.0, wires=True, side="F", level=None, pale
     for a, c, d, e in obs["rects"]:
         out.append(f'<rect x="{X(a):.1f}" y="{Y(c):.1f}" width="{(d - a) * scale:.1f}" height="{(e - c) * scale:.1f}" '
                    f'fill="#e3ddd0" stroke="#bbb" stroke-dasharray="4,3"/>')
+    for area in b.prob.get("height_limits", ()):
+        if area["face"] != side:
+            continue
+        look = 'fill="none" stroke="#a33" stroke-dasharray="6,3"'
+        out += [f'<circle cx="{X(cx):.1f}" cy="{Y(cy):.1f}" r="{r * scale:.1f}" {look}/>' for cx, cy, r in area["circles"]]
+        out += [f'<rect x="{X(a):.1f}" y="{Y(c):.1f}" width="{(d - a) * scale:.1f}" height="{(e - c) * scale:.1f}" {look}/>' for a, c, d, e in area["rects"]]
+        out += [f'<line x1="{X(ax):.1f}" y1="{Y(ay):.1f}" x2="{X(bx):.1f}" y2="{Y(by):.1f}" stroke="#a33" stroke-opacity="0.2" '
+                f'stroke-width="{2 * r * scale:.1f}" stroke-linecap="round"/>' for ax, ay, bx, by, r in area["capsules"]]
     for i in range(len(b.P)):
         if side not in b.sides[i]:
             continue

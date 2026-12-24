@@ -19,8 +19,8 @@ and must not at the end.
 from __future__ import annotations
 
 from .geometry import box_gap, overlap
-from .ground import Ground
-from .problem import pad_labels
+from .ground import Ground, Low
+from .problem import pad_labels, too_low
 from .terms import Bands, Crossings, Prices, Reservations, Separation, Springs, WirePrices, Wirelength
 
 
@@ -62,6 +62,15 @@ class Board:
             walls = {"grid": prob["grid"], "gap": 0.0, "outline": prob["room"]["outline"], "parts": {},
                      "obstacles": {"F": {"circles": [], "rects": [], "capsules": []}}}
             self.room_ground = Ground(walls, "F", prob["room"]["margin"])
+        # the areas a part is too tall for (problem `height_limits`), on either face: a ground of their own, without gap or margin,
+        # which parts too tall for the same areas share
+        self.low_ground = [[] for _ in P]
+        for i in self.movable:
+            for areas in filter(None, too_low(prob, self.refs[i]).values()):
+                key = tuple(map(id, areas))
+                if key not in grounds:
+                    grounds[key] = Low(prob, areas)
+                self.low_ground[i].append(grounds[key])
         self.geom = [{int(k): (tuple(v["box"]), [tuple(q) for q in v["pads"]]) for k, v in p["geom"].items()} for p in P]
         # the rotations each part may take: those its geom lists (a part that must not turn lists one)
         self.rots = [sorted(g) for g in self.geom]
@@ -151,11 +160,13 @@ class Board:
 
     def stands_on(self, i, rot):
         """The grounds part i stands on in this rotation, each with the box that counts there, seen from the part's
-        place: its courtyard on its own face, its other-face copper on the other, and its room where the board ends."""
+        place: its courtyard on its own face, its other-face copper on the other, its courtyard where it is too tall, and its
+        room where the board ends."""
         g = self.P[i]["geom"][str(rot)]
         on = [(self.ground[i], self.geom[i][rot][0])]
         if self.other_ground[i] is not None:
             on.append((self.other_ground[i], g["copper_other_face"]))
+        on += [(low, self.geom[i][rot][0]) for low in self.low_ground[i]]
         if self.room_ground is not None and "room" in g:
             on.append((self.room_ground, g["room"]))
         return on

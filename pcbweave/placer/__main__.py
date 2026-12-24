@@ -42,7 +42,7 @@ def main(argv=None):
     elif a.cmd == "check":
         from . import metrics
         from .board import Board
-        from .problem import load, net_weights
+        from .problem import load, net_weights, too_low
         prob = load(a.problem)
         b = Board(prob, net_weights(prob))
         b.set_separation(1.0)
@@ -51,6 +51,9 @@ def main(argv=None):
             labs = sorted({b.label(i, level) for i in b.movable})
             print(f"groups at {level!r}: {len(labs)}: {labs}")
         print("separation pairs:", len(b.sep.pairs), " fill:", metrics.fill(b))
+        if prob.get("height_limits"):
+            low = {r: sorted({a["limit"] for areas in too_low(prob, r).values() for a in areas}) for r in b.refs}
+            print("too tall for some area:", {r: limits for r, limits in low.items() if limits and not prob["parts"][r]["fixed"]})
         print("illegal in the problem's own placement:", [b.refs[i] for i in b.movable if b.violation(i) > 1e-9])
 
 

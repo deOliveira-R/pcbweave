@@ -13,6 +13,7 @@ from .geometry import ROTS
 
 SCHEMA = "pcbweave-placer/1"
 FACES = ("F", "B")
+SHAPES = ("circles", "rects", "capsules")       # what an area is made of (docs/placer/problem-format.md, `obstacles`)
 
 PART_KEYS = ("side", "x", "y", "rot", "fixed", "both_faces", "edge_margin", "groups", "pad_numbers", "pad_nets", "geom")
 # price_weight: energy per (price x mm^2) of courtyard on priced cells; 1 makes a price of 1 under 1 mm^2 cost as much
@@ -51,15 +52,16 @@ def validate(prob):
     obs = prob.setdefault("obstacles", {})
     for face in FACES:
         o = obs.setdefault(face, {})
-        for k in ("circles", "rects", "capsules"):
+        for k in SHAPES:
             o.setdefault(k, [])
+    _check_heights(prob)
     prob.setdefault("plane_nets", [])
     prob.setdefault("springs", [])
     rules = prob.setdefault("rules", {})
     for k, v in DEFAULT_RULES.items():
         rules.setdefault(k, v)
     for ref, p in prob["parts"].items():
-        missing = [k for k in PART_KEYS if k not in p]
+        missing = [k for k in PART_KEYS + (("height",) if prob.get("height_limits") and not p.get("fixed") else ()) if k not in p]
         if missing:
             raise ProblemError(f"part {ref}: missing {missing}")
         if p["side"] not in FACES:
@@ -98,6 +100,34 @@ def validate(prob):
             if k not in s:
                 raise ProblemError(f"separation rule {s}: missing {k!r}")
     return prob
+
+
+def _check_heights(prob):
+    """height_limits: [{face, limit, and shapes as an obstacle's}], every limit and every part's heights finite and >= 0."""
+    fine = lambda v: isinstance(v, (int, float)) and 0 <= v < float("inf")
+    for k, area in enumerate(prob.get("height_limits", ())):
+        if area.get("face") not in FACES or not fine(area.get("limit")):
+            raise ProblemError(f"height_limits[{k}]: needs a face (F or B) and a limit in mm, 0 or more")
+        if not any([area.setdefault(shape, []) for shape in SHAPES]):
+            raise ProblemError(f"height_limits[{k}]: has no shape ({', '.join(SHAPES)})")
+        # (a shape turned inside out would close nothing, and what does not fit would be read as fitting)
+        _check_boxes({area["face"]: area["rects"]}, f"height_limits[{k}] rects")
+        _check_discs({area["face"]: area["circles"]}, f"height_limits[{k}] circles", 3, prob)
+        for c in area["capsules"]:
+            if len(c) != 5 or not c[4] > 0:
+                raise ProblemError(f"height_limits[{k}] capsules: {c} is not [x0, y0, x1, y1, r] with r > 0")
+    for ref, p in prob["parts"].items():
+        for name in ("height", "height_other_face"):
+            if name in p and not fine(p[name]):
+                raise ProblemError(f"part {ref}: {name} {p[name]!r} is not a height in mm")
+
+
+def too_low(prob, ref):
+    """{face: [the areas whose height limit this part exceeds there]}: its height on its own face, what stands proud of the board
+    on the other one (`height_other_face`) there."""
+    p = prob["parts"][ref]
+    tall = {f: p.get("height" if f == p["side"] else "height_other_face", 0.0) for f in FACES}
+    return {f: [a for a in prob.get("height_limits", ()) if a["face"] == f and a["limit"] < tall[f]] for f in FACES}
 
 
 def _check_discs(discs, what, most, prob):

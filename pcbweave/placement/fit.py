@@ -64,9 +64,11 @@ def measure(prob):
     courtyards, with_gap, cells, cells_gap = 0.0, 0.0, 0.0, 0.0
     for i in b.movable:
         p = b.P[i]
-        key = (p["side"], p["edge_margin"])
+        key = (p["side"], p["edge_margin"], *map(id, b.low_ground[i]))
         if key not in grounds:
-            bad, _, g = standing.forbidden(prob, *key)
+            bad, _, g = standing.forbidden(prob, *key[:2])
+            for low in b.low_ground[i]:         # (where it is too tall to stand: the same outline and grid, so the same cells)
+                bad = bad | np.array(low.bad, dtype=bool)
             grounds[key] = [~bad, g, [], []]
         free, g, wins, refs = grounds[key]
         x0, y0, x1, y1 = b.geom[i][b.rot[i]][0]

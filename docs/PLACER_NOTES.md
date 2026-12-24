@@ -127,6 +127,12 @@ each was priced and held against what the search found:
 
 ## Open
 
+- **A courtyard may reach up to one cell of the grid into a keep-out, the edge margin or a fixed part's courtyard**, because that
+  ground is read by cells whose middle is covered (`placer/ground.py`). Seen while height limits were still read that way: 0.14 and
+  0.16 mm at a grid of 0.25. Height limits are measured by their true shapes since then, and no placed part reaches in. The other
+  ground is left as it is: to measure it exactly would move every board.
+- Under a lid the older stages take up to four times as long: a part that is too tall looks further for a free place, up to ten
+  times as many questions, each as cheap as before.
 - Moves judged by the router's own number: parts and their wires out and back together.
 - Prices, reserved places and rooms are not in the core yet: a problem with them is refused, and the zone-by-zone placer
   (`pcbweave/placement/`) stays with the older stages until they are.
