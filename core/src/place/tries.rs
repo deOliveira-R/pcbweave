@@ -5,7 +5,7 @@
 //! before it is judged. Each gets the same work.
 use super::board::{Board, Place, State, TURNS};
 use super::price::Look;
-use super::rect::{high, wide};
+use super::rect::{high, long, wide};
 use super::seat::seat;
 use super::{Chance, LEAST, OFF_COST};
 use crate::num::P;
@@ -171,7 +171,7 @@ impl Tries {
 
     /// n parts of `set`: the first and those nearest to it, give or take.
     fn neighbours(&mut self, first: usize, set: &[usize], n: usize) -> Vec<usize> {
-        let far = |a: P, b: P| (a.0 - b.0).hypot(a.1 - b.1);
+        let far = |a: P, b: P| long((a.0 - b.0, a.1 - b.1));
         let from = self.board.middle(first);
         let others = set.iter().copied().filter(|j| *j != first).map(|j| (far(self.board.middle(j), from) * blurred(BLUR, &mut self.pick), j)).collect();
         std::iter::once(first).chain(in_order(others).take(n - 1)).collect()

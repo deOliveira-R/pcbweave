@@ -1,6 +1,6 @@
 //! What a piece costs at a place, and what it costs at least anywhere near there: the search for a seat (`seat.rs`) asks both.
 use super::board::{Board, ByTurn, Piece};
-use super::lines::{Line, Lines, Near};
+use super::lines::{Line, Moves, Near, STANDS, certain};
 use super::rect::{Rect, around, gap, high, moved, wide};
 use super::tree::Tree;
 use crate::num::P;
@@ -32,8 +32,8 @@ pub struct Look {
     apart_weight: f64,
     /// lengths that were reckoned or compared: the measure of how long a run is (a clock would not give the same run twice)
     pub work: u64,
-    own: Lines,
-    new: Vec<Line>,
+    own: Vec<(Line, Moves)>,
+    new: Vec<(Line, Moves)>,
     link: Vec<(f64, usize)>,
     x: Vec<f64>,
     y: Vec<f64>,
@@ -56,19 +56,21 @@ impl Look {
             self.tree.grow(&px, &py);
             let (x, y): (Vec<f64>, Vec<f64>) = self.tree.order.iter().map(|k| (px[*k], py[*k])).unzip();
             let (parent, crosses) = (self.tree.parent.clone(), b.crosses(*e));
-            let crossed = (0..x.len()).map(|k| if k == 0 || !crosses { 0 } else { self.others.crossed([x[k], y[k], x[parent[k]], y[parent[k]]]) }).collect();
+            let crossed = (0..x.len()).map(|k| if k == 0 || !crosses { 0 } else { self.others.crossed([x[k], y[k], x[parent[k]], y[parent[k]]], STANDS, 0.0) }).collect();
             self.sides.push(Side { weight: b.weights[*e], crosses, x, y, parent, mm: self.tree.mm.clone(), crossed, pads: pads.clone() });
         }
     }
     /// Nothing pulls the piece anywhere.
     pub fn idle(&self) -> bool { self.sides.is_empty() }
 
-    /// The piece at a place, its pads there as given: what its nets cost, and with `count` how many airwires cross.
-    pub fn wires(&mut self, pads: &[P], at: P, count: bool) -> Wires {
+    /// The piece at a place, its pads there as given: what its nets cost, and how many airwires cross: with `count` those that cross
+    /// wherever it is within so much of there in x and in y (0: there), as long as its trees stay as they are.
+    pub fn wires(&mut self, pads: &[P], at: P, count: Option<f64>) -> Wires {
         let (mut cost, mut fx, mut fy, mut crossings) = (0.0, 0.0, 0.0, 0);
         self.own.clear();
+        let near = count.unwrap_or(0.0);
         for s in &self.sides {
-            let count = count && s.crosses;
+            let count = count.is_some() && s.crosses;
             self.new.clear();
             let n = s.x.len();
             let (mut mm, mut ux, mut uy) = (0.0, 0.0, 0.0);
@@ -84,13 +86,13 @@ impl Look {
                 let mut keep = |(square, id): (f64, usize)| {
                     if id < n {
                         mm += s.mm[id];
-                        if count { crossings += s.crossed[id]; self.new.push([s.x[id], s.y[id], s.x[s.parent[id]], s.y[s.parent[id]]]) }
+                        if count { crossings += s.crossed[id]; self.new.push(([s.x[id], s.y[id], s.x[s.parent[id]], s.y[s.parent[id]]], STANDS)) }
                         return
                     }
                     let (q, len) = ((s.x[id - n], s.y[id - n]), square.sqrt());
                     mm += len;
                     hold(p, q, len);
-                    if count { let l = [p.0, p.1, q.0, q.1]; crossings += self.others.crossed(l); self.new.push(l) }
+                    if count { let l = [p.0, p.1, q.0, q.1]; crossings += self.others.crossed(l, (1.0, 0.0), near); self.new.push((l, (1.0, 0.0))) }
                 };
                 for k in (1..n).rev() {
                     let (link, edge) = (self.link[k], (s.mm[k] * s.mm[k], k));
@@ -110,11 +112,11 @@ impl Look {
                     mm += len;
                     let (p, q) = ((self.x[u], self.y[u]), (self.x[v], self.y[v]));
                     if (u >= n) != (v >= n) { if u >= n { hold(p, q, *len) } else { hold(q, p, *len) } }
-                    if count { let l = [p.0, p.1, q.0, q.1]; crossings += self.others.crossed(l); self.new.push(l) }
+                    if count { let (l, by) = ([p.0, p.1, q.0, q.1], ((u >= n) as u8 as f64, (v >= n) as u8 as f64)); crossings += self.others.crossed(l, by, near); self.new.push((l, by)) }
                 }
             }
-            for l in &self.new { crossings += self.own.crossed(*l) }
-            for l in &self.new { self.own.push(*l) }
+            for (l, by) in &self.new { crossings += self.own.iter().filter(|(m, on)| certain(*l, *by, *m, *on, near)).count() as u32 }
+            self.own.append(&mut self.new);
             cost += s.weight * mm;
             fx += s.weight * ux;
             fy += s.weight * uy;

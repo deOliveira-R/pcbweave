@@ -17,6 +17,8 @@ from pcbweave.placer.ground import Ground
 from pcbweave.placer.problem import SCHEMA, net_weights, validate
 from pcbweave.placer.terms import CROSSING_CHARGE
 
+DUST = 1e-9                                                     # mm^2: parts that touch overlap by the rounding of a coordinate
+
 pytestmark = pytest.mark.skipif(not compiled.there(), reason="the compiled core is not built (cargo build --release in core/)")
 
 
@@ -124,22 +126,23 @@ def test_a_part_goes_to_its_best_legal_place(alone):
         assert at in costs                                      # legal by `Board`
         over.setdefault(b.cross.weight, []).append(costs[at] - min(costs.values()))
     assert max(over[0.0]) < 1e-3                                # (places as good as each other: the one nearer the middle)
-    # Where airwires cross the search counts on how crossings change over a block of places, which is a guess
-    # (`core/src/place/seat.rs`): on boards as tangled as these it hides the best place now and then.
-    assert sum(o < 1e-3 for o in over[1.0]) >= 5 and max(over[1.0]) < 5.0, over[1.0]
+    # Where crossings have a price a place may be missed if a least tree changes near it (`core/src/place/seat.rs`): on 4 of 24 boards
+    # as tangled as these, on none of these eight.
+    assert sum(o > 1e-3 for o in over[1.0]) <= 1, over[1.0]
 
 
 @pytest.mark.parametrize("temperature", [0.5, 3.0])
 def test_a_warm_part_is_drawn_from_its_heat_bath(alone, temperature):
     for b, costs in alone:
-        if b.cross.weight:
-            continue
-        told = search.run(b, seed=2, work=1e6, hot=temperature, cold=temperature)["told"]
+        told = search.run(b, seed=2, work=4e6, hot=temperature, cold=temperature)["told"]
         means = np.array([mean for _, t, mean, _ in told if t == temperature])
         e = np.array(list(costs.values()))
         weight = np.exp(-(e - e.min()) / temperature)
         exact = (e * weight).sum() / weight.sum()
-        assert len(means) > 90 and abs(means.mean() - exact) < 3.5 * means.std() / math.sqrt(len(means)), (means.mean(), exact)
+        # (Where crossings have a price a place may be missed if a least tree changes near it, `core/src/place/seat.rs`: boards as
+        # tangled as these show it, one of the eight by a quarter of the temperature.)
+        off = max(3.5 * means.std() / math.sqrt(len(means)), 0.3 * temperature if b.cross.weight else 0.0)
+        assert len(means) > 90 and abs(means.mean() - exact) < off, (means.mean(), exact)
 
 
 # --------------------------------------------------------------------------------------------------------------- whole boards
@@ -148,7 +151,7 @@ def test_the_number_is_that_of_the_placement_and_the_placement_is_legal():
     for seed in range(6):
         b = ready(board(seed, free=9, fixed=3), crossings=seed % 2, rules=1.0)
         found = search.run(b, seed=seed, work=2e6)
-        assert found["off"] == [] and b.illegal_total() == 0.0
+        assert found["off"] == [] and b.illegal_total() < DUST
         assert found["number"] == pytest.approx(number(b), abs=1e-6)
         assert found["number"] <= found["began"] and found["work"] >= 2e6
         assert all(b.x[i] % b.grid == b.y[i] % b.grid == 0.0 for i in b.movable)
@@ -171,7 +174,7 @@ def test_a_cold_search_from_a_placement_only_makes_it_better():
         b.x[i] += 0.03
     b.refresh()
     found = search.run(b, seed=2, work=1e6, placed=True, hot=0)
-    assert found["began"] == pytest.approx(good, abs=1e-6) and found["number"] <= found["began"] and b.illegal_total() == 0.0
+    assert found["began"] == pytest.approx(good, abs=1e-6) and found["number"] <= found["began"] and b.illegal_total() < DUST
 
 
 def test_a_part_without_a_legal_place_is_named_and_left_where_it_was():

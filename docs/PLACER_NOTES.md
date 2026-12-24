@@ -16,7 +16,7 @@ narrower than its net may be.
 - **The move:** some parts come off and go back one after the other. Cold, each goes to its best legal place. Warm, at a
   temperature T in mm, it is drawn from all its legal places with weight exp(-number / T). Neither lists the places: blocks
   of them are bounded and halved (branch and bound); a draw gives every block the largest random noise of its places
-  beside its bound, which makes it exact as far as the bounds are.
+  beside its bound. How exact both are: below.
 - **A run** cools from nothing by equal factors over the work it is given, and is cold for the last tenth of it. There is no
   clock in it: problem, seed and work fix the placement on any machine.
 
@@ -30,8 +30,8 @@ narrower than its net may be.
   figure says is that the search finds short boards.
 - **Two real four-layer boards** (121 and 101 parts, with weights, groups and distances), 4 runs each, routed: 20% and 12% lower
   than the older placer's, every run of the search under every run of the older one, nothing open. These runs took 1.4 and
-  2.1 times the older placer's processor time. With a third of the work, so in less than its time, they end 0.3 to 1.7 points
-  worse by the older placer's own energy; those are not routed yet.
+  2.1 times the older placer's processor time. With a third of the work it is better in less time: 18% and 14% lower, routed the
+  same way, in 0.4 and 0.7 times its time, again every run under every one of the older placer's.
 - **Speed alone does not do it:** given ten times its moves the older placer still ended 29 and 37% over the search, by the
   number, on two public boards of middle size.
 - **Warm against cold** with the same work (which takes 1.19 times the processor time), on the 22 public boards its temperatures
@@ -46,6 +46,41 @@ narrower than its net may be.
   nothing: against a price of 0 it gave 3.4% on one of the two real boards and nothing on the other.
 - Between good placements of ONE board the routed number less the airwires scatters by 3.4%, and nothing made of straight lines
   was found that says which way.
+
+## How long a run, and how many
+
+Measured with 1568 runs of the 28 public boards, in work counted, against the best placement known of each (a *run*: about a
+second of processor a free part, at least ten):
+
+- One run ends 4.3% over the best known, one of 3.2 times the work 2.3%, the best of 3.2 runs 1.9%, the best of eight 0.9%.
+  **So: several independent runs of one run's length, and the best of them**; they need nothing from each other.
+- The ends of a board come in families. Slowness removes the far ones (on one board, ends more than a third over the best: 9 of
+  24 runs with a third of the work, 6 of 24 with one run's, none of 8 with 3.2 times that) and does not choose between near
+  ones; only another run does. A run decides over its whole first half: what it costs at 30% of its work correlates with what it
+  ends at by 0.57, at half of it by 0.78. A race that stops the worst runs early gains 0.3 points: not worth having.
+
+## How exact a search for a place is
+
+Parts were taken one at a time off 15 boards (13 public ones and the two real ones), 326 cold and 326 warm; every legal place of
+each was priced and held against what the search found:
+
+- **Lengths alone are bounded exactly**, and so are crossings as long as no least tree changes inside a block of places: a crossing at
+  the middle of a block holds all over it if each of its four areas (which end lies on which side) is larger than it can change on
+  the way to the block's edge. Of the blocks round the best places of 54 of these parts, 239 kept their trees: none counted a
+  crossing or a length that the best place does not have. Of 85 where a tree changes 11 did, and in 3 the whole bound then
+  lay over what the best place costs.
+- So the best place is missed for 2% of the parts (by 0.03 mm in the mean of all, 3.5 mm at worst), and warm draws are right to
+  0.07 of the temperature, which is the scatter of the 200 draws they were judged by. On small boards made to be as tangled
+  as can be: 4 of 24.
+- A guess stood there before (six numbers: how much of the crossings counted in the middle is certain): 7% missed, 13 of 24 on
+  the tangled ones. A missed place spoils one try, so this alone shows in no placement's number.
+- What came with the new bounds does: a block's places are worked out only when the block comes up. 28 boards, 64 runs each way with
+  the same count of instructions: 0.6% lower in the mean (standard error 0.2; 0.4% if the processor time is made equal too, of
+  which it takes 1.1 times as much), lower on 23 boards, worse on none. Most on the boards with much free ground, where a
+  try got cheapest (1.0% on the nine of them, 0.4% on the nine where it got dearest).
+- A bound that also holds where trees change is known: in the insertion of a point into a least tree every link the algorithm
+  compares changes by no more than the point moves, so an edge stays wherever its margin is larger than that. It would win back
+  those 2% of the tries. Not built.
 
 ## Tried, and out
 
@@ -62,13 +97,9 @@ narrower than its net may be.
   the 8 boards whose runs end far apart, and not tested on new runs yet: a run decides where it will end between about a half and
   a fifth of it, and what comes later polishes.)
 - The last one is half a step of the grid: a part held by one airwire then takes a step against it one time in seven.
-- How much of the crossings in a block of places is not certain (`seat.rs`) is a guess that makes a search three times faster
-  than counting on nothing, and is off by 0.03 to 0.08 mm a place in the mean. On boards made to be tangled it hides the best place on 3
-  of 8. A bound from the geometry of the crossing alone, without a guess, is being judged.
 
 ## Open
 
-- What a run's length should be, and whether several short ones or one long one is the better use of it.
 - Moves judged by the router's own number: parts and their wires out and back together.
 - Prices, reserved places and rooms are not in the core yet: a problem with them is refused, and the zone-by-zone placer
   (`pcbweave/placement/`) stays with the older stages until they are.

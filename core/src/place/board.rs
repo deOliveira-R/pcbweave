@@ -1,8 +1,8 @@
 //! A placement and what it costs, kept up to date as parts come off the board and go back.
-use super::lines::{Line, Lines};
-use super::places::Places;
+use super::lines::{Line, Lines, STANDS};
+use super::places::Ground;
 use super::problem::{Problem, Turn};
-use super::rect::{NOTHING, Rect, around, gap, half_round, meet, moved};
+use super::rect::{NOTHING, Rect, around, gap, half_round, long, meet, moved};
 use super::tree::Tree;
 use super::{LEAST, OFF_COST};
 use crate::num::P;
@@ -133,14 +133,14 @@ impl Board {
         let (x, y) = self.points(e, None);
         self.tree.grow(&x, &y);
         let new: Vec<Line> = self.tree.edges().map(|(u, v)| [x[u], y[u], x[v], y[v]]).collect();
-        let cost = self.weights[e] * new.iter().map(|l| (l[0] - l[2]).hypot(l[1] - l[3])).sum::<f64>();
+        let cost = self.weights[e] * new.iter().map(|l| long((l[0] - l[2], l[1] - l[3]))).sum::<f64>();
         self.now.wires += cost - std::mem::replace(&mut self.now.costs[e], cost);
         if !self.crosses(e) { return }
         let (from, to) = (self.first[e], self.first[e + 1]);
         let old: Vec<Line> = (from..to).filter(|i| self.now.lines.there(*i)).map(|i| self.now.lines.get(i)).collect();
         for i in from..to { self.now.lines.unset(i) }
-        for l in old { self.now.crossings -= self.now.lines.crossed(l) as i64 }
-        for l in &new { self.now.crossings += self.now.lines.crossed(*l) as i64 }
+        for l in old { self.now.crossings -= self.now.lines.crossed(l, STANDS, 0.0) as i64 }
+        for l in &new { self.now.crossings += self.now.lines.crossed(*l, STANDS, 0.0) as i64 }
         for (i, l) in new.into_iter().enumerate() { self.now.lines.set(from + i, l) }
     }
     fn draw_nets_of(&mut self, i: usize) { for k in 0..self.pieces[i].nets.len() { self.draw(self.pieces[i].nets[k].0) } }
@@ -155,19 +155,23 @@ impl Board {
     }
 
     /// Where a part may stand in a turn, among those of the others that `count` (its own places as given, less what they keep).
-    pub fn legal(&self, i: usize, turn: usize, count: impl Fn(usize) -> bool) -> Option<Places> {
-        let own = self.problem.parts[i].turns[turn].as_ref()?;
-        let mut places = own.places.clone()?;
-        for j in self.free.iter().copied().filter(|j| *j != i && !self.now.off[*j] && count(*j)) {
+    pub fn legal(&self, i: usize, turn: usize, count: impl Fn(usize) -> bool) -> Option<Ground<'_>> { self.ground(&[(i, turn, (0, 0))], count) }
+    /// The same for several parts that move as one, each in its turn and so many steps from the place of them all.
+    pub fn ground(&self, parts: &[(usize, usize, (i64, i64))], count: impl Fn(usize) -> bool) -> Option<Ground<'_>> {
+        let own: Option<Vec<_>> = parts.iter().map(|(i, turn, d)| Some((self.problem.parts[*i].turns[*turn].as_ref()?.places.as_ref()?, *d))).collect();
+        let mut ground = Ground::of(own?);
+        for j in self.free.iter().copied().filter(|j| !self.now.off[*j] && count(*j) && !parts.iter().any(|p| p.0 == *j)) {
             let other = self.now.at[j];
-            for (mine, theirs) in own.keeps.iter().zip(&self.turn(j, other.turn).keeps) {
-                for a in mine { for b in theirs {
-                    let b = moved(*b, other.at);
-                    places.forbid([b[0] - a[2], b[1] - a[3], b[2] - a[0], b[3] - a[1]], self.problem.grid)
-                } }
+            for (k, (i, turn, _)) in parts.iter().enumerate() {
+                for (mine, theirs) in self.turn(*i, *turn).keeps.iter().zip(&self.turn(j, other.turn).keeps) {
+                    for a in mine { for b in theirs {
+                        let b = moved(*b, other.at);
+                        ground.bar(k, [b[0] - a[2], b[1] - a[3], b[2] - a[0], b[3] - a[1]], self.problem.grid)
+                    } }
+                }
             }
         }
-        Some(places)
+        Some(ground)
     }
     /// Would part i at this place overlap part j where that stands?
     pub fn overlap(&self, i: usize, place: Place, j: usize) -> bool {
